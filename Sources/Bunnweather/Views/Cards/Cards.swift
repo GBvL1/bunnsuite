@@ -1,0 +1,430 @@
+import SwiftUI
+import Charts
+
+private func isDaylight(_ t: Date, _ f: Forecast, _ tz: TimeZone) -> Bool {
+    var cal = Calendar.current; cal.timeZone = tz
+    guard let d = f.daily.first(where: { cal.isDate($0.date, inSameDayAs: t) }), let r = d.sunrise, let s = d.sunset else { return true }
+    return t >= r && t < s
+}
+
+/// One measure per chart: temperature as a line, rain as bars.
+struct HoursChart: View {
+    enum Kind { case temperature, rain }
+    var hours: [AvgHour]
+    var kind: Kind
+    var tz: TimeZone
+    var palette: Palette
+    var selected: Binding<Date?>? = nil
+
+    var body: some View {
+        let f = Units.fahrenheit
+        let temps = hours.map { Units.temp($0.temp.mean, fahrenheit: f) }
+        let lo = (temps.min() ?? 0) - 2, hi = (temps.max() ?? 1) + 2
+        let wettest = max(1, hours.compactMap { $0.precip?.mean }.max() ?? 0)
+        let domain: ClosedRange<Double> = kind == .temperature ? lo...hi : 0...wettest
+        Chart(hours, id: \.time) { h in
+            if kind == .temperature {
+                LineMark(x: .value("Time", h.time), y: .value("Temperature", Units.temp(h.temp.mean, fahrenheit: f)))
+                    .foregroundStyle(palette.accent)
+                    .lineStyle(.init(lineWidth: 2.2, lineCap: .round))
+                    .interpolationMethod(.catmullRom)
+                AreaMark(x: .value("Time", h.time), yStart: .value("Base", lo), yEnd: .value("Temperature", Units.temp(h.temp.mean, fahrenheit: f)))
+                    .foregroundStyle(LinearGradient(colors: [palette.accent.opacity(0.25), palette.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.catmullRom)
+            } else {
+                BarMark(x: .value("Time", h.time, unit: .hour), y: .value("Precipitation (mm)", h.precip?.mean ?? 0))
+                    .foregroundStyle(palette.accent.opacity(hit(h) ? 1 : (selected?.wrappedValue == nil ? 0.9 : 0.45)))
+                    .clipShape(RoundedRectangle(cornerRadius: 2))
+            }
+            if hit(h) {
+                RuleMark(x: .value("Time", h.time)).foregroundStyle(palette.ink.opacity(0.35))
+                    .lineStyle(.init(lineWidth: 1, dash: [3, 3]))
+                if kind == .temperature {
+                    PointMark(x: .value("Time", h.time), y: .value("Temperature", Units.temp(h.temp.mean, fahrenheit: f)))
+                        .foregroundStyle(palette.accent).symbolSize(60)
+                }
+            }
+        }
+        .chartXSelection(value: selected ?? .constant(nil))
+        .chartYScale(domain: domain)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 3)) { v in
+                AxisGridLine().foregroundStyle(palette.ink.opacity(0.08))
+                AxisValueLabel { if let d = v.as(Date.self) { Text(clock(d, tz, "HH")).foregroundStyle(palette.inkSoft) } }
+            }
+        }
+        .chartYAxis {
+            AxisMarks { v in
+                AxisGridLine().foregroundStyle(palette.ink.opacity(0.1))
+                AxisValueLabel {
+                    if let n = v.as(Double.self) {
+                        Text(kind == .temperature ? "\(Int(n))°" : String(format: "%g mm", n)).foregroundStyle(palette.inkSoft)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The hovered hour (the selection snaps to the nearest hour).
+    private func hit(_ h: AvgHour) -> Bool {
+        guard let t = selected?.wrappedValue else { return false }
+        return abs(h.time.timeIntervalSince(t)) < 1800
+    }
+}
+
+struct HourlyCard: View {
+    var f: Forecast
+    var tz: TimeZone
+    var mood: Mood
+    @AppStorage("hourlyView") private var view = "hours"
+
+    var body: some View {
+        let p = mood.palette
+        Card(title: "Next 24 hours", symbol: "clock", palette: p) {
+            PillPicker(options: [("hours", "Hours"), ("temp", "Temperature"), ("rain", "Precipitation")], selection: $view, palette: p)
+            switch view {
+            case "temp": HoursChart(hours: f.hourly, kind: .temperature, tz: tz, palette: p)
+            case "rain": HoursChart(hours: f.hourly, kind: .rain, tz: tz, palette: p)
+            default:
+                ScrollView(.horizontal) {
+                    HStack(spacing: 20) {
+                        column("Now", f.current, day: mood.isDay, p)
+                        ForEach(f.hourly, id: \.time) { h in
+                            column(clock(h.time, tz, "HH"), h, day: isDaylight(h.time, f, tz), p)
+                        }
+                    }
+                    .padding(.bottom, 10)
+                }
+            }
+        }
+    }
+
+    private func column(_ title: String, _ h: AvgHour, day: Bool, _ p: Palette) -> some View {
+        VStack(spacing: 9) {
+            Text(title).font(.system(size: 12, weight: .semibold))
+            Image(systemName: h.condition.symbol(isDay: day)).font(.system(size: 17)).frame(height: 20)
+            Text(deg(h.temp.mean)).font(.serif(16, .medium))
+        }
+        .foregroundStyle(p.ink)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct DailyCard: View {
+    var f: Forecast
+    var tz: TimeZone
+    var palette: Palette
+    @Binding var detail: AvgDay?
+
+    var body: some View {
+        let lo = f.daily.map(\.low.mean).min() ?? 0
+        let hi = f.daily.map(\.high.mean).max() ?? 1
+        let span = max(hi - lo, 1)
+        Card(title: "\(f.daily.count)-day forecast", symbol: "calendar", palette: palette) {
+            VStack(spacing: 0) {
+                ForEach(f.daily) { d in
+                    Button { detail = d } label: { row(d, lo: lo, span: span) }
+                        .buttonStyle(.plain)
+                        .help("Show hours for this day")
+                    if d.date != f.daily.last?.date { Hairline(color: palette.ink) }
+                }
+            }
+        }
+        .onAppear { if Snapshot.wantsDay && f.daily.count > 2 { detail = f.daily[2] } }
+    }
+
+    private func row(_ d: AvgDay, lo: Double, span: Double) -> some View {
+        var cal = Calendar.current; cal.timeZone = tz
+        let today = cal.isDateInToday(d.date)
+        return HStack(spacing: 10) {
+            Text(today ? "Today" : clock(d.date, tz, "EEE")).font(.serif(14, .medium)).frame(width: 46, alignment: .leading)
+            VStack(spacing: 1) {
+                Image(systemName: d.condition.symbol(isDay: true))
+                if let pp = d.precipProb?.mean, pp >= 20 {
+                    Text("\(Int((pp / 5).rounded() * 5))%").font(.system(size: 9.5, weight: .bold)).foregroundStyle(palette.accent)
+                }
+            }
+            .frame(width: 32)
+            Text(deg(d.low.mean)).foregroundStyle(palette.inkSoft).frame(width: 34, alignment: .trailing)
+            GeometryReader { g in
+                let x0 = (d.low.mean - lo) / span * g.size.width
+                let x1 = (d.high.mean - lo) / span * g.size.width
+                let now = min(max((f.current.temp.mean - lo) / span, 0), 1) * g.size.width
+                ZStack(alignment: .leading) {
+                    Capsule().fill(palette.ink.opacity(0.1)).frame(height: 4)
+                    Capsule().fill(palette.accent).frame(width: max(x1 - x0, 4), height: 4).offset(x: x0)
+                    if today {
+                        Image(systemName: "hare.fill").font(.system(size: 12)).foregroundStyle(palette.ink).offset(x: now - 7)
+                    }
+                }
+                .frame(height: g.size.height)
+            }
+            .frame(height: 14)
+            Text(deg(d.high.mean)).frame(width: 34, alignment: .trailing)
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(palette.ink)
+        .frame(height: 38)
+        .contentShape(Rectangle())
+    }
+}
+
+/// One day, in the app's own sky and glass. Hover a chart to read any hour; ← → (or the arrows) step through days.
+struct DayDetail: View {
+    var f: Forecast
+    var tz: TimeZone
+    var palette: Palette
+    var breed: Breed
+    @State var day: AvgDay
+    var close: () -> Void
+    @State private var hovered: Date?
+    @FocusState private var focused: Bool
+
+    private var index: Int { f.daily.firstIndex { $0.date == day.date } ?? 0 }
+
+    var body: some View {
+        var cal = Calendar.current; cal.timeZone = tz
+        let hours = f.allHours.filter { cal.isDate($0.time, inSameDayAs: day.date) }
+        let wet = hours.contains { ($0.precip?.mean ?? 0) >= 0.05 }
+        let p = palette
+        let readout = hovered.flatMap { t in hours.min { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) } }
+
+        return VStack(alignment: .leading, spacing: 14) {
+            header(p)
+            HStack(spacing: 10) {
+                stat("High", deg(day.high.mean), "\(deg(day.high.min)) to \(deg(day.high.max))", "thermometer.high", p)
+                stat("Low", deg(day.low.mean), "\(deg(day.low.min)) to \(deg(day.low.max))", "thermometer.low", p)
+                stat(day.condition == .snow ? "Snow" : "Rain", day.precipSum.map { String(format: "%.1f mm", $0.mean) } ?? "–",
+                     day.precipProb.map { "\(Int($0.mean.rounded()))% chance" } ?? "", "drop", p)
+                stat("UV", day.uvMax.map { String(Int($0.mean.rounded())) } ?? "–", (day.uvMax?.mean ?? 0) < 3 ? "Low" : "Use shade", "sun.max", p)
+                stat("Sun", clock(day.sunrise, tz), "to \(clock(day.sunset, tz))", "sunrise", p)
+            }
+            if hours.count > 1 {
+                Card(title: readout.map { "\(clock($0.time, tz))  ·  \(deg($0.temp.mean))  ·  \($0.condition.label)\($0.precip.map { String(format: "  ·  %.1f mm", $0.mean) } ?? "")" } ?? "Temperature",
+                     symbol: readout.map { $0.condition.symbol(isDay: true) } ?? "chart.xyaxis.line", palette: p) {
+                    HoursChart(hours: hours, kind: .temperature, tz: tz, palette: p, selected: $hovered).frame(minHeight: 130)
+                }
+                if wet {
+                    Card(title: "Precipitation", symbol: "drop", palette: p) {
+                        HoursChart(hours: hours, kind: .rain, tz: tz, palette: p, selected: $hovered).frame(minHeight: 80)
+                    }
+                } else {
+                    Label("No precipitation expected this day.", systemImage: "umbrella").font(.system(size: 12)).foregroundStyle(p.inkSoft)
+                }
+                Text("Hover a chart to read an hour. Ranges under High and Low show how far the \(day.high.count) forecasts differ.")
+                    .font(.system(size: 11)).foregroundStyle(p.inkSoft)
+            } else {
+                Text("No hourly forecast this far ahead.").foregroundStyle(p.inkSoft)
+            }
+        }
+        .foregroundStyle(p.ink)
+        .padding(24)
+        .frame(minWidth: 600, idealWidth: 720, maxWidth: 900, minHeight: 520)
+        .background {
+            LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom)
+            Sky(mood: Mood(time: .day, condition: day.condition)).opacity(p.stars ? 0 : 0.6)
+        }
+        .environment(\.colorScheme, p.isLight ? .light : .dark)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onAppear { focused = true }
+        .onKeyPress(.leftArrow) { step(-1); return .handled }
+        .onKeyPress(.rightArrow) { step(1); return .handled }
+        .animation(.easeInOut(duration: 0.2), value: day.date)
+        .onAppear { if Snapshot.wantsDay { hovered = day.date.addingTimeInterval(14 * 3600) } }  // design check only
+    }
+
+    private func header(_ p: Palette) -> some View {
+        let accessory: BunnyAccessory = switch day.condition {
+        case .rain, .storm: .umbrella
+        case .snow, .fog: .scarf
+        case .clear: .boater
+        default: .none
+        }
+        return HStack(alignment: .center, spacing: 14) {
+            BunnyView(breed: breed, accessory: accessory).frame(width: 58, height: 70)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(clock(day.date, tz, "EEEE d MMMM")).font(.serif(24))
+                Label(day.condition.label, systemImage: day.condition.symbol(isDay: true))
+                    .font(.serif(14)).foregroundStyle(p.inkSoft)
+            }
+            Spacer()
+            HStack(spacing: 6) {
+                roundButton("chevron.left", "Previous day", enabled: index > 0) { step(-1) }
+                roundButton("chevron.right", "Next day", enabled: index < f.daily.count - 1) { step(1) }
+                roundButton("xmark", "Close", enabled: true) { close() }.keyboardShortcut(.cancelAction)
+            }
+        }
+    }
+
+    private func roundButton(_ symbol: String, _ label: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(palette.ink.opacity(0.1)))
+                .overlay(Circle().strokeBorder(palette.ink.opacity(0.15), lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled).opacity(enabled ? 1 : 0.35)
+        .help(label).accessibilityLabel(label)
+    }
+
+    private func step(_ d: Int) {
+        let i = index + d
+        guard f.daily.indices.contains(i) else { return }
+        hovered = nil
+        day = f.daily[i]
+    }
+
+    private func stat(_ title: String, _ value: String, _ sub: String, _ symbol: String, _ p: Palette) -> some View {
+        Card(title: title, symbol: symbol, palette: p) {
+            Text(value).font(.serif(22)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(sub).font(.system(size: 11)).foregroundStyle(p.inkSoft).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct SourcesCard: View {
+    var f: Forecast
+    var palette: Palette
+    var body: some View {
+        let t = f.current.temp
+        Card(title: t.count == 1 ? "One source" : "Middle of \(t.count) sources", symbol: "square.stack.3d.up", palette: palette) {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(f.sources) { s in
+                    HStack {
+                        Text(s.name).font(.system(size: 12.5))
+                        Spacer()
+                        if let v = s.currentTemp {
+                            Text(deg1(v)).font(.serif(14, .medium))
+                        } else {
+                            Text(s.note ?? "Unavailable").font(.system(size: 11))
+                        }
+                    }
+                    .foregroundStyle(s.currentTemp == nil ? palette.inkSoft : palette.ink)
+                }
+                Hairline(color: palette.ink)
+                Text("Lowest \(deg1(t.min)), highest \(deg1(t.max))").font(.system(size: 11.5)).foregroundStyle(palette.inkSoft)
+            }
+        }
+    }
+
+    private func deg1(_ c: Double) -> String { String(format: "%.1f°", Units.temp(c, fahrenheit: Units.fahrenheit)) }
+}
+
+/// Big value, one line of context.
+struct FactCard: View {
+    var title: String
+    var symbol: String
+    var value: String
+    var note: String
+    var palette: Palette
+    var body: some View {
+        Card(title: title, symbol: symbol, palette: palette) {
+            Text(value).font(.serif(30, .light)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.6)
+            Spacer(minLength: 0)
+            Text(note).font(.system(size: 12)).foregroundStyle(palette.inkSoft).lineLimit(3)
+        }
+        .frame(height: 142)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The small cards, in a three-wide grid.
+struct FactsGrid: View {
+    var f: Forecast
+    var tz: TimeZone
+    var palette: Palette
+    var air: AirQuality?
+
+    private struct Fact: Identifiable {
+        var id: String { symbol }
+        var title: String, symbol: String, value: String, note: String
+    }
+
+    private var facts: [Fact] {
+        let c = f.current
+        var cal = Calendar.current; cal.timeZone = tz
+        let today = f.daily.first { cal.isDateInToday($0.date) }
+        let feels = c.feelsLike?.mean ?? c.temp.mean
+        let diff = feels - c.temp.mean
+        let rain24 = f.hourly.compactMap { $0.precip?.mean }.reduce(0, +)
+        let nextWet = f.hourly.first { ($0.precip?.mean ?? 0) >= 0.2 || ($0.precipProb?.mean ?? 0) >= 60 }
+        let later = f.hourly.dropFirst(2).first?.pressure?.mean
+        let trend: Double = c.pressure.flatMap { now in later.map { $0 - now.mean } } ?? 0
+        let moon = Moon.phase(Date())
+        let toFull = Moon.daysToFull(moon)
+
+        var out: [Fact] = []
+        out.append(Fact(title: "Feels like", symbol: "thermometer.medium", value: deg(feels),
+                        note: diff < -1.5 ? "Wind makes it feel colder." : diff > 1.5 ? "Humidity or sun makes it feel warmer." : "Close to the actual temperature."))
+        out.append(Fact(title: "Precipitation, 24 h", symbol: "drop", value: String(format: "%.1f mm", rain24),
+                        note: nextWet.map { "Expected from \(clock($0.time, tz))." } ?? "None expected."))
+        out.append(Fact(title: "Sunrise", symbol: "sunrise", value: clock(today?.sunrise, tz),
+                        note: "Sunset \(clock(today?.sunset, tz))"))
+        out.append(Fact(title: "UV index", symbol: "sun.max", value: c.uv.map { String(Int($0.mean.rounded())) } ?? "–",
+                        note: today?.uvMax.map { $0.mean < 1 ? "Low all day." : "Peaks at \(Int($0.mean.rounded())) today." } ?? "No UV forecast here."))
+        out.append(Fact(title: "Humidity", symbol: "humidity", value: c.humidity.map { "\(Int($0.mean.rounded()))%" } ?? "–",
+                        note: c.dewPoint.map { "Dew point \(deg($0.mean))" } ?? ""))
+        out.append(Fact(title: "Pressure", symbol: "gauge.medium", value: c.pressure.map { "\(Int($0.mean.rounded())) hPa" } ?? "–",
+                        note: trend > 1 ? "Rising" : trend < -1 ? "Falling" : "Steady"))
+        out.append(Fact(title: "Visibility", symbol: "eye", value: c.visibility.map { "\(Int(($0.mean / 1000).rounded())) km" } ?? "–",
+                        note: c.visibility.map { $0.mean > 10_000 ? "Clear view." : $0.mean > 2_000 ? "Somewhat hazy." : "Poor. Take care." } ?? ""))
+        out.append(Fact(title: Moon.name(moon), symbol: "moon", value: "\(Int((Moon.illumination(moon) * 100).rounded()))% lit",
+                        note: toFull == 0 ? "Full tonight." : "Full moon in \(toFull) days."))
+        if let air {
+            out.append(Fact(title: "Air quality", symbol: "aqi.medium", value: air.europeanAQI.map(String.init) ?? "–",
+                            note: "\(air.label) on the European index. One model, not averaged."))
+            if let top = air.pollen.max(by: { $0.grains < $1.grains }) {
+                let present = air.pollen.filter { $0.grains >= 1 }.map { "\($0.name) \(Pollen.level($0.grains).lowercased())" }
+                out.append(Fact(title: "Pollen", symbol: "leaf", value: Pollen.level(top.grains),
+                                note: present.isEmpty ? "No birch, grass, alder, mugwort or ragweed." : present.joined(separator: ", ")))
+            }
+        }
+        return out
+    }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
+            WindCard(f: f, palette: palette)
+            ForEach(facts) { FactCard(title: $0.title, symbol: $0.symbol, value: $0.value, note: $0.note, palette: palette) }
+        }
+    }
+}
+
+struct WindCard: View {
+    var f: Forecast
+    var palette: Palette
+    var body: some View {
+        let c = f.current
+        let compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        Card(title: "Wind", symbol: "wind", palette: palette) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(c.wind.map { windText($0.mean) } ?? "–").font(.serif(24, .light)).foregroundStyle(palette.ink)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Spacer(minLength: 0)
+                    Text("Gusts \(c.gust.map { windText($0.mean) } ?? "–")")
+                    Text(c.windDir.map { "From \(compass[Int(($0 + 22.5) / 45) % 8])" } ?? "")
+                }
+                .font(.system(size: 12)).foregroundStyle(palette.inkSoft)
+                Spacer(minLength: 4)
+                ZStack {
+                    Circle().strokeBorder(palette.ink.opacity(0.35), style: .init(lineWidth: 5, dash: [1, 4]))
+                    if let dir = c.windDir {
+                        // Points where the wind is blowing to.
+                        Image(systemName: "location.north.fill").font(.system(size: 18))
+                            .rotationEffect(.degrees(dir + 180)).foregroundStyle(palette.accent)
+                    }
+                }
+                .frame(width: 66, height: 66)
+                .accessibilityHidden(true)
+            }
+        }
+        .frame(height: 142)
+    }
+}

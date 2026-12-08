@@ -1,0 +1,45 @@
+#!/bin/sh
+# Builds Bunnweather.app in the project folder.
+set -e
+VERSION=0.1
+cd "$(dirname "$0")/.."
+# Plain swiftc (no SwiftPM/Xcode needed). The 27 SDK needs Xcode's SwiftUI macro plugin, so prefer 26.x if present.
+SDK=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1)
+[ -n "$SDK" ] || SDK=$(xcrun --show-sdk-path)
+mkdir -p .build
+# Universal binary so Intel Macs can run it too.
+for ARCH in arm64 x86_64; do
+  swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
+    $(find Sources -name '*.swift') -o .build/Bunnweather-$ARCH
+done
+lipo -create .build/Bunnweather-arm64 .build/Bunnweather-x86_64 -output .build/Bunnweather
+APP=Bunnweather.app/Contents
+rm -rf Bunnweather.app
+mkdir -p "$APP/MacOS"
+cp .build/Bunnweather "$APP/MacOS/"
+mkdir -p "$APP/Resources" .build/AppIcon.iconset
+.build/Bunnweather --icon .build/icon.png
+for s in 16 32 128 256 512; do
+  sips -z $s $s .build/icon.png --out .build/AppIcon.iconset/icon_${s}x${s}.png >/dev/null
+  sips -z $((s*2)) $((s*2)) .build/icon.png --out .build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
+done
+iconutil -c icns .build/AppIcon.iconset -o "$APP/Resources/AppIcon.icns"
+cat > "$APP/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleName</key><string>Bunnweather</string>
+  <key>CFBundleIdentifier</key><string>app.bunnweather</string>
+  <key>CFBundleExecutable</key><string>Bunnweather</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocationUsageDescription</key><string>Shows the weather where you are.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are.</string>
+</dict></plist>
+PLIST
+codesign --force --sign - Bunnweather.app
+echo "Built $(pwd)/Bunnweather.app"

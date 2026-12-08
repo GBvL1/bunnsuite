@@ -1,0 +1,59 @@
+import Foundation
+
+struct WeatherResult {
+    var forecast: Forecast
+    var timezone: TimeZone
+    var fetched: Date
+    var complete = true   // false when a covering source failed → retry sooner
+    var air: AirQuality?
+}
+
+enum WeatherService {
+    /// Fetches every provider; a failing one is dropped from the average and reported in `sources`.
+    static func load(_ place: Place) async -> WeatherResult? {
+        let om: Result<(sources: [SourceForecast], tz: TimeZone), Error>
+        do { om = .success(try await OpenMeteo.fetch(place)) } catch {
+            // One quiet retry: Open-Meteo occasionally drops a request.
+            try? await Task.sleep(for: .seconds(1.5))
+            do { om = .success(try await OpenMeteo.fetch(place)) } catch { om = .failure(error) }
+        }
+        let tz = (try? om.get().tz) ?? place.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
+
+        async let met = attempt { try await MetNorway.fetch(place, tz: tz) }
+        async let smhi = attempt { try await SMHI.fetch(place, tz: tz) }
+        async let air = try? AirQuality.fetch(place)
+
+        var sources: [SourceForecast] = []
+        var statuses: [SourceStatus] = []
+        switch om {
+        case .success(let r):
+            for s in r.sources { sources.append(s); statuses.append(.init(name: s.source, currentTemp: s.current.temp)) }
+        case .failure(let e):
+            for (_, n) in OpenMeteo.models { statuses.append(.init(name: n, currentTemp: nil, note: note(e))) }
+        }
+        for (name, result) in await [(MetNorway.name, met), (SMHI.name, smhi)] {
+            switch result {
+            case .success(let s): sources.append(s); statuses.append(.init(name: name, currentTemp: s.current.temp))
+            case .failure(let e): statuses.append(.init(name: name, currentTemp: nil, note: note(e)))
+            }
+        }
+        guard var f = Aggregator.combine(sources, statuses: statuses) else { return nil }
+        for i in f.daily.indices where f.daily[i].sunrise == nil {
+            let t = Sun.times(day: f.daily[i].date, tz: tz, lat: place.lat, lon: place.lon)
+            f.daily[i].sunrise = t?.rise
+            f.daily[i].sunset = t?.set
+        }
+        let airResult = await air
+        return WeatherResult(forecast: f, timezone: tz, fetched: Date(), complete: statuses.allSatisfy { $0.currentTemp != nil || $0.note == "Not covered here" },
+                             air: airResult)
+    }
+
+    private static func attempt(_ work: () async throws -> SourceForecast) async -> Result<SourceForecast, Error> {
+        do { return .success(try await work()) } catch { return .failure(error) }
+    }
+
+    private static func note(_ e: Error) -> String {
+        if case ProviderError.notCovered = e { return "Not covered here" }
+        return "Unavailable"
+    }
+}

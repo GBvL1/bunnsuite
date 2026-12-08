@@ -1,0 +1,54 @@
+import SwiftUI
+
+@main
+enum Entry {
+    static func main() {
+        let args = CommandLine.arguments
+        if args.contains("--selftest") { SelfTest.run(); return }
+        if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
+            MainActor.assumeIsolated { AppIcon.render(to: args[i + 1]) }; return
+        }
+        if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
+            MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
+        }
+        if args.contains("--live") {
+            Task { await SelfTest.live(); exit(0) }
+            dispatchMain()
+        }
+        BunnweatherApp.main()
+    }
+}
+
+struct BunnweatherApp: App {
+    @State private var store = PlacesStore()
+
+    init() {
+        // Lets `swift run` behave like a real app (dock icon, focus).
+        NSApplication.shared.setActivationPolicy(.regular)
+    }
+
+    var body: some Scene {
+        Window("Bunnweather", id: "main") {
+            RootView()
+                .environment(store)
+                .frame(minWidth: 940, minHeight: 660)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1180, height: 820)
+        .commands {
+            CommandGroup(after: .toolbar) {
+                Button("Refresh Weather") { Task { await store.refreshSelected() } }
+                    .keyboardShortcut("r")
+            }
+        }
+
+        Settings { SettingsView() }
+
+        MenuBarExtra {
+            MenuForecast().environment(store)
+        } label: {
+            MenuLabel().environment(store)
+        }
+        .menuBarExtraStyle(.window)
+    }
+}

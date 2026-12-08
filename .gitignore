@@ -1,0 +1,5 @@
+.build/
+Bunnweather.app/
+.DS_Store
+*.dmg
+.buildr/
