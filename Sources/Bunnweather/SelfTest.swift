@@ -48,9 +48,9 @@ enum SelfTest {
         }
         check(Confidence.of(fc([10, 11])) == .sure && Confidence.of(fc([10, 13])) == .fairly && Confidence.of(fc([10, 16])) == .unsure, "confidence")
         check(Confidence.of(fc([10])) == nil, "one model has no confidence")
-        check(Outfit.of(fc([10], rainProb: 80), tz: sto).accessory == .umbrella, "umbrella")
-        check(Outfit.of(fc([-5]), tz: sto).accessory == .scarf, "scarf")
-        check(Outfit.of(fc([20], uv: 7), tz: sto).accessory == .sunglasses, "sunglasses")
+        check(Outfit.of(fc([10], rainProb: 80), tz: sto).wear.contains(.umbrella), "umbrella")
+        check(Outfit.of(fc([-5]), tz: sto).wear == [.scarf, .beanie, .mittens], "scarf")
+        check(Outfit.of(fc([20], uv: 7), tz: sto).wear.contains(.sunglasses), "sunglasses")
         check(Outfit.rainSoon(fc([10], rainProb: 80)) == now.addingTimeInterval(3600), "rain soon")
         check(Outfit.rainSoon(fc([10], rainProb: 20)) == nil, "dry stays quiet")
         check(Outfit.rainSoon(fc([10], now: .rain, rainProb: 80)) == nil, "already raining stays quiet")

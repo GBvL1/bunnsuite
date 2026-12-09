@@ -65,7 +65,7 @@ struct MenuForecast: View {
                 let f = r.forecast
                 let outfit = Outfit.of(f, tz: r.timezone), sure = Confidence.of(f)
                 HStack {
-                    BunnyView(breed: .of(place.id), accessory: outfit.accessory, earDroop: sure?.droop ?? 0)
+                    BunnyView(breed: .of(place.id), wear: outfit.wear, earDroop: sure?.droop ?? 0)
                         .frame(width: 44, height: 53)
                     VStack(alignment: .leading) {
                         Text(place.name).font(.serif(16, .semibold))

@@ -11,6 +11,9 @@ enum Entry {
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }
+        if let i = args.firstIndex(of: "--skylines"), i + 1 < args.count {
+            MainActor.assumeIsolated { SkylineSheet.render(to: args[i + 1]) }; return
+        }
         if args.contains("--live") {
             Task { await SelfTest.live(); exit(0) }
             dispatchMain()

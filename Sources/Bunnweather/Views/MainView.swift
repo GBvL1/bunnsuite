@@ -7,14 +7,16 @@ struct RootView: View {
     @AppStorage(Units.windKey) private var windUnit = Units.defaultWind
 
     var body: some View {
-        let mood = Mood.of(store.selected.flatMap { store.weather[$0.id] })
+        let result = store.selected.flatMap { store.weather[$0.id] }
+        let mood = Mood.of(result)
+        let windy = (result?.forecast.current.gust?.mean ?? 0) >= 11   // m/s
         let p = mood.palette
         HStack(spacing: 0) {
             Sidebar(palette: p)
             MainView(mood: mood)
         }
         .id(tempUnit + windUnit)
-        .background(Sky(mood: mood))
+        .background(Sky(mood: mood, windy: windy))
         .ignoresSafeArea()
         .preferredColorScheme(p.isLight ? .light : .dark)
         .onAppear { Snapshot.scheduleIfAsked() }
@@ -33,7 +35,7 @@ struct MainView: View {
         ZStack(alignment: .bottom) {
             content(p)
             BunnyMeadow(mood: mood, breed: .of(store.selectedID ?? ""), cold: (r?.forecast.current.temp.mean ?? 1) < 0,
-                        outfit: r.map { Outfit.of($0.forecast, tz: $0.timezone).accessory },
+                        outfit: r.map { Outfit.of($0.forecast, tz: $0.timezone).wear },
                         earDroop: r.flatMap { Confidence.of($0.forecast)?.droop } ?? 0)
             dayOverlay(p)
         }
@@ -124,6 +126,11 @@ struct MainView: View {
         .foregroundStyle(p.ink)
         .padding(.top, 44)
         .padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .bottomTrailing) {
+            // Off to the side so it never fights the temperature.
+            SkylineArt(scene: .near(place), color: p.ink, opacity: 0.3).frame(height: 235).offset(y: 6)
+        }
     }
 
     @ViewBuilder private func cards(_ r: WeatherResult, _ p: Palette) -> some View {

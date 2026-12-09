@@ -5,22 +5,26 @@ struct BunnyMeadow: View {
     var mood: Mood
     var breed: Breed = .white
     var cold = false
-    var outfit: BunnyAccessory?   // what to wear today; nil until a forecast arrives
+    var outfit: [BunnyAccessory]?   // what to wear today; nil until a forecast arrives
     var earDroop: Double = 0
     @Environment(PlacesStore.self) private var store
     @Environment(\.controlActiveState) private var windowState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var poked: [Int: Date] = [:]
 
-    private var accessory: BunnyAccessory {
-        // No sunglasses or sun hat after dark.
-        if let outfit { return mood.time == .night && [.sunglasses, .boater].contains(outfit) ? .none : outfit }
-        return switch mood.condition {
-        case .rain, .storm: .umbrella
-        case .snow, .fog: .scarf
-        case .clear where mood.time == .day: .boater
-        default: .none
+    private func wear(_ i: Int, sleeping: Bool) -> [BunnyAccessory] {
+        if sleeping { return [.nightcap] }
+        var w = outfit ?? Outfit.typical(mood.condition)
+        // No sunglasses, sun hat or ice cream after dark.
+        if mood.time == .night { w.removeAll { [.sunglasses, .boater, .iceCream].contains($0) } }
+        if cold && !w.contains(.scarf) { w.append(.scarf) }
+        // Each bunny holds something different when nothing is already in its paw.
+        let holds = w.contains { [.umbrella, .kite, .lantern, .iceCream].contains($0) }
+        if !holds {
+            if mood.condition == .snow { w.append([.snowball, .cocoa, .snowball][i]) }
+            else if cold && i != 0 { w.append(.cocoa) }
         }
+        return w
     }
 
     private var asleep: Bool { mood.time == .night && [.clear, .partlyCloudy, .cloudy].contains(mood.condition) }
@@ -30,6 +34,10 @@ struct BunnyMeadow: View {
             TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || windowState == .inactive)) { tl in
                 ZStack(alignment: .bottomLeading) {
                     hill.fill(mood.palette.top.opacity(0.55))
+                    if mood.condition == .snow {
+                        HillTop().stroke(.white.opacity(0.85), style: .init(lineWidth: 6, lineCap: .round))
+                    }
+                    if mood.condition == .rain || mood.condition == .storm { splashes(now: tl.date, width: geo.size.width) }
                     ForEach(0..<3, id: \.self) { i in
                         bunny(i, now: tl.date, width: geo.size.width)
                     }
@@ -46,6 +54,22 @@ struct BunnyMeadow: View {
     }
 
     private var hill: some Shape { Hill() }
+
+    /// Little ripples where raindrops hit the hill.
+    private func splashes(now: Date, width: CGFloat) -> some View {
+        let t = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
+        return Canvas { ctx, size in
+            for i in 0..<14 {
+                let ph = (t * 1.3 + Double(i) * 0.37).truncatingRemainder(dividingBy: 1)
+                let u = (sin(Double(i) * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1).magnitude
+                let x = u * size.width, y = size.height - 24 + CGFloat(i % 4) * 5
+                let r = 2 + CGFloat(ph) * 6
+                ctx.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r / 3, width: r * 2, height: r * 2 / 3)),
+                           with: .color(.white.opacity(0.4 * (1 - ph))), lineWidth: 1)
+            }
+        }
+        .allowsHitTesting(false)
+    }
 
     private func bunny(_ i: Int, now: Date, width: CGFloat) -> some View {
         let heights: [CGFloat] = [92, 74, 62]
@@ -74,7 +98,7 @@ struct BunnyMeadow: View {
         let breeds = Breed.allCases
         return BunnyView(breed: breeds[(breed.rawValue + [0, 2, 5][i]) % breeds.count],
                          pose: sleeping ? .sleep : (air > 0.05 && air < 0.95 ? .leap : .sit),
-                         accessory: cold && accessory == .none ? .scarf : accessory,
+                         wear: wear(i, sleeping: sleeping),
                          earTwitch: twitch,
                          stretch: air > 0 ? sin(air * .pi) : (sleeping && !reduceMotion ? sin(t * 1.4) * 0.15 : 0),
                          facingLeft: back || i == 2,
@@ -101,6 +125,16 @@ private struct Hill: Shape {
         p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
         p.addLine(to: CGPoint(x: 0, y: r.maxY))
         p.closeSubpath()
+        return p
+    }
+}
+
+private struct HillTop: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: r.maxY - 26))
+        p.addCurve(to: CGPoint(x: r.maxX, y: r.maxY - 22),
+                   control1: CGPoint(x: r.width * 0.3, y: r.maxY - 52), control2: CGPoint(x: r.width * 0.65, y: r.maxY + 2))
         return p
     }
 }

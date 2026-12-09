@@ -236,14 +236,8 @@ struct DayDetail: View {
     }
 
     private func header(_ p: Palette) -> some View {
-        let accessory: BunnyAccessory = switch day.condition {
-        case .rain, .storm: .umbrella
-        case .snow, .fog: .scarf
-        case .clear: .boater
-        default: .none
-        }
         return HStack(alignment: .center, spacing: 14) {
-            BunnyView(breed: breed, accessory: accessory).frame(width: 58, height: 70)
+            BunnyView(breed: breed, wear: Outfit.typical(day.condition)).frame(width: 58, height: 70)
             VStack(alignment: .leading, spacing: 2) {
                 Text(clock(day.date, tz, "EEEE d MMMM")).font(.serif(24))
                 Label(day.condition.label, systemImage: day.condition.symbol(isDay: true))

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum BunnyPose { case sit, leap, sleep }
-enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses }
+enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap }
 
 /// Coats, loosely after real rabbit breeds.
 enum Breed: Int, CaseIterable {
@@ -30,7 +30,7 @@ enum Breed: Int, CaseIterable {
 struct BunnyView: View {
     var breed: Breed = .white
     var pose: BunnyPose = .sit
-    var accessory: BunnyAccessory = .none
+    var wear: [BunnyAccessory] = []
     var earTwitch: Double = 0
     var stretch: Double = 0
     var facingLeft = false
@@ -44,7 +44,7 @@ struct BunnyView: View {
             if facingLeft { ctx.translateBy(x: 100, y: 0); ctx.scaleBy(x: -1, y: 1) }
             let k = CGFloat(stretch) * 0.1
             ctx.translateBy(x: 50, y: 96); ctx.scaleBy(x: 1 - k, y: 1 + k); ctx.translateBy(x: -50, y: -96)
-            BunnyArt(breed: breed, pose: pose, accessory: accessory, twitch: earTwitch, droop: earDroop).draw(&ctx)
+            BunnyArt(breed: breed, pose: pose, wear: wear, twitch: earTwitch, droop: earDroop).draw(&ctx)
         }
         .aspectRatio(100.0 / 120.0, contentMode: .fit)
         .accessibilityHidden(true)
@@ -83,11 +83,12 @@ private func ear(_ bx: CGFloat, _ by: CGFloat, deg: Double, len: CGFloat, w: CGF
 private struct BunnyArt {
     var breed: Breed
     var pose: BunnyPose
-    var accessory: BunnyAccessory
+    var wear: [BunnyAccessory]
     var twitch: Double
     var plush = false
     var droop: Double = 0
 
+    private func has(_ a: BunnyAccessory) -> Bool { wear.contains(a) }
     private var fur: Color { plush ? Color(hex: 0xC9A685) : breed.fur }
     private var fluffy: Bool { breed == .brown && !plush }
 
@@ -110,7 +111,7 @@ private struct BunnyArt {
         let lop = breed == .lop && !plush
         switch pose {
         case .sit:
-            let spread: Double = accessory == .umbrella ? 26 : 0
+            let spread: Double = has(.umbrella) ? 26 : 0
             var g = Geo(head: (50, 46, 27, 22), body: (50, 74, 25, 19, 0),
                         ears: [(41, 30, -102 - spread), (59, 30, -78 + spread - twitch * 16)],
                         feet: [(35, 91, 9, 4.5, 0), (65, 91, 9, 4.5, 0)], paws: [(43, 84), (57, 84)],
@@ -119,7 +120,7 @@ private struct BunnyArt {
             // Droopy ears mean the forecasts disagree: first the right one flops, then both.
             g.ears[1].2 += min(1, droop * 2) * 108
             g.ears[0].2 -= max(0, droop * 2 - 1) * 108
-            if accessory == .umbrella { g.earLen = 26; g.paws[1] = (62, 74) }
+            if has(.umbrella) { g.earLen = 26; g.paws[1] = (62, 74) }
             if lop { g.ears = [(30, 36, 104), (70, 36, 76)]; g.earLen = 30; g.earW = 15 }
             return g
         case .leap:
@@ -156,7 +157,8 @@ private struct BunnyArt {
         var whole = Path(); shapes.forEach { whole.addPath($0) }
 
         if !plush { ctx.fill(blob(50, 96, pose == .leap ? 22 : 30, 3, seed: 2), with: .color(.black.opacity(0.13))) }
-        if accessory == .umbrella && pose == .sit { umbrella(&ctx) }
+        if has(.umbrella) && pose == .sit { umbrella(&ctx) }
+        if has(.kite) && pose == .sit { kite(&ctx) }
 
         // Outline first at double width, then fur on top: only the outer silhouette line stays visible.
         for p in shapes { ctx.stroke(p, with: .color(ink), style: .init(lineWidth: 4.2, lineCap: .round, lineJoin: .round)) }
@@ -173,18 +175,27 @@ private struct BunnyArt {
             }
         }
 
-        if accessory == .scarf && pose != .leap { scarf(&ctx, g) }
+        if has(.scarf) && pose != .leap { scarf(&ctx, g) }
+        if has(.boots) { for f in g.feet { boot(&ctx, f) } }
 
         for p in g.paws { paw(&ctx, p.0, p.1) }
+        if has(.mittens) { for p in g.paws { mitten(&ctx, p.0, p.1) } }
+        if pose == .sit { held(&ctx) }
 
         face(&ctx, g)
         if plush { stitches(&ctx, g) }
-        if accessory == .sunglasses && !g.closed { sunglasses(&ctx, g) }
-        if accessory == .boater && pose == .sit { boater(&ctx) }
+        if has(.sunglasses) && !g.closed { sunglasses(&ctx, g) }
+        if pose == .sit {
+            if has(.boater) { boater(&ctx) }
+            if has(.rainHat) { rainHat(&ctx) }
+            if has(.beanie) { beanie(&ctx) }
+            if has(.earmuffs) { earmuffs(&ctx) }
+        }
+        if has(.nightcap) && pose == .sleep { nightcap(&ctx) }
         if pose == .sleep && !plush {
             var mini = ctx
             mini.translateBy(x: 6, y: 50); mini.scaleBy(x: 0.42, y: 0.42)
-            BunnyArt(breed: .white, pose: .sit, accessory: .none, twitch: 0, plush: true).draw(&mini)
+            BunnyArt(breed: .white, pose: .sit, wear: [], twitch: 0, plush: true).draw(&mini)
             ctx.fill(blob(31, 82, 5.5, 4, seed: 40), with: .color(fur))
             paw(&ctx, 31, 82)
         }
@@ -326,5 +337,81 @@ private struct BunnyArt {
         ctx.fill(canopy, with: .color(Palette.burgundy))
         ctx.stroke(canopy, with: .color(ink), style: .init(lineWidth: 1.6, lineJoin: .round))
         ctx.fill(blob(c.x, c.y - r - 1.5, 1.8, 2.2, seed: 25), with: .color(Palette.gold))
+    }
+
+    private func outlined(_ ctx: inout GraphicsContext, _ p: Path, _ c: Color, _ w: CGFloat = 1.4) {
+        ctx.fill(p, with: .color(c)); ctx.stroke(p, with: .color(ink), lineWidth: w)
+    }
+
+    private func earmuffs(_ ctx: inout GraphicsContext) {
+        var band = Path()
+        band.move(to: CGPoint(x: 24, y: 46)); band.addQuadCurve(to: CGPoint(x: 76, y: 46), control: CGPoint(x: 50, y: 10))
+        ctx.stroke(band, with: .color(ink), style: .init(lineWidth: 4.2, lineCap: .round))
+        ctx.stroke(band, with: .color(Palette.gold), style: .init(lineWidth: 2.2, lineCap: .round))
+        for x in [24.0, 76.0] { outlined(&ctx, blob(x, 47, 7, 8, seed: 30, wobble: 0.08, waves: 9), Palette.burgundy) }
+    }
+
+    private func beanie(_ ctx: inout GraphicsContext) {
+        outlined(&ctx, blob(50, 30, 17, 8, seed: 31, wobble: 0.02), Palette.navy)
+        outlined(&ctx, blob(50, 36, 19, 3.2, seed: 32, wobble: 0.03), Palette.creamBase)
+        outlined(&ctx, blob(50, 20, 4.5, 4.5, seed: 33, wobble: 0.08, waves: 7), Palette.creamBase)
+    }
+
+    private func rainHat(_ ctx: inout GraphicsContext) {
+        let yellow = Color(hex: 0xF2C94C)
+        outlined(&ctx, blob(50, 24, 22, 4.5, seed: 34, wobble: 0.03), yellow)
+        outlined(&ctx, blob(50, 20, 13, 8, seed: 35, wobble: 0.02), yellow)
+    }
+
+    private func mitten(_ ctx: inout GraphicsContext, _ x: CGFloat, _ y: CGFloat) {
+        outlined(&ctx, blob(x, y - 1, 5.5, 5, seed: 36), Palette.burgundy)
+    }
+
+    private func boot(_ ctx: inout GraphicsContext, _ f: (CGFloat, CGFloat, CGFloat, CGFloat, Double)) {
+        outlined(&ctx, blob(f.0, f.1 - 1.5, f.2 + 1, f.3 + 2.5, rot: f.4, seed: 37), Color(hex: 0xF2C94C))
+    }
+
+    private func nightcap(_ ctx: inout GraphicsContext) {
+        outlined(&ctx, blob(42, 44, 16, 7, rot: -0.35, seed: 38), Palette.navy)
+        outlined(&ctx, blob(58, 50, 4.5, 4.5, seed: 39, wobble: 0.08, waves: 7), Palette.creamBase)
+    }
+
+    /// Things held in the right paw, just below the raised-paw spot the umbrella uses.
+    private func held(_ ctx: inout GraphicsContext) {
+        let x: CGFloat = 63, y: CGFloat = 78
+        if has(.snowball) { outlined(&ctx, blob(x, y - 3, 5.5, 5.5, seed: 40), .white) }
+        if has(.cocoa) {
+            let mug = blob(x, y - 3, 5.5, 5, seed: 41, wobble: 0.02)
+            var handle = Path(); handle.addArc(center: CGPoint(x: x + 6, y: y - 3), radius: 2.8, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+            ctx.stroke(handle, with: .color(ink), lineWidth: 1.4)
+            outlined(&ctx, mug, Color(hex: 0xC98B52))
+            for dx in [-2.0, 2.0] {
+                var steam = Path(); steam.move(to: CGPoint(x: x + dx, y: y - 9))
+                steam.addQuadCurve(to: CGPoint(x: x + dx, y: y - 16), control: CGPoint(x: x + dx + 3, y: y - 12))
+                ctx.stroke(steam, with: .color(Palette.creamBase.opacity(0.8)), style: .init(lineWidth: 1, lineCap: .round))
+            }
+        }
+        if has(.iceCream) {
+            var cone = Path(); cone.move(to: CGPoint(x: x - 4, y: y - 8)); cone.addLine(to: CGPoint(x: x + 4, y: y - 8)); cone.addLine(to: CGPoint(x: x, y: y + 2)); cone.closeSubpath()
+            outlined(&ctx, cone, Color(hex: 0xE3B26D))
+            outlined(&ctx, blob(x, y - 11, 5.5, 5, seed: 42, wobble: 0.05), Palette.blush)
+        }
+        if has(.lantern) {
+            var handle = Path(); handle.addArc(center: CGPoint(x: x, y: y - 10), radius: 3.5, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            ctx.stroke(handle, with: .color(ink), lineWidth: 1.2)
+            ctx.fill(blob(x, y - 4, 11, 11, seed: 43, wobble: 0), with: .color(Palette.gold.opacity(0.25)))
+            outlined(&ctx, blob(x, y - 4, 3.8, 5, seed: 44, wobble: 0.02), Color(hex: 0xF7E3A0))
+        }
+    }
+
+    /// Kite flying from the raised paw on a string.
+    private func kite(_ ctx: inout GraphicsContext) {
+        var string = Path(); string.move(to: CGPoint(x: 62, y: 76))
+        string.addQuadCurve(to: CGPoint(x: 80, y: 12), control: CGPoint(x: 72, y: 50))
+        ctx.stroke(string, with: .color(ink), lineWidth: 0.9)
+        var k = Path(); k.move(to: CGPoint(x: 80, y: -2)); k.addLine(to: CGPoint(x: 88, y: 10)); k.addLine(to: CGPoint(x: 80, y: 24)); k.addLine(to: CGPoint(x: 72, y: 10)); k.closeSubpath()
+        outlined(&ctx, k, Palette.blush)
+        var cross = Path(); cross.move(to: CGPoint(x: 80, y: -2)); cross.addLine(to: CGPoint(x: 80, y: 24)); cross.move(to: CGPoint(x: 72, y: 10)); cross.addLine(to: CGPoint(x: 88, y: 10))
+        ctx.stroke(cross, with: .color(ink.opacity(0.6)), lineWidth: 0.8)
     }
 }
