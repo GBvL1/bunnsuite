@@ -106,6 +106,9 @@ enum SelfTest {
                                                                 HourPoint(time: d9.addingTimeInterval(7 * 3600), temp: 7, condition: .rain)], daily: [])], statuses: [], now: d9)!
         check(Trip.hour(in: tripF, near: d9.addingTimeInterval(6 * 3600))?.temp.mean == 7, "trip picks the nearest hour")
         check(Trip.hour(in: tripF, near: d9.addingTimeInterval(20 * 3600)) == nil, "trip beyond the forecast has no answer")
+        func pl(_ lat: Double, _ lon: Double) -> Place { Place(name: "x", region: "", lat: lat, lon: lon) }
+        check(Radar.covers(pl(59.33, 18.07)) && Radar.covers(pl(59.91, 10.75)) && Radar.covers(pl(60.17, 24.94)), "radar covers Stockholm, Oslo, Helsinki")
+        check(!Radar.covers(pl(48.86, 2.35)) && !Radar.covers(pl(64.1, -21.9)), "radar does not cover Paris or Reykjavik")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
