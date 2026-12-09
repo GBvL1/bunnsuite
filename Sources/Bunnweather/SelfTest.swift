@@ -83,6 +83,14 @@ enum SelfTest {
             """) as! [String: Any])
         check(ens?.members == 5 && ens?.hours.first?.mid == 3 && abs((ens?.hours.first?.rainShare ?? 0) - 0.5) < 1e-9, "ensemble parse")
         check(Ensemble.parse(["hourly": ["time": ["2026-12-09T12:00"], "temperature_2m": [1]]]) == nil, "too few runs, no band")
+        let trackTimes = (0..<72).map { String(format: "2026-12-0%d", 2 + $0 / 24) + String(format: "T%02d:00", $0 % 24) }
+        func col(_ v: Double) -> [Double] { Array(repeating: v, count: 72) }
+        let trackJSON: [String: Any] = ["hourly": ["time": trackTimes, "temperature_2m": col(10), "temperature_2m_previous_day1": col(11),
+                                                    "temperature_2m_previous_day2": col(8), "temperature_2m_previous_day3": col(13)]]
+        let rec = TrackRecord.parse(trackJSON, now: d9)
+        check(rec?.error[1] == 1 && rec?.error[2] == 2 && rec?.error[3] == 3, "track record error by lead day")
+        check(rec?.line(fahrenheit: false) == "Last 7 days here: off by 1.0° a day ahead, 3.0° three days ahead", "track record line")
+        check(TrackRecord.parse(trackJSON, now: d9.addingTimeInterval(-6 * 86400)) == nil, "too little history, no record")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
@@ -144,6 +152,7 @@ enum SelfTest {
             print("  warnings: \(r.warnings.map { "\($0.level.label) \($0.title) [\($0.source)]" })")
             print("  history: \(r.history.map { "yesterday high \($0.yesterdayHigh.map { String(format: "%.1f", $0) } ?? "–"), normal high \($0.normalHigh.map { String(format: "%.1f", $0) } ?? "–")" } ?? "none"); \(r.history.flatMap { History.line(today: r.forecast.daily.first?.high.mean ?? 0, $0, fahrenheit: false) } ?? "")")
             print("  ensemble: \(r.ensemble.map { "\($0.members) runs, \($0.hours.count) h, first hour \(String(format: "%.1f", $0.hours[0].low))..\(String(format: "%.1f", $0.hours[0].high))°, rain share \($0.hours[0].rainShare)" } ?? "none")")
+            print("  track: \(r.track?.line(fahrenheit: false) ?? "none")")
             print("  nowcast: \(r.nowcast.map { "\($0.source), \($0.steps.count) steps, \($0.line(Date()) ?? "dry")" } ?? "none")")
             for s in f.sources { print("  \(s.name): \(s.currentTemp.map { String(format: "%.1f°", $0) } ?? s.note ?? "-")") }
         }

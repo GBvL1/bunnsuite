@@ -324,6 +324,7 @@ struct DayDetail: View {
 struct SourcesCard: View {
     var f: Forecast
     var palette: Palette
+    var track: TrackRecord? = nil
     var body: some View {
         let t = f.current.temp
         Card(title: t.count == 1 ? "One source" : "Middle of \(t.count) sources", symbol: "square.stack.3d.up", palette: palette) {
@@ -342,6 +343,9 @@ struct SourcesCard: View {
                 }
                 Hairline(color: palette.ink)
                 Text("Lowest \(deg1(t.min)), highest \(deg1(t.max))").font(.system(size: 11.5)).foregroundStyle(palette.inkSoft)
+                if let line = track?.line(fahrenheit: Units.fahrenheit) {
+                    Text(line).font(.system(size: 11.5)).foregroundStyle(palette.inkSoft).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

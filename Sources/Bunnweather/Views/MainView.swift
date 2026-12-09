@@ -155,7 +155,7 @@ struct MainView: View {
         HourlyCard(f: f, tz: r.timezone, mood: mood, ensemble: r.ensemble).frame(height: 188)
         HStack(alignment: .top, spacing: 14) {
             DailyCard(f: f, tz: r.timezone, palette: p, detail: $detail).fixedSize(horizontal: false, vertical: true)
-            SourcesCard(f: f, palette: p).fixedSize(horizontal: false, vertical: true).frame(width: 250)
+            SourcesCard(f: f, palette: p, track: r.track).fixedSize(horizontal: false, vertical: true).frame(width: 250)
         }
         FactsGrid(f: f, tz: r.timezone, palette: p, air: r.air)
         BadgesCard(unlocked: store.badges, palette: p)

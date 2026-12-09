@@ -10,6 +10,7 @@ struct WeatherResult {
     var warnings: [WeatherWarning] = []
     var history: History?
     var ensemble: Ensemble?
+    var track: TrackRecord?
 }
 
 enum WeatherService {
@@ -30,6 +31,7 @@ enum WeatherService {
         async let warnings = Warnings.fetch(place)
         async let history = History.fetch(place, tz: tz)
         async let ensemble = try? Ensemble.fetch(place)
+        async let track = try? TrackRecord.fetch(place)
 
         var sources: [SourceForecast] = []
         var statuses: [SourceStatus] = []
@@ -53,7 +55,7 @@ enum WeatherService {
         }
         let airResult = await air
         return WeatherResult(forecast: f, timezone: tz, fetched: Date(), complete: statuses.allSatisfy { $0.currentTemp != nil || $0.note == "Not covered here" },
-                             air: airResult, nowcast: await nowcast, warnings: await warnings, history: await history, ensemble: await ensemble)
+                             air: airResult, nowcast: await nowcast, warnings: await warnings, history: await history, ensemble: await ensemble, track: await track)
     }
 
     private static func attempt(_ work: () async throws -> SourceForecast) async -> Result<SourceForecast, Error> {
