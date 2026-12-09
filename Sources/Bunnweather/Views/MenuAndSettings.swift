@@ -58,56 +58,112 @@ struct MenuForecast: View {
     @Environment(PlacesStore.self) private var store
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
+    @AppStorage("menuPlace") private var menuPlaceID = ""
 
     var body: some View {
+        let place = store.places.first { $0.id == menuPlaceID } ?? store.here ?? store.selected
+        let r = place.flatMap { store.weather[$0.id] }
+        let mood = Mood.of(r), p = mood.palette
         VStack(alignment: .leading, spacing: 12) {
-            if let place = store.here ?? store.selected, let r = store.weather[place.id] {
+            if let place, let r {
                 let f = r.forecast
                 let outfit = Outfit.of(f, tz: r.timezone), sure = Confidence.of(f)
                 HStack {
                     BunnyView(breed: .of(place.id), wear: outfit.wear, earDroop: sure?.droop ?? 0)
                         .frame(width: 44, height: 53)
                     VStack(alignment: .leading) {
-                        Text(place.name).font(.serif(16, .semibold))
-                        Text(f.current.condition.label).font(.caption).foregroundStyle(.secondary)
+                        Menu {
+                            ForEach(store.places) { q in
+                                Button { menuPlaceID = q.id } label: {
+                                    if q.isCurrent == true { Label(q.name, systemImage: "location.fill") } else { Text(q.name) }
+                                }
+                            }
+                            if store.here != nil {
+                                Divider()
+                                Button("Where I am") { menuPlaceID = "" }
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text(place.name).font(.serif(16, .semibold))
+                                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                            }
+                        }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        Text(f.current.condition.label).font(.caption).foregroundStyle(p.inkSoft)
                     }
                     Spacer()
                     Text(deg(f.current.temp.mean)).font(.serif(32, .light))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(outfit.verdict).font(.callout)
-                    if let sure { Text(sure.line).font(.caption).foregroundStyle(.secondary) }
+                    if let sure { Text(sure.line).font(.caption).foregroundStyle(p.inkSoft) }
                 }
+                if let d = Outfit.rainSoon(f), !outfit.verdict.contains("Umbrella"), !outfit.verdict.contains("Snow") {
+                    HStack(spacing: 5) {
+                        Image(systemName: "umbrella.fill")
+                        Text("Rain from \(clock(d, r.timezone))")
+                    }.font(.caption)
+                }
+                HStack(spacing: 12) {
+                    Label(deg(f.current.feelsLike?.mean ?? f.current.temp.mean), systemImage: "thermometer.medium")
+                    if let w = f.current.wind { Label(windText(w.mean), systemImage: "wind") }
+                    if let t = f.daily.first { Text("H \(deg(t.high.mean)) L \(deg(t.low.mean))") }
+                }
+                .font(.caption).foregroundStyle(p.inkSoft)
                 HStack {
-                    ForEach(f.hourly.prefix(6), id: \.time) { h in
+                    ForEach(Array(f.hourly.prefix(6).enumerated()), id: \.element.time) { i, h in
+                        let d = f.daily.first { cal(r.timezone).isDate($0.date, inSameDayAs: h.time) }
+                        let pop = Int((h.precipProb?.mean ?? 0).rounded())
                         VStack(spacing: 5) {
-                            Text(clock(h.time, r.timezone, "HH")).font(.caption2)
-                            Image(systemName: h.condition.symbol(isDay: true)).frame(height: 16)
+                            Text(i == 0 ? "Now" : clock(h.time, r.timezone, "HH")).font(.caption2)
+                            Image(systemName: h.condition.symbol(isDay: TimeOfDay.at(h.time, sunrise: d?.sunrise, sunset: d?.sunset) != .night))
+                                .symbolRenderingMode(.multicolor).frame(height: 16)
                             Text(deg(h.temp.mean)).font(.caption)
+                            Text(pop >= 20 ? "\(pop)%" : " ").font(.caption2).foregroundStyle(.blue)
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
+                VStack(spacing: 6) {
+                    ForEach(Array(f.daily.dropFirst().prefix(3))) { d in
+                        HStack {
+                            Text(clock(d.date, r.timezone, "EEE")).frame(width: 40, alignment: .leading)
+                            Image(systemName: d.condition.symbol(isDay: true)).symbolRenderingMode(.multicolor)
+                            Spacer()
+                            Text(deg(d.low.mean)).foregroundStyle(p.inkSoft)
+                            Text(deg(d.high.mean))
+                        }
+                        .font(.caption).monospacedDigit()
+                    }
+                }
+                .padding(8)
+                .background(p.glass, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             } else {
-                Text("No forecast yet.").foregroundStyle(.secondary)
+                Text("No forecast yet.").foregroundStyle(p.inkSoft)
             }
             if store.here == nil {
                 Text("Turn on Location for Bunnweather to see where you are.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(p.inkSoft)
             }
-            Divider()
+            Hairline(color: p.ink)
             HStack {
                 Button("Open Bunnweather") {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
                 Spacer()
+                if let r { Text("Updated \(clock(r.fetched, .current))").font(.caption2).foregroundStyle(p.inkSoft); Spacer() }
                 Button("Quit") { NSApp.terminate(nil) }
             }
         }
+        .foregroundStyle(p.ink)
         .id(tempUnit)
         .padding(14)
-        .frame(width: 290)
-        .onAppear { store.followLocation() }
+        .frame(width: 300)
+        .background { if r != nil { Sky(mood: mood) } }
+        .environment(\.colorScheme, p.isLight ? .light : .dark)
+        .onAppear { store.followLocation(); Task { await store.refreshStale() } }
     }
+
+    private func cal(_ tz: TimeZone) -> Calendar { var c = Calendar.current; c.timeZone = tz; return c }
 }
