@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Bunnweather.app in the project folder.
 set -e
-VERSION=0.1
+VERSION=0.5
 cd "$(dirname "$0")/.."
 # Plain swiftc (no SwiftPM/Xcode needed). The 27 SDK needs Xcode's SwiftUI macro plugin, so prefer 26.x if present.
 SDK=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1)
