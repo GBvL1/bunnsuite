@@ -28,6 +28,7 @@ struct MainView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var mood: Mood
     @State private var detail: AvgDay?
+    @State private var toast: String?
 
     var body: some View {
         let p = mood.palette
@@ -41,6 +42,17 @@ struct MainView: View {
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.12), value: detail == nil)
         .onChange(of: store.selectedID) { detail = nil }
+        .overlay(alignment: .top) { if let toast { BadgeToast(text: toast, palette: p) } }
+        .task(id: store.newBadges.map(\.id)) {
+            let n = store.newBadges
+            guard let first = n.first else { return }
+            let text = n.count == 1 ? "Badge earned: \(first.title)" : "\(n.count) badges earned, including \(first.title)"
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.2)) { toast = text }
+            AccessibilityNotification.Announcement(text).post()
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }   // a newer batch restarts this task
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { toast = nil }
+            store.newBadges = []
+        }
     }
 
     /// Not a `.sheet`: macOS sheets can't be dismissed by clicking outside them.
@@ -146,6 +158,7 @@ struct MainView: View {
             SourcesCard(f: f, palette: p).fixedSize(horizontal: false, vertical: true).frame(width: 250)
         }
         FactsGrid(f: f, tz: r.timezone, palette: p, air: r.air)
+        BadgesCard(unlocked: store.badges, palette: p)
         Text("Updated \(clock(r.fetched, TimeZone.current)). Data from Open-Meteo, MET Norway and SMHI.")
             .font(.system(size: 10.5)).foregroundStyle(p.inkSoft)
     }

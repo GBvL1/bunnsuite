@@ -110,6 +110,11 @@ enum SelfTest {
         check(Outfit.rainSoon(fc([10], rainProb: 80)) == now.addingTimeInterval(3600), "rain soon")
         check(Outfit.rainSoon(fc([10], rainProb: 20)) == nil, "dry stays quiet")
         check(Outfit.rainSoon(fc([10], now: .rain, rainProb: 80)) == nil, "already raining stays quiet")
+        let got = Achievements.earned(fc([-12], now: .snow), warnings: [], placeCount: 5, hour: 2)
+        check(got == ["snow", "deepfreeze", "owl", "traveller"], "badges earned by conditions")
+        check(Achievements.earned(fc([15]), warnings: [], placeCount: 1, hour: 12).isEmpty, "a mild day earns nothing")
+        var shelf: [String: Date] = [:]
+        check(Achievements.unlock(got, into: &shelf).map(\.id) == ["snow", "deepfreeze", "owl", "traveller"] && Achievements.unlock(got, into: &shelf).isEmpty, "badges unlock once")
         let store = PlacesStore()
         let saved = store.places
         store.places = ["a", "b", "c"].map { Place(name: $0, region: "", lat: 0, lon: 0) }

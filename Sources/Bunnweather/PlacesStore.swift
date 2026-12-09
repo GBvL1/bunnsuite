@@ -11,6 +11,8 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     var failed: Set<String> = []
     var locationMessage: String?
     var refreshTick = 0   // bumps on manual refresh so the bunnies can celebrate
+    var badges = Achievements.load()
+    var newBadges: [Badge] = []   // shown as a toast, then cleared
 
     @ObservationIgnored private lazy var locator: CLLocationManager = {
         let m = CLLocationManager(); m.delegate = self; m.desiredAccuracy = kCLLocationAccuracyKilometer; return m
@@ -97,6 +99,9 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         failed.remove(p.id)
         if let r = await WeatherService.load(p) {
             weather[p.id] = r
+            let hour = Calendar.current.component(.hour, from: Date())
+            let fresh = Achievements.unlock(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: hour), into: &badges)
+            if !fresh.isEmpty { Achievements.save(badges); newBadges = fresh }
             if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p) }
         } else { failed.insert(p.id) }
     }
