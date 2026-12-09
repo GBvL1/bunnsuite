@@ -383,6 +383,7 @@ struct FactsGrid: View {
     var tz: TimeZone
     var palette: Palette
     var air: AirQuality?
+    var marine: Marine? = nil
 
     private struct Fact: Identifiable {
         var id: String { symbol }
@@ -448,6 +449,13 @@ struct FactsGrid: View {
                 out.append(Fact(title: "Pollen", symbol: "leaf", value: Pollen.level(top.grains),
                                 note: present.isEmpty ? "No birch, grass, alder, mugwort or ragweed." : present.joined(separator: ", ")))
             }
+        }
+        if let m = marine {
+            // Two lines is all a fact card has room for.
+            let first = [m.seaTemp.map { "Sea \(deg($0))" }, m.peakHeight > m.waveHeight + 0.1 ? String(format: "up to %.1f m at %@", m.peakHeight, clock(m.peakTime, tz)) : m.wavePeriod.map { String(format: "%.0f s waves", $0) }]
+                .compactMap { $0 }.joined(separator: " · ")
+            let second = m.distanceKm > 5 ? "Sea point \(Int(m.distanceKm.rounded())) km away." : ""
+            out.append(Fact(title: "Waves", symbol: "water.waves", value: String(format: "%.1f m", m.waveHeight), note: [first, second].filter { !$0.isEmpty }.joined(separator: "\n")))
         }
         return out
     }

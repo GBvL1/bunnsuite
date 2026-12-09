@@ -91,6 +91,16 @@ enum SelfTest {
         check(rec?.error[1] == 1 && rec?.error[2] == 2 && rec?.error[3] == 3, "track record error by lead day")
         check(rec?.line(fahrenheit: false) == "Last 7 days here: off by 1.0° a day ahead, 3.0° three days ahead", "track record line")
         check(TrackRecord.parse(trackJSON, now: d9.addingTimeInterval(-6 * 86400)) == nil, "too little history, no record")
+        func marineJSON(lat: Double, lon: Double, wave: String) -> [String: Any] {
+            json("""
+            {"latitude":\(lat),"longitude":\(lon),"hourly":{"time":["2026-12-09T11:00","2026-12-09T12:00","2026-12-09T13:00","2026-12-09T18:00"],
+            "wave_height":\(wave),"wave_period":[3.0,3.6,3.5,4.0],"sea_surface_temperature":[3.3,3.4,3.4,3.5]}}
+            """) as! [String: Any]
+        }
+        let sea = Marine.parse(marineJSON(lat: 59.125, lon: 18.208, wave: "[0.1,0.2,0.3,0.8]"), lat: 59.33, lon: 18.07, now: d9)
+        check(sea?.waveHeight == 0.2 && sea?.peakHeight == 0.8 && sea?.seaTemp == 3.4 && (sea?.distanceKm ?? 0) > 20 && (sea?.distanceKm ?? 99) < 26, "marine parse")
+        check(Marine.parse(marineJSON(lat: 52.54, lon: 13.37, wave: "[null,null,null,null]"), lat: 52.52, lon: 13.4, now: d9) == nil, "inland has no sea card")
+        check(Marine.parse(marineJSON(lat: 58.0, lon: 18.2, wave: "[0.1,0.2,0.3,0.8]"), lat: 59.33, lon: 18.07, now: d9) == nil, "sea point too far away")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
@@ -153,6 +163,7 @@ enum SelfTest {
             print("  history: \(r.history.map { "yesterday high \($0.yesterdayHigh.map { String(format: "%.1f", $0) } ?? "–"), normal high \($0.normalHigh.map { String(format: "%.1f", $0) } ?? "–")" } ?? "none"); \(r.history.flatMap { History.line(today: r.forecast.daily.first?.high.mean ?? 0, $0, fahrenheit: false) } ?? "")")
             print("  ensemble: \(r.ensemble.map { "\($0.members) runs, \($0.hours.count) h, first hour \(String(format: "%.1f", $0.hours[0].low))..\(String(format: "%.1f", $0.hours[0].high))°, rain share \($0.hours[0].rainShare)" } ?? "none")")
             print("  track: \(r.track?.line(fahrenheit: false) ?? "none")")
+            print("  marine: \(r.marine.map { String(format: "waves %.1f m, peak %.1f m, sea %@, %.0f km away", $0.waveHeight, $0.peakHeight, $0.seaTemp.map { String(format: "%.1f°", $0) } ?? "–", $0.distanceKm) } ?? "none")")
             print("  nowcast: \(r.nowcast.map { "\($0.source), \($0.steps.count) steps, \($0.line(Date()) ?? "dry")" } ?? "none")")
             for s in f.sources { print("  \(s.name): \(s.currentTemp.map { String(format: "%.1f°", $0) } ?? s.note ?? "-")") }
         }
