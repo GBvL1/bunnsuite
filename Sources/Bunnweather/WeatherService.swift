@@ -6,6 +6,7 @@ struct WeatherResult {
     var fetched: Date
     var complete = true   // false when a covering source failed → retry sooner
     var air: AirQuality?
+    var nowcast: Nowcast?
 }
 
 enum WeatherService {
@@ -22,6 +23,7 @@ enum WeatherService {
         async let met = attempt { try await MetNorway.fetch(place, tz: tz) }
         async let smhi = attempt { try await SMHI.fetch(place, tz: tz) }
         async let air = try? AirQuality.fetch(place)
+        async let nowcast = try? Nowcast.fetch(place)
 
         var sources: [SourceForecast] = []
         var statuses: [SourceStatus] = []
@@ -45,7 +47,7 @@ enum WeatherService {
         }
         let airResult = await air
         return WeatherResult(forecast: f, timezone: tz, fetched: Date(), complete: statuses.allSatisfy { $0.currentTemp != nil || $0.note == "Not covered here" },
-                             air: airResult)
+                             air: airResult, nowcast: await nowcast)
     }
 
     private static func attempt(_ work: () async throws -> SourceForecast) async -> Result<SourceForecast, Error> {

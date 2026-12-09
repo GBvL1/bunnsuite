@@ -23,6 +23,14 @@ enum SelfTest {
         check(f.current.gust == nil, "missing values stay missing")
         check(f.hourly.count == 1 && f.hourly[0].temp.count == 3, "hourly merge")
         check(majority([.clear, .rain]) == .rain, "tie goes to severe")
+        func nc(_ rates: [Double]) -> Nowcast {
+            Nowcast(steps: rates.enumerated().map { .init(time: now.addingTimeInterval(Double($0.offset) * 300), rate: $0.element) }, source: "t")
+        }
+        check(nc([0, 0, 0.5, 0.5, 0, 0]).line(now) == "Rain starts in 10 min", "nowcast start")
+        check(nc([1, 1, 0, 0, 0, 0]).line(now) == "Rain stops in 10 min", "nowcast stop")
+        check(nc([0, 0, 0.05, 0, 0, 0]).line(now) == nil, "nowcast drizzle below threshold stays quiet")
+        check(nc([1, 1, 1, 1, 1, 1]).line(now) == "Rain for at least the next 2 hours", "nowcast keeps raining")
+        check(nc([0, 0, 0, 0]).rainStart(now.addingTimeInterval(400)) == nil && nc([]).line(now) == nil, "nowcast dry and empty")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
@@ -76,6 +84,7 @@ enum SelfTest {
             let f = r.forecast
             print("\(p.name): median \(String(format: "%.1f", f.current.temp.mean))°, \(f.current.condition.label), hours \(f.hourly.count), days \(f.daily.count)")
             print("  UV \(f.current.uv?.mean ?? -1), pressure \(f.current.pressure?.mean ?? -1), visibility \(f.current.visibility?.mean ?? -1), AQI \(r.air?.europeanAQI ?? -1)")
+            print("  nowcast: \(r.nowcast.map { "\($0.source), \($0.steps.count) steps, \($0.line(Date()) ?? "dry")" } ?? "none")")
             for s in f.sources { print("  \(s.name): \(s.currentTemp.map { String(format: "%.1f°", $0) } ?? s.note ?? "-")") }
         }
     }

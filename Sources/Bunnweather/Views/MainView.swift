@@ -113,6 +113,7 @@ struct MainView: View {
                 Text("H:\(deg(today.high.mean))   L:\(deg(today.low.mean))").font(.system(size: 14, weight: .medium))
             }
             Text(Outfit.of(f, tz: r.timezone).verdict).font(.serif(16).italic()).padding(.top, 8)
+            if let n = r.nowcast { NowcastLine(nowcast: n, palette: p) }
             if let c = Confidence.of(f) {
                 HStack(spacing: 5) {
                     BunnyView(breed: .white, earDroop: c.droop).frame(width: 22, height: 26)
