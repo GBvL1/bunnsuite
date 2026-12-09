@@ -24,8 +24,9 @@ enum Achievements {
     ]
     private static let key = "badges"
 
-    /// Which badges the current conditions earn. `hour` is the user's local hour.
-    static func earned(_ f: Forecast, warnings: [WeatherWarning], placeCount: Int, hour: Int) -> Set<String> {
+    /// Which badges the current conditions earn. `hour` is the user's local hour when they opened the window;
+    /// nil for background refreshes, which must not earn the time-of-day badges.
+    static func earned(_ f: Forecast, warnings: [WeatherWarning], placeCount: Int, hour: Int?) -> Set<String> {
         let c = f.current
         var out: Set<String> = []
         if c.condition == .snow { out.insert("snow") }
@@ -35,8 +36,8 @@ enum Achievements {
         if c.temp.mean >= 30 { out.insert("heat") }
         if (c.gust?.mean ?? 0) >= 20 { out.insert("gale") }
         if (c.uv?.mean ?? 0) >= 6 { out.insert("sun") }
-        if (0..<4).contains(hour) { out.insert("owl") }
-        if (5..<7).contains(hour) { out.insert("early") }
+        if let hour, (0..<4).contains(hour) { out.insert("owl") }
+        if let hour, (5..<7).contains(hour) { out.insert("early") }
         if placeCount >= 5 { out.insert("traveller") }
         if warnings.contains(where: { $0.level >= .yellow }) { out.insert("warned") }
         return out

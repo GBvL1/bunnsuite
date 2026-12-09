@@ -147,6 +147,7 @@ enum SelfTest {
         let got = Achievements.earned(fc([-12], now: .snow), warnings: [], placeCount: 5, hour: 2)
         check(got == ["snow", "deepfreeze", "owl", "traveller"], "badges earned by conditions")
         check(Achievements.earned(fc([15]), warnings: [], placeCount: 1, hour: 12).isEmpty, "a mild day earns nothing")
+        check(!Achievements.earned(fc([15]), warnings: [], placeCount: 1, hour: nil).contains("owl"), "a background refresh at night is not a night owl")
         var shelf: [String: Date] = [:]
         check(Achievements.unlock(got, into: &shelf).map(\.id) == ["snow", "deepfreeze", "owl", "traveller"] && Achievements.unlock(got, into: &shelf).isEmpty, "badges unlock once")
         let store = PlacesStore()

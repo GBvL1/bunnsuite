@@ -99,14 +99,23 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         failed.remove(p.id)
         if let r = await WeatherService.load(p) {
             weather[p.id] = r
-            let hour = Calendar.current.component(.hour, from: Date())
-            let fresh = Achievements.unlock(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: hour), into: &badges)
-            if !fresh.isEmpty { Achievements.save(badges); newBadges = fresh }
+            award(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: nil))
             if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p) }
         } else { failed.insert(p.id) }
     }
 
     /// Refetches after 15 minutes (MET Norway asks clients not to poll needlessly), or 2 if a source failed.
+    /// The user looked: time-of-day badges count only then.
+    @MainActor func lookedAt() {
+        guard let r = selected.flatMap({ weather[$0.id] }) else { return }
+        award(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: Calendar.current.component(.hour, from: Date())))
+    }
+
+    @MainActor private func award(_ ids: Set<String>) {
+        let fresh = Achievements.unlock(ids, into: &badges)
+        if !fresh.isEmpty { Achievements.save(badges); newBadges = fresh }
+    }
+
     @MainActor func refreshStale() async {
         for p in places where weather[p.id].map({ Date().timeIntervalSince($0.fetched) > ($0.complete ? 900 : 120) }) ?? true {
             await refresh(p)

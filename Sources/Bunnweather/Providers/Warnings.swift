@@ -24,7 +24,7 @@ enum Warnings {
         guard (54...72).contains(p.lat), (3...32).contains(p.lon) else { return [] }
         async let met = try? metAlerts(p, now: now)
         async let smhi = try? smhiWarnings(p, now: now)
-        return (await met ?? []) + (await smhi ?? []).sorted { $0.level > $1.level }
+        return ((await met ?? []) + (await smhi ?? [])).sorted { $0.level > $1.level }
     }
 
     // MARK: MET Norway

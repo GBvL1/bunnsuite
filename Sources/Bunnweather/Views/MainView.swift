@@ -19,7 +19,7 @@ struct RootView: View {
         .background(Sky(mood: mood, windy: windy))
         .ignoresSafeArea()
         .preferredColorScheme(p.isLight ? .light : .dark)
-        .onAppear { Snapshot.scheduleIfAsked() }
+        .onAppear { Snapshot.scheduleIfAsked(); store.lookedAt() }
     }
 }
 
