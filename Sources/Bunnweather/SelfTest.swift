@@ -31,6 +31,30 @@ enum SelfTest {
         check(nc([0, 0, 0.05, 0, 0, 0]).line(now) == nil, "nowcast drizzle below threshold stays quiet")
         check(nc([1, 1, 1, 1, 1, 1]).line(now) == "Rain for at least the next 2 hours", "nowcast keeps raining")
         check(nc([0, 0, 0, 0]).rainStart(now.addingTimeInterval(400)) == nil && nc([]).line(now) == nil, "nowcast dry and empty")
+        let d9 = ISO8601DateFormatter().date(from: "2026-12-09T12:00:00Z")!
+        func json(_ s: String) -> Any { try! JSONSerialization.jsonObject(with: Data(s.utf8)) }
+        let ring = "[[17,59],[19,59],[19,60],[17,60],[17,59]]", hole = "[[17.8,59.6],[18.4,59.6],[18.4,59.8],[17.8,59.8],[17.8,59.6]]"
+        func smhiSample(_ coords: String, type: String = "Polygon", end: String = "2026-12-10T15:00:00.332Z") -> [[String: Any]] {
+            json("""
+            [{"event":{"en":"Snow"},"warningAreas":[{"id":7,"approximateStart":"2026-12-10T01:00:00.982Z","approximateEnd":"\(end)",
+            "warningLevel":{"code":"YELLOW"},"eventDescription":{"en":"Snow"},
+            "descriptions":[{"title":{"code":"INCIDENT"},"text":{"en":"Heavy snowfall."}}],
+            "area":{"geometry":{"type":"\(type)","coordinates":\(coords)}}}]}]
+            """) as! [[String: Any]]
+        }
+        let inStockholm = Warnings.smhi(smhiSample("[\(ring)]"), lat: 59.33, lon: 18.07, now: d9)
+        check(inStockholm.count == 1 && inStockholm[0].level == .yellow && inStockholm[0].title == "Snow" && inStockholm[0].detail == "Heavy snowfall."
+              && inStockholm[0].end != nil, "smhi warning inside polygon")
+        check(Warnings.smhi(smhiSample("[\(ring)]"), lat: 55.6, lon: 13, now: d9).isEmpty, "smhi warning outside polygon")
+        check(Warnings.smhi(smhiSample("[\(ring),\(hole)]"), lat: 59.7, lon: 18.1, now: d9).isEmpty, "smhi polygon hole")
+        check(Warnings.smhi(smhiSample("[[\(ring)]]", type: "MultiPolygon"), lat: 59.33, lon: 18.07, now: d9).count == 1, "smhi multipolygon")
+        check(Warnings.smhi(smhiSample("[\(ring)]", end: "2026-12-08T15:00:00Z"), lat: 59.33, lon: 18.07, now: d9).isEmpty, "ended warning dropped")
+        let met = Warnings.met(json("""
+            {"features":[{"when":{"interval":["2026-12-09T18:00:00+00:00","2026-12-10T20:00:00+00:00"]},
+            "properties":{"id":"x1","awareness_level":"3; orange; Severe","eventAwarenessName":"Snow","description":"25 cm."}}]}
+            """) as! [String: Any], now: d9)
+        check(met.count == 1 && met[0].level == .orange && met[0].title == "Snow" && met[0].source == "MET Norway", "met alert parse")
+        check(Warnings.met(["features": []], now: d9).isEmpty, "no met alerts")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
@@ -84,6 +108,7 @@ enum SelfTest {
             let f = r.forecast
             print("\(p.name): median \(String(format: "%.1f", f.current.temp.mean))°, \(f.current.condition.label), hours \(f.hourly.count), days \(f.daily.count)")
             print("  UV \(f.current.uv?.mean ?? -1), pressure \(f.current.pressure?.mean ?? -1), visibility \(f.current.visibility?.mean ?? -1), AQI \(r.air?.europeanAQI ?? -1)")
+            print("  warnings: \(r.warnings.map { "\($0.level.label) \($0.title) [\($0.source)]" })")
             print("  nowcast: \(r.nowcast.map { "\($0.source), \($0.steps.count) steps, \($0.line(Date()) ?? "dry")" } ?? "none")")
             for s in f.sources { print("  \(s.name): \(s.currentTemp.map { String(format: "%.1f°", $0) } ?? s.note ?? "-")") }
         }

@@ -16,7 +16,7 @@ struct SettingsView: View {
                 Text("km/h").tag("kmh")
                 Text("mph").tag("mph")
             }
-            Toggle("Rain nudges", isOn: $rainNudges)
+            Toggle("Rain and weather alerts", isOn: $rainNudges)
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
         }
         .formStyle(.grouped)
