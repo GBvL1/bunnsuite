@@ -32,7 +32,9 @@ enum Aggregator {
                        uv: avg(points.compactMap(\.uv)),
                        pressure: avg(points.compactMap(\.pressure)),
                        visibility: avg(points.compactMap(\.visibility)),
-                       dewPoint: avg(points.compactMap(\.dewPoint)))
+                       dewPoint: avg(points.compactMap(\.dewPoint)),
+                       freezingLevel: avg(points.compactMap(\.freezingLevel)),
+                       cape: avg(points.compactMap(\.cape)))
     }
 
     static func combine(_ sources: [SourceForecast], statuses: [SourceStatus], now: Date = Date()) -> Forecast? {
@@ -54,7 +56,8 @@ enum Aggregator {
                           sunrise: ds.lazy.compactMap(\.sunrise).first,
                           sunset: ds.lazy.compactMap(\.sunset).first,
                           uvMax: avg(ds.compactMap(\.uvMax)),
-                          precipSum: avg(ds.compactMap(\.precipSum)))
+                          precipSum: avg(ds.compactMap(\.precipSum)),
+                          sunshine: avg(ds.compactMap(\.sunshine)))
         }
         return Forecast(current: current, hourly: hourly, allHours: allHours, daily: daily, sources: statuses)
     }

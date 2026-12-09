@@ -23,6 +23,10 @@ enum SelfTest {
         check(f.current.gust == nil, "missing values stay missing")
         check(f.hourly.count == 1 && f.hourly[0].temp.count == 3, "hourly merge")
         check(majority([.clear, .rain]) == .rain, "tie goes to severe")
+        let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
+                                     HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
+                                     HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
+        check(extra.freezingLevel?.mean == 300 && extra.cape?.mean == 100, "freezing level and cape median")
         check(Aggregator.combine([], statuses: [], now: now) == nil, "no sources → no forecast")
         check(Condition(wmo: 75) == .snow && MetNorway.condition("heavysleet") == .rain && SMHI.condition(26) == .snow, "code maps")
         let sto = TimeZone(identifier: "Europe/Stockholm")!

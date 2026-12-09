@@ -329,6 +329,12 @@ struct FactCard: View {
 }
 
 /// The small cards, in a three-wide grid.
+/// "9 h 12 min" from seconds.
+private func hm(_ seconds: TimeInterval) -> String {
+    let m = Int((seconds / 60).rounded())
+    return "\(m / 60) h \(m % 60) min"
+}
+
 struct FactsGrid: View {
     var f: Forecast
     var tz: TimeZone
@@ -360,6 +366,27 @@ struct FactsGrid: View {
                         note: nextWet.map { "Expected from \(clock($0.time, tz))." } ?? "None expected."))
         out.append(Fact(title: "Sunrise", symbol: "sunrise", value: clock(today?.sunrise, tz),
                         note: "Sunset \(clock(today?.sunset, tz))"))
+        if let sun = today?.sunshine, let rise = today?.sunrise, let set = today?.sunset {
+            let day = set.timeIntervalSince(rise)
+            out.append(Fact(title: "Sunshine", symbol: "sun.min", value: String(format: "%.1f h", sun.mean / 3600),
+                            note: day > 0 ? "Of \(hm(day)) of daylight." : ""))
+        }
+        if let rise = today?.sunrise, let set = today?.sunset {
+            let len = set.timeIntervalSince(rise)
+            let next = f.daily.dropFirst().first.flatMap { d in d.sunrise.flatMap { r in d.sunset.map { $0.timeIntervalSince(r) } } }
+            let delta = next.map { ($0 - len) / 60 }
+            out.append(Fact(title: "Daylight", symbol: "sun.horizon", value: hm(len),
+                            note: delta.map { abs($0) < 0.5 ? "About the same tomorrow." : "\(Int(abs($0).rounded())) min \($0 > 0 ? "longer" : "shorter") tomorrow." } ?? ""))
+        }
+        if let fz = c.freezingLevel {
+            out.append(Fact(title: "Freezing level", symbol: "thermometer.snowflake", value: fz.mean < 50 ? "Ground" : "\(Int((fz.mean / 10).rounded()) * 10) m",
+                            note: fz.mean < 50 ? "It is freezing at the surface." : "Above this height it is below 0°."))
+        }
+        if let peak = f.hourly.compactMap({ h in h.cape.map { (h.time, $0.mean) } }).max(by: { $0.1 < $1.1 }) {
+            let level = peak.1 < 300 ? "Low" : peak.1 < 1000 ? "Some" : "High"
+            out.append(Fact(title: "Thunder potential", symbol: "cloud.bolt", value: level,
+                            note: peak.1 < 300 ? "Next 24 h look calm." : "Most unstable around \(clock(peak.0, tz))."))
+        }
         out.append(Fact(title: "UV index", symbol: "sun.max", value: c.uv.map { String(Int($0.mean.rounded())) } ?? "–",
                         note: today?.uvMax.map { $0.mean < 1 ? "Low all day." : "Peaks at \(Int($0.mean.rounded())) today." } ?? "No UV forecast here."))
         out.append(Fact(title: "Humidity", symbol: "humidity", value: c.humidity.map { "\(Int($0.mean.rounded()))%" } ?? "–",

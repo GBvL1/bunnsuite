@@ -65,6 +65,8 @@ struct HourPoint {
     var pressure: Double? = nil     // hPa at sea level
     var visibility: Double? = nil   // metres
     var dewPoint: Double? = nil
+    var freezingLevel: Double? = nil  // metres above sea level
+    var cape: Double? = nil           // J/kg
 }
 
 struct DayPoint {
@@ -77,6 +79,7 @@ struct DayPoint {
     var sunset: Date?
     var uvMax: Double? = nil
     var precipSum: Double? = nil
+    var sunshine: Double? = nil     // seconds of sun in the day
 }
 
 /// A value averaged across sources, with its spread so the UI can show agreement.
@@ -111,6 +114,8 @@ struct AvgHour {
     var pressure: Avg? = nil
     var visibility: Avg? = nil
     var dewPoint: Avg? = nil
+    var freezingLevel: Avg? = nil
+    var cape: Avg? = nil
 }
 
 struct AvgDay: Identifiable {
@@ -124,6 +129,7 @@ struct AvgDay: Identifiable {
     var sunset: Date?
     var uvMax: Avg? = nil
     var precipSum: Avg? = nil
+    var sunshine: Avg? = nil
 }
 
 struct SourceStatus: Identifiable {
