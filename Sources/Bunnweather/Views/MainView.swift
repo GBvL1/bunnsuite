@@ -158,6 +158,7 @@ struct MainView: View {
             SourcesCard(f: f, palette: p, track: r.track).fixedSize(horizontal: false, vertical: true).frame(width: 250)
         }
         FactsGrid(f: f, tz: r.timezone, palette: p, air: r.air, marine: r.marine)
+        TripCard(palette: p)
         BadgesCard(unlocked: store.badges, palette: p)
         Text("Updated \(clock(r.fetched, TimeZone.current)). Data from Open-Meteo, MET Norway and SMHI.")
             .font(.system(size: 10.5)).foregroundStyle(p.inkSoft)

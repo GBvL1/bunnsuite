@@ -1,7 +1,7 @@
 import SwiftUI
 import Charts
 
-private func isDaylight(_ t: Date, _ f: Forecast, _ tz: TimeZone) -> Bool {
+func isDaylight(_ t: Date, _ f: Forecast, _ tz: TimeZone) -> Bool {
     var cal = Calendar.current; cal.timeZone = tz
     guard let d = f.daily.first(where: { cal.isDate($0.date, inSameDayAs: t) }), let r = d.sunrise, let s = d.sunset else { return true }
     return t >= r && t < s

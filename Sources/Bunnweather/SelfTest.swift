@@ -101,6 +101,11 @@ enum SelfTest {
         check(sea?.waveHeight == 0.2 && sea?.peakHeight == 0.8 && sea?.seaTemp == 3.4 && (sea?.distanceKm ?? 0) > 20 && (sea?.distanceKm ?? 99) < 26, "marine parse")
         check(Marine.parse(marineJSON(lat: 52.54, lon: 13.37, wave: "[null,null,null,null]"), lat: 52.52, lon: 13.4, now: d9) == nil, "inland has no sea card")
         check(Marine.parse(marineJSON(lat: 58.0, lon: 18.2, wave: "[0.1,0.2,0.3,0.8]"), lat: 59.33, lon: 18.07, now: d9) == nil, "sea point too far away")
+        let tripF = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: 0, condition: .clear),
+                                                       hourly: [HourPoint(time: d9.addingTimeInterval(3600), temp: 1, condition: .clear),
+                                                                HourPoint(time: d9.addingTimeInterval(7 * 3600), temp: 7, condition: .rain)], daily: [])], statuses: [], now: d9)!
+        check(Trip.hour(in: tripF, near: d9.addingTimeInterval(6 * 3600))?.temp.mean == 7, "trip picks the nearest hour")
+        check(Trip.hour(in: tripF, near: d9.addingTimeInterval(20 * 3600)) == nil, "trip beyond the forecast has no answer")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
