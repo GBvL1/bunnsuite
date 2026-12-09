@@ -111,6 +111,9 @@ struct MainView: View {
             Text(f.current.condition.label).font(.serif(18))
             if let today = f.daily.first {
                 Text("H:\(deg(today.high.mean))   L:\(deg(today.low.mean))").font(.system(size: 14, weight: .medium))
+                if let h = r.history, let line = History.line(today: today.high.mean, h, fahrenheit: Units.fahrenheit) {
+                    Text(line).font(.system(size: 12)).foregroundStyle(p.inkSoft).padding(.top, 1)
+                }
             }
             Text(Outfit.of(f, tz: r.timezone).verdict).font(.serif(16).italic()).padding(.top, 8)
             if let n = r.nowcast { NowcastLine(nowcast: n, palette: p) }

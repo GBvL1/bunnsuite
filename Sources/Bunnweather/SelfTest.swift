@@ -66,6 +66,15 @@ enum SelfTest {
         let brief = Nudge.briefingText(bf, tz: stoz, place: "Stockholm", fire: tomorrow0.addingTimeInterval(7 * 3600))
         check(brief?.body == "Snow, 0° / -4°. 80% chance of snow. Boots and a warm scarf." && brief?.title == "Good morning · Stockholm", "briefing text")
         check(Nudge.briefingText(bf, tz: stoz, place: "x", fire: tomorrow0.addingTimeInterval(5 * 86400)) == nil, "briefing without a forecast day")
+        let tbl = History.table(times: ["2001-06-10", "2002-06-10", "2001-06-11", "2001-06-12", "2001-12-31", "2002-01-02"],
+                                highs: [10, 20, 30, nil, 0, 4])
+        check(tbl["06-10"] == 15 && tbl["06-11"] == 30 && tbl["06-12"] == nil, "normals table")
+        check(History.normal(tbl, month: 6, day: 10) == 22.5, "normal widens to the neighbouring days")
+        check(History.normal(tbl, month: 1, day: 1) == 2, "normal wraps over New Year")
+        check(History.normal(tbl, month: 3, day: 1) == nil, "no data, no normal")
+        check(History.line(today: 5, History(yesterdayHigh: 2, normalHigh: 1), fahrenheit: false) == "3° warmer than yesterday · 4° above normal", "history line")
+        check(History.line(today: 1, History(yesterdayHigh: 1.2, normalHigh: 4), fahrenheit: false) == "Same as yesterday · 3° below normal", "history line, same and below")
+        check(History.line(today: 1, History(yesterdayHigh: nil, normalHigh: nil), fahrenheit: true) == nil, "history line without data")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
@@ -120,6 +129,7 @@ enum SelfTest {
             print("\(p.name): median \(String(format: "%.1f", f.current.temp.mean))°, \(f.current.condition.label), hours \(f.hourly.count), days \(f.daily.count)")
             print("  UV \(f.current.uv?.mean ?? -1), pressure \(f.current.pressure?.mean ?? -1), visibility \(f.current.visibility?.mean ?? -1), AQI \(r.air?.europeanAQI ?? -1)")
             print("  warnings: \(r.warnings.map { "\($0.level.label) \($0.title) [\($0.source)]" })")
+            print("  history: \(r.history.map { "yesterday high \($0.yesterdayHigh.map { String(format: "%.1f", $0) } ?? "–"), normal high \($0.normalHigh.map { String(format: "%.1f", $0) } ?? "–")" } ?? "none"); \(r.history.flatMap { History.line(today: r.forecast.daily.first?.high.mean ?? 0, $0, fahrenheit: false) } ?? "")")
             print("  nowcast: \(r.nowcast.map { "\($0.source), \($0.steps.count) steps, \($0.line(Date()) ?? "dry")" } ?? "none")")
             for s in f.sources { print("  \(s.name): \(s.currentTemp.map { String(format: "%.1f°", $0) } ?? s.note ?? "-")") }
         }
