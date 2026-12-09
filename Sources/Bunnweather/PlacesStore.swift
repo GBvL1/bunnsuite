@@ -6,7 +6,12 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     static let stockholm = Place(name: "Stockholm", region: "Sweden", lat: 59.3293, lon: 18.0686, timezone: "Europe/Stockholm")
 
     var places: [Place] { didSet { save() } }
-    var selectedID: String? { didSet { UserDefaults.standard.set(selectedID, forKey: "selected") } }
+    var selectedID: String? {
+        didSet {
+            UserDefaults.standard.set(selectedID, forKey: "selected")
+            if let p = selected, let r = weather[p.id] { Task { @MainActor in WidgetWriter.write(r, place: p) } }
+        }
+    }
     var weather: [String: WeatherResult] = [:]
     var failed: Set<String> = []
     var locationMessage: String?
@@ -100,11 +105,10 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         if let r = await WeatherService.load(p) {
             weather[p.id] = r
             award(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: nil))
-            if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p) }
+            if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p); WidgetWriter.write(r, place: p) }
         } else { failed.insert(p.id) }
     }
 
-    /// Refetches after 15 minutes (MET Norway asks clients not to poll needlessly), or 2 if a source failed.
     /// The user looked: time-of-day badges count only then.
     @MainActor func lookedAt() {
         guard let r = selected.flatMap({ weather[$0.id] }) else { return }
@@ -116,6 +120,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         if !fresh.isEmpty { Achievements.save(badges); newBadges = fresh }
     }
 
+    /// Refetches after 15 minutes (MET Norway asks clients not to poll needlessly), or 2 if a source failed.
     @MainActor func refreshStale() async {
         for p in places where weather[p.id].map({ Date().timeIntervalSince($0.fetched) > ($0.complete ? 900 : 120) }) ?? true {
             await refresh(p)

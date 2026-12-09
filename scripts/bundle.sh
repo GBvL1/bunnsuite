@@ -11,8 +11,12 @@ mkdir -p .build
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
     $(find Sources -name '*.swift') -o .build/Bunnweather-$ARCH
+  # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
+  swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
+    -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift -o .build/BunnweatherWidget-$ARCH
 done
 lipo -create .build/Bunnweather-arm64 .build/Bunnweather-x86_64 -output .build/Bunnweather
+lipo -create .build/BunnweatherWidget-arm64 .build/BunnweatherWidget-x86_64 -output .build/BunnweatherWidget
 APP=Bunnweather.app/Contents
 rm -rf Bunnweather.app
 mkdir -p "$APP/MacOS"
@@ -41,5 +45,11 @@ cat > "$APP/Info.plist" <<PLIST
   <key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are.</string>
 </dict></plist>
 PLIST
+WX="$APP/PlugIns/BunnweatherWidget.appex/Contents"
+mkdir -p "$WX/MacOS"
+cp .build/BunnweatherWidget "$WX/MacOS/"
+sed "s/VERSION/$VERSION/g" Widget/Info.plist > "$WX/Info.plist"
+# The extension is signed first, with its sandbox entitlements; then the app around it.
+codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/BunnweatherWidget.appex"
 codesign --force --sign - Bunnweather.app
 echo "Built $(pwd)/Bunnweather.app"
