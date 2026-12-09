@@ -9,6 +9,44 @@ enum Nudge {
         Bundle.main.bundleIdentifier == nil ? nil : .current()
     }
 
+    static let briefingKey = "morningBriefing"
+    static let briefingTimeKey = "briefingMinutes"   // minutes after midnight, default 07:00
+    private static var last: (r: WeatherResult, place: Place)?
+
+    /// Remembers the newest forecast and (re)plans tomorrow's briefing. The system delivers it even if the app has quit,
+    /// with the text from the last refresh.
+    static func briefing(_ r: WeatherResult, at p: Place) { last = (r, p); schedule() }
+    static func reschedule() { schedule() }
+
+    private static func schedule() {
+        guard let center else { return }
+        center.removePendingNotificationRequests(withIdentifiers: ["briefing"])
+        guard UserDefaults.standard.bool(forKey: briefingKey), let l = last else { return }
+        let minutes = UserDefaults.standard.object(forKey: briefingTimeKey) as? Int ?? 420
+        let cal = Calendar.current
+        guard let fire = cal.nextDate(after: Date(), matching: DateComponents(hour: minutes / 60, minute: minutes % 60), matchingPolicy: .nextTime),
+              let text = briefingText(l.r.forecast, tz: l.r.timezone, place: l.place.name, fire: fire) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = text.title; content.body = text.body; content.sound = .default
+        let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)
+        center.add(UNNotificationRequest(identifier: "briefing", content: content, trigger: trigger))
+    }
+
+    /// One short paragraph for the day the notification lands on, from the daily forecast.
+    static func briefingText(_ f: Forecast, tz: TimeZone, place: String, fire: Date) -> (title: String, body: String)? {
+        var cal = Calendar.current; cal.timeZone = tz
+        guard let d = f.daily.first(where: { cal.isDate($0.date, inSameDayAs: fire) }) else { return nil }
+        var parts = ["\(d.condition.label), \(deg(d.high.mean)) / \(deg(d.low.mean))."]
+        if let p = d.precipProb?.mean, p >= 50 { parts.append("\(Int(p.rounded()))% chance of \(d.condition == .snow ? "snow" : "rain").") }
+        switch d.condition {
+        case .rain, .storm: parts.append("Bring an umbrella.")
+        case .snow: parts.append("Boots and a warm scarf.")
+        case .fog: parts.append("Foggy, wear something bright.")
+        default: parts.append(d.low.mean < 2 ? "Scarf weather." : d.high.mean >= 22 ? "Light clothes." : "A jacket will do.")
+        }
+        return ("Good morning · \(place)", parts.joined(separator: " "))
+    }
+
     static func askPermission() {
         center?.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }

@@ -97,7 +97,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         failed.remove(p.id)
         if let r = await WeatherService.load(p) {
             weather[p.id] = r
-            if p.id == selectedID { Nudge.rain(r, at: p) }
+            if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p) }
         } else { failed.insert(p.id) }
     }
 

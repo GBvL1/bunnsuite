@@ -55,6 +55,17 @@ enum SelfTest {
             """) as! [String: Any], now: d9)
         check(met.count == 1 && met[0].level == .orange && met[0].title == "Snow" && met[0].source == "MET Norway", "met alert parse")
         check(Warnings.met(["features": []], now: d9).isEmpty, "no met alerts")
+        func day(_ date: Date, _ hi: Double, _ lo: Double, _ c: Condition, prob: Double?) -> DayPoint {
+            DayPoint(date: date, high: hi, low: lo, condition: c, precipProb: prob)
+        }
+        let stoz = TimeZone(identifier: "Europe/Stockholm")!
+        var stoCal = Calendar(identifier: .gregorian); stoCal.timeZone = stoz
+        let today0 = stoCal.startOfDay(for: d9), tomorrow0 = stoCal.date(byAdding: .day, value: 1, to: today0)!
+        let bf = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: 0, condition: .snow), hourly: [],
+                                                    daily: [day(today0, 1, -3, .cloudy, prob: 10), day(tomorrow0, 0, -4, .snow, prob: 80)])], statuses: [], now: d9)!
+        let brief = Nudge.briefingText(bf, tz: stoz, place: "Stockholm", fire: tomorrow0.addingTimeInterval(7 * 3600))
+        check(brief?.body == "Snow, 0° / -4°. 80% chance of snow. Boots and a warm scarf." && brief?.title == "Good morning · Stockholm", "briefing text")
+        check(Nudge.briefingText(bf, tz: stoz, place: "x", fire: tomorrow0.addingTimeInterval(5 * 86400)) == nil, "briefing without a forecast day")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!

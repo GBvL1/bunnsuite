@@ -4,6 +4,13 @@ struct SettingsView: View {
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage(Units.windKey) private var windUnit = Units.defaultWind
     @AppStorage(Nudge.key) private var rainNudges = false
+    @AppStorage(Nudge.briefingKey) private var briefing = false
+    @AppStorage(Nudge.briefingTimeKey) private var briefingMinutes = 420
+
+    private var briefingTime: Binding<Date> {
+        Binding(get: { Calendar.current.date(bySettingHour: briefingMinutes / 60, minute: briefingMinutes % 60, second: 0, of: .now) ?? .now },
+                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); briefingMinutes = (c.hour ?? 7) * 60 + (c.minute ?? 0) })
+    }
 
     var body: some View {
         Form {
@@ -18,9 +25,17 @@ struct SettingsView: View {
             }
             Toggle("Rain and weather alerts", isOn: $rainNudges)
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
+            Toggle("Morning briefing", isOn: $briefing)
+                .onChange(of: briefing) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
+            if briefing {
+                DatePicker("Briefing time", selection: briefingTime, displayedComponents: .hourAndMinute)
+                    .onChange(of: briefingMinutes) { Nudge.reschedule() }
+                Text("Sent for the selected place from the latest forecast, even if Bunnweather is closed.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 340, height: 180)
+        .frame(width: 360, height: briefing ? 290 : 220)
     }
 }
 
