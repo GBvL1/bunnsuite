@@ -8,7 +8,7 @@ struct BadgesCard: View {
     var body: some View {
         let have = Achievements.all.filter { unlocked[$0.id] != nil }.count
         Card(title: "Bunny badges · \(have) of \(Achievements.all.count)", symbol: "rosette", palette: palette) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
                 ForEach(Achievements.all) { b in
                     let on = unlocked[b.id] != nil
                     HStack(spacing: 10) {

@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// Trip forecast and bunny badges, behind one sidebar icon.
+struct ExtrasPanel: View {
+    @Environment(PlacesStore.self) private var store
+    var palette: Palette
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                TripCard(palette: palette)
+                BadgesCard(unlocked: store.badges, palette: palette)
+            }
+            .padding(12)
+        }
+        .scrollIndicators(.never)
+        .frame(width: 420, height: 560)
+        .background(LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom))
+    }
+}
+
 struct Sidebar: View {
     @Environment(PlacesStore.self) private var store
     var palette: Palette
@@ -12,12 +31,26 @@ struct Sidebar: View {
     @State private var dragY: CGFloat = 0
     @State private var rowStep: CGFloat = 101   // card height + spacing, measured below
     @State private var justDropped = false      // the mouse-up that ends a drag must not also select the card
+    @State private var showExtras = false
+    @State private var showSettings = false
+
+    private func headerButton<C: View>(_ symbol: String, _ label: String, _ shown: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View {
+        Button { shown.wrappedValue.toggle() } label: {
+            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(palette.inkSoft)
+                .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).help(label).accessibilityLabel(label)
+        .popover(isPresented: shown, arrowEdge: .bottom, content: content)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 BunnyView().frame(width: 28, height: 34)
-                Text("Bunnweather").font(.serif(17, .semibold)).foregroundStyle(palette.ink)
+                Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                headerButton("sparkles", "Trips and badges", $showExtras) { ExtrasPanel(palette: palette) }
+                headerButton("gearshape", "Settings", $showSettings) { SettingsView().environment(\.colorScheme, palette.isLight ? .light : .dark) }
             }
             .padding(.top, 38)
 

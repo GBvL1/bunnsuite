@@ -34,7 +34,7 @@ struct TripCard: View {
     @ViewBuilder private func content(_ dest: Place) -> some View {
         let r = store.weather[dest.id]
         let tz = r?.timezone ?? TimeZone(identifier: dest.timezone ?? "") ?? .current
-        HStack(alignment: .top, spacing: 24) {
+        VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text("Going to").font(.system(size: 12)).foregroundStyle(palette.inkSoft)
@@ -51,7 +51,6 @@ struct TripCard: View {
                 }
                 Text("Local time in \(dest.name)").font(.system(size: 11)).foregroundStyle(palette.inkSoft)
             }
-            Spacer(minLength: 0)
             result(r, dest, tz)
         }
         .foregroundStyle(palette.ink)
