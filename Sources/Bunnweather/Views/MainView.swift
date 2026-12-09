@@ -152,7 +152,7 @@ struct MainView: View {
     @ViewBuilder private func cards(_ r: WeatherResult, _ p: Palette) -> some View {
         let f = r.forecast
         if !r.warnings.isEmpty { WarningsBanner(warnings: r.warnings, tz: r.timezone, palette: p) }
-        HourlyCard(f: f, tz: r.timezone, mood: mood).frame(height: 188)
+        HourlyCard(f: f, tz: r.timezone, mood: mood, ensemble: r.ensemble).frame(height: 188)
         HStack(alignment: .top, spacing: 14) {
             DailyCard(f: f, tz: r.timezone, palette: p, detail: $detail).fixedSize(horizontal: false, vertical: true)
             SourcesCard(f: f, palette: p).fixedSize(horizontal: false, vertical: true).frame(width: 250)

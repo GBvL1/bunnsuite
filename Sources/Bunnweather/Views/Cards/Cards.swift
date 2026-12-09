@@ -15,14 +15,27 @@ struct HoursChart: View {
     var tz: TimeZone
     var palette: Palette
     var selected: Binding<Date?>? = nil
+    var band: Ensemble? = nil
+
+    /// The ensemble's spread around our median, so the line always sits inside the band.
+    private func spread(_ h: AvgHour, _ f: Bool) -> (lo: Double, hi: Double)? {
+        guard kind == .temperature, let e = band?.hours.first(where: { $0.time == h.time }) else { return nil }
+        return (Units.temp(h.temp.mean - (e.mid - e.low), fahrenheit: f), Units.temp(h.temp.mean + (e.high - e.mid), fahrenheit: f))
+    }
 
     var body: some View {
         let f = Units.fahrenheit
         let temps = hours.map { Units.temp($0.temp.mean, fahrenheit: f) }
-        let lo = (temps.min() ?? 0) - 2, hi = (temps.max() ?? 1) + 2
+        let bands = hours.compactMap { spread($0, f) }
+        let lo = min(temps.min() ?? 0, bands.map(\.lo).min() ?? .infinity) - 2, hi = max(temps.max() ?? 1, bands.map(\.hi).max() ?? -.infinity) + 2
         let wettest = max(1, hours.compactMap { $0.precip?.mean }.max() ?? 0)
         let domain: ClosedRange<Double> = kind == .temperature ? lo...hi : 0...wettest
         Chart(hours, id: \.time) { h in
+            if let s = spread(h, f) {
+                AreaMark(x: .value("Time", h.time), yStart: .value("Likely low", s.lo), yEnd: .value("Likely high", s.hi), series: .value("Series", "band"))
+                    .foregroundStyle(palette.accent.opacity(0.3))
+                    .interpolationMethod(.catmullRom)
+            }
             if kind == .temperature {
                 LineMark(x: .value("Time", h.time), y: .value("Temperature", Units.temp(h.temp.mean, fahrenheit: f)))
                     .foregroundStyle(palette.accent)
@@ -76,15 +89,21 @@ struct HourlyCard: View {
     var f: Forecast
     var tz: TimeZone
     var mood: Mood
+    var ensemble: Ensemble? = nil
     @AppStorage("hourlyView") private var view = "hours"
+    @State private var picked: Date?
 
     var body: some View {
         let p = mood.palette
         Card(title: "Next 24 hours", symbol: "clock", palette: p) {
-            PillPicker(options: [("hours", "Hours"), ("temp", "Temperature"), ("rain", "Precipitation")], selection: $view, palette: p)
+            HStack {
+                PillPicker(options: [("hours", "Hours"), ("temp", "Temperature"), ("rain", "Precipitation")], selection: $view, palette: p)
+                Spacer()
+                if let r = readout { Text(r).font(.system(size: 12)).foregroundStyle(p.inkSoft).lineLimit(1) }
+            }
             switch view {
-            case "temp": HoursChart(hours: f.hourly, kind: .temperature, tz: tz, palette: p)
-            case "rain": HoursChart(hours: f.hourly, kind: .rain, tz: tz, palette: p)
+            case "temp": HoursChart(hours: f.hourly, kind: .temperature, tz: tz, palette: p, selected: $picked, band: ensemble)
+            case "rain": HoursChart(hours: f.hourly, kind: .rain, tz: tz, palette: p, selected: $picked, band: ensemble)
             default:
                 ScrollView(.horizontal) {
                     HStack(spacing: 20) {
@@ -97,6 +116,26 @@ struct HourlyCard: View {
                 }
             }
         }
+    }
+
+    /// Right of the picker: what the hovered hour says, or how to read the chart.
+    private var readout: String? {
+        let n = ensemble.map { "\($0.members)" } ?? "50"
+        guard view != "hours" else { return nil }
+        guard let t = picked, let h = f.hourly.min(by: { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }) else {
+            guard ensemble != nil else { return nil }
+            return view == "temp" ? "Shaded: where most of \(n) runs land" : "Hover to see how many of \(n) runs show rain"
+        }
+        let time = clock(h.time, tz)
+        let e = ensemble?.hour(near: h.time).flatMap { abs($0.time.timeIntervalSince(h.time)) < 1800 ? $0 : nil }
+        if view == "temp" {
+            guard let e else { return "\(time) · \(deg(h.temp.mean))" }
+            return "\(time) · \(deg(h.temp.mean)), likely \(deg(h.temp.mean - (e.mid - e.low))) to \(deg(h.temp.mean + (e.high - e.mid)))"
+        }
+        let mm = String(format: "%.1f mm", h.precip?.mean ?? 0)
+        guard let e else { return "\(time) · \(mm)" }
+        let tenths = Int((e.rainShare * 10).rounded())
+        return "\(time) · \(mm) · " + (tenths == 0 ? "no runs show rain" : tenths == 10 ? "all runs show rain" : "\(tenths) in 10 runs show rain")
     }
 
     private func column(_ title: String, _ h: AvgHour, day: Bool, _ p: Palette) -> some View {

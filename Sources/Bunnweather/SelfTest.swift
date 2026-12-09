@@ -75,6 +75,14 @@ enum SelfTest {
         check(History.line(today: 5, History(yesterdayHigh: 2, normalHigh: 1), fahrenheit: false) == "3° warmer than yesterday · 4° above normal", "history line")
         check(History.line(today: 1, History(yesterdayHigh: 1.2, normalHigh: 4), fahrenheit: false) == "Same as yesterday · 3° below normal", "history line, same and below")
         check(History.line(today: 1, History(yesterdayHigh: nil, normalHigh: nil), fahrenheit: true) == nil, "history line without data")
+        check(Ensemble.percentile([1, 2, 3, 4, 5], 0.5) == 3 && Ensemble.percentile([0, 10], 0.1) == 1 && Ensemble.percentile([7], 0.9) == 7, "percentile")
+        let ens = Ensemble.parse(json("""
+            {"hourly":{"time":["2026-12-09T12:00"],"temperature_2m":[1],"temperature_2m_member01":[2],"temperature_2m_member02":[3],
+            "temperature_2m_member03":[4],"temperature_2m_member04":[5],"precipitation":[0],"precipitation_member01":[0.5],
+            "precipitation_member02":[0.2],"precipitation_member03":[0.1],"precipitation_member04":[null]}}
+            """) as! [String: Any])
+        check(ens?.members == 5 && ens?.hours.first?.mid == 3 && abs((ens?.hours.first?.rainShare ?? 0) - 0.5) < 1e-9, "ensemble parse")
+        check(Ensemble.parse(["hourly": ["time": ["2026-12-09T12:00"], "temperature_2m": [1]]]) == nil, "too few runs, no band")
         let extra = Aggregator.hour([HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 100, cape: 0),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 300, cape: 500),
                                      HourPoint(time: now, temp: 1, condition: .clear, freezingLevel: 900, cape: 100)], at: now)!
@@ -135,6 +143,7 @@ enum SelfTest {
             print("  UV \(f.current.uv?.mean ?? -1), pressure \(f.current.pressure?.mean ?? -1), visibility \(f.current.visibility?.mean ?? -1), AQI \(r.air?.europeanAQI ?? -1)")
             print("  warnings: \(r.warnings.map { "\($0.level.label) \($0.title) [\($0.source)]" })")
             print("  history: \(r.history.map { "yesterday high \($0.yesterdayHigh.map { String(format: "%.1f", $0) } ?? "–"), normal high \($0.normalHigh.map { String(format: "%.1f", $0) } ?? "–")" } ?? "none"); \(r.history.flatMap { History.line(today: r.forecast.daily.first?.high.mean ?? 0, $0, fahrenheit: false) } ?? "")")
+            print("  ensemble: \(r.ensemble.map { "\($0.members) runs, \($0.hours.count) h, first hour \(String(format: "%.1f", $0.hours[0].low))..\(String(format: "%.1f", $0.hours[0].high))°, rain share \($0.hours[0].rainShare)" } ?? "none")")
             print("  nowcast: \(r.nowcast.map { "\($0.source), \($0.steps.count) steps, \($0.line(Date()) ?? "dry")" } ?? "none")")
             for s in f.sources { print("  \(s.name): \(s.currentTemp.map { String(format: "%.1f°", $0) } ?? s.note ?? "-")") }
         }
