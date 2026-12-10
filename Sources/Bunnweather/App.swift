@@ -48,7 +48,7 @@ struct BunnsuiteApp: App {
             }
         }
 
-        Settings { SettingsPage().frame(width: 560, height: 620).preferredColorScheme(.dark) }
+        Settings { SettingsPage().environment(store).frame(width: 640, height: 700).preferredColorScheme(.dark) }
 
         MenuBarExtra {
             MenuForecast().environment(store)

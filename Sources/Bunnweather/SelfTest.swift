@@ -9,6 +9,15 @@ enum SelfTest {
     static func run() {
         check(Uninstall.leftovers.allSatisfy { $0.path.contains("app.bunnsuite") || $0.path.hasSuffix("Application Support/Bunnsuite") }, "uninstall only touches Bunnsuite's own folders")
         check(UpgradeNote.oldApps.keys.allSatisfy { $0 != "app.bunnsuite" }, "upgrade never targets itself")
+        check(SourcePrefs.canSwitchOff(.gfs, []), "a source can go off while others remain")
+        check(!SourcePrefs.canSwitchOff(.smhi, ["ecmwf", "gfs", "icon", "metno"]), "the last forecast source stays on")
+        check(SourcePrefs.canSwitchOff(.air, ["ecmwf", "gfs", "icon", "metno"]), "extras can always go off")
+        check(SourcePrefs.skipOpenMeteo(["ecmwf", "gfs", "icon"]) && !SourcePrefs.skipOpenMeteo(["ecmwf", "gfs"]), "open-meteo skipped only when all three models are off")
+        func covers(_ id: String, _ q: String) -> Bool { Coverage.sources.first { $0.id == id }.map { Coverage.matches($0, q) } ?? false }
+        check(covers("smhi", "oslo") && covers("entur", "Oslo") && !covers("sl", "oslo"), "coverage search: Oslo")
+        check(covers("transitous", "japan") && !covers("entur", "japan") && covers("ecmwf", "japan"), "coverage search: Japan, worldwide sources always match")
+        check(covers("smhi", "tromso") && covers("opendata", "zurich"), "coverage search ignores accents")
+        check(!covers("smhi", "edinburgh") && !covers("warnings", "london"), "coverage search: outside the area")
         let all = SuiteApp.allCases
         check(RailOrder.resolve("") == all, "default rail order")
         check(RailOrder.resolve("clock,weather,clock,nope").prefix(2) == [.clock, .weather] && Set(RailOrder.resolve("clock,weather")) == Set(all) && RailOrder.resolve("clock,weather,clock").count == all.count, "saved rail order: no dupes, none lost")

@@ -1,0 +1,129 @@
+import SwiftUI
+
+/// Springs shared by the playful controls. Reduce Motion drops the bounce and squish.
+private func bunnySpring(_ reduce: Bool) -> Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.35) }
+
+/// Chunky pill switch. The knob slides with a bounce, squishes while pressed and grows tiny ears when on.
+struct BunnyToggle: View {
+    @Binding var isOn: Bool
+    var title: String? = nil
+    var subtitle: String? = nil
+    var enabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                if let title {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title)
+                        if let subtitle { Text(subtitle).font(.caption).opacity(0.6).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    Spacer(minLength: 8)
+                }
+                Switch(isOn: isOn, reduce: reduce)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.98))
+        .opacity(enabled ? 1 : 0.45)
+        .disabled(!enabled)
+        .animation(bunnySpring(reduce), value: isOn)
+        .accessibilityLabel(title ?? "Switch")
+        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityAddTraits(.isToggle)
+    }
+
+    /// Reads the press state from the enclosing button style through the environment.
+    private struct Switch: View {
+        var isOn: Bool
+        var reduce: Bool
+        @Environment(\.bunnyPressed) private var pressed
+        var body: some View {
+            let w: CGFloat = 50, h: CGFloat = 28, k: CGFloat = 22
+            ZStack(alignment: isOn ? .trailing : .leading) {
+                Capsule().fill(isOn ? Palette.gold : Color.white.opacity(0.14))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(isOn ? 0.0 : 0.12), lineWidth: 1))
+                knob(k)
+                    .frame(width: pressed && !reduce ? k + 8 : k, height: k)
+                    .padding(3)
+            }
+            .frame(width: w, height: h)
+        }
+        private func knob(_ k: CGFloat) -> some View {
+            ZStack {
+                Capsule().fill(Palette.creamBase).shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                // Ears peek out of the top edge only while on.
+                HStack(spacing: 5) {
+                    ear.rotationEffect(.degrees(-8)); ear.rotationEffect(.degrees(8))
+                }
+                .offset(y: -k / 2 - 1)
+                .scaleEffect(isOn ? 1 : 0.01, anchor: .bottom)
+                .opacity(isOn ? 1 : 0)
+            }
+        }
+        private var ear: some View {
+            Capsule().fill(Palette.creamBase).frame(width: 4.5, height: 9)
+                .overlay(Capsule().fill(Palette.blush.opacity(0.8)).frame(width: 1.8, height: 5.5))
+        }
+    }
+}
+
+/// Sliding selector: a gold pill glides under the chosen option.
+struct BunnyChips<ID: Hashable>: View {
+    var options: [(id: ID, label: String)]
+    @Binding var selection: ID
+    @Namespace private var ns
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.id) { o in
+                Button { withAnimation(bunnySpring(reduce)) { selection = o.id } } label: {
+                    Text(o.label).font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .foregroundStyle(selection == o.id ? Palette.navy : Color.white.opacity(0.75))
+                        .background {
+                            if selection == o.id { Capsule().fill(Palette.gold).matchedGeometryEffect(id: "chip", in: ns) }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressStyle(scale: 0.92))
+                .accessibilityAddTraits(selection == o.id ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Color.white.opacity(0.09)))
+        .fixedSize()
+    }
+}
+
+/// Soft pill button that dips when pressed.
+struct BunnyButtonStyle: ButtonStyle {
+    var destructive = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .foregroundStyle(destructive ? Color(hex: 0xFF9C94) : Color.white.opacity(0.92))
+            .background(Capsule().fill(destructive ? Color(hex: 0xE5584D).opacity(configuration.isPressed ? 0.3 : 0.18) : Color.white.opacity(configuration.isPressed ? 0.2 : 0.11)))
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(enabled ? 1 : 0.4)
+            .animation(.spring(duration: 0.25, bounce: 0.3), value: configuration.isPressed)
+    }
+}
+
+/// Press feedback that also tells children (the toggle knob) they are pressed.
+struct PressStyle: ButtonStyle {
+    var scale = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.bunnyPressed, configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.3), value: configuration.isPressed)
+    }
+}
+
+private struct PressedKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues { var bunnyPressed: Bool { get { self[PressedKey.self] } set { self[PressedKey.self] = newValue } } }

@@ -24,9 +24,11 @@ struct SettingsPage: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {
                     weather; planner; clock; travel; share; general
                 }
+                CoverageAtlas(palette: pal).padding(.top, 14)
             }
             .scrollIndicators(.never)
         }
+        .animation(.spring(duration: 0.32, bounce: 0.2), value: briefing)
         .padding(.horizontal, 24).padding(.top, 34).padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
@@ -46,21 +48,16 @@ struct SettingsPage: View {
 
     private var weather: some View {
         Card(title: SuiteApp.weather.title, symbol: SuiteApp.weather.symbol, palette: pal) {
-            row("Temperature") {
-                Picker("", selection: $tempUnit) { Text("°C").tag("c"); Text("°F").tag("f") }.pickerStyle(.segmented).labelsHidden().frame(width: 120)
-            }
-            row("Wind speed") {
-                Picker("", selection: $windUnit) { Text("m/s").tag("ms"); Text("km/h").tag("kmh"); Text("mph").tag("mph") }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 180)
-            }
-            Toggle("Rain and weather alerts", isOn: $rainNudges)
+            row("Temperature") { BunnyChips(options: [("c", "°C"), ("f", "°F")], selection: $tempUnit) }
+            row("Wind") { BunnyChips(options: [("ms", "m/s"), ("kmh", "km/h"), ("mph", "mph")], selection: $windUnit) }
+            BunnyToggle(isOn: $rainNudges, title: "Rain and weather alerts")
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
-            Toggle("Morning briefing", isOn: $briefing)
+            BunnyToggle(isOn: $briefing, title: "Morning briefing", subtitle: "Sent for the selected place, even if Bunnsuite is closed.")
                 .onChange(of: briefing) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
             if briefing {
                 row("Briefing time") { DatePicker("", selection: briefingTime, displayedComponents: .hourAndMinute).labelsHidden() }
                     .onChange(of: briefingMinutes) { Nudge.reschedule() }
-                note("Sent for the selected place from the latest forecast, even if Bunnsuite is closed.")
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
     }
@@ -70,14 +67,14 @@ struct SettingsPage: View {
             note("Shows the calendars in macOS Calendar. Add Google under Internet Accounts.")
             Button("Open Calendar privacy settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
-            }
+            }.buttonStyle(BunnyButtonStyle())
         }
     }
 
     private var clock: some View {
         Card(title: SuiteApp.clock.title, symbol: SuiteApp.clock.symbol, palette: pal) {
             note(clockZones.isEmpty ? "No extra time zones." : "Extra time zones are shown under the clock.")
-            Button("Remove extra time zones") { clockZones = "" }.disabled(clockZones.isEmpty)
+            Button("Remove extra time zones") { clockZones = "" }.buttonStyle(BunnyButtonStyle()).disabled(clockZones.isEmpty)
         }
     }
 
@@ -96,7 +93,7 @@ struct SettingsPage: View {
     private var general: some View {
         Card(title: "General", symbol: "gearshape", palette: pal) {
             note("Removes Bunnsuite, its widgets and its data. Everything goes to the Trash.")
-            Button("Uninstall Bunnsuite…", role: .destructive) { confirmUninstall = true }
+            Button("Uninstall Bunnsuite…") { confirmUninstall = true }.buttonStyle(BunnyButtonStyle(destructive: true))
         }
     }
 }
