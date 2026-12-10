@@ -1,8 +1,6 @@
 // Run: ./tests/e2e.sh — plays both partners against the real server.
 import Foundation
 
-enum Config { static let serverURL = "https://jlaldpxjshmgtozhxcnx.supabase.co/functions/v1/pictureswap"; static let appGroup = "e2e.pictureswap" }
-
 func call(_ method: String, _ url: URL, _ body: Data? = nil) async throws -> (Int, Data) {
     var req = URLRequest(url: url); req.httpMethod = method; req.httpBody = body
     let (data, resp) = try await URLSession.shared.data(for: req)
