@@ -48,7 +48,7 @@ struct BunnsuiteApp: App {
             }
         }
 
-        Settings { SettingsView() }
+        Settings { SettingsView(app: SuiteApp(rawValue: UserDefaults.standard.string(forKey: SuiteApp.key) ?? "") ?? .weather) }
 
         MenuBarExtra {
             MenuForecast().environment(store)

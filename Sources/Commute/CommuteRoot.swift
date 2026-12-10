@@ -35,7 +35,7 @@ struct CommuteRoot: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Text("Commute").font(.serif(26, .semibold))
+            Text("Bunntravel").font(.serif(26, .semibold))
             PillPicker(options: [("stops", "Stops"), ("trips", "Trips")], selection: $tab, palette: pal).fixedSize()
             Spacer()
             if model.offline { Label("Offline, showing saved", systemImage: "wifi.slash").font(.caption).foregroundStyle(slight) }

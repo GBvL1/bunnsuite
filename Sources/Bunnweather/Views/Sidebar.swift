@@ -31,17 +31,6 @@ struct Sidebar: View {
     @State private var dragY: CGFloat = 0
     @State private var rowStep: CGFloat = 101   // card height + spacing, measured below
     @State private var justDropped = false      // the mouse-up that ends a drag must not also select the card
-    @State private var showExtras = false
-    @State private var showSettings = false
-
-    private func headerButton<C: View>(_ symbol: String, _ label: String, _ shown: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View {
-        Button { shown.wrappedValue.toggle() } label: {
-            Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(palette.inkSoft)
-                .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())
-        }
-        .buttonStyle(.plain).help(label).accessibilityLabel(label)
-        .popover(isPresented: shown, arrowEdge: .bottom, content: content)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -49,8 +38,6 @@ struct Sidebar: View {
                 BunnyView().frame(width: 28, height: 34)
                 Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                headerButton("sparkles", "Trips and badges", $showExtras) { ExtrasPanel(palette: palette) }
-                headerButton("gearshape", "Settings", $showSettings) { SettingsView().environment(\.colorScheme, palette.isLight ? .light : .dark) }
             }
             .padding(.top, 38)
 

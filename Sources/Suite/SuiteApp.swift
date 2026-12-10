@@ -12,8 +12,8 @@ enum SuiteApp: String, CaseIterable, Identifiable {
         case .weather: "Bunnweather"
         case .planner: "Bunnplanner"
         case .clock: "Bunnclock"
-        case .commute: "Bunncommute"
-        case .pictureSwap: "PictureSwap"
+        case .commute: "Bunntravel"
+        case .pictureSwap: "Bunnshare"
         }
     }
     var symbol: String {
@@ -53,7 +53,19 @@ final class SuiteVisibility {
 
 /// Icon rail on the far left, tuxedo bunny on top.
 struct SuiteRail: View {
+    @Environment(PlacesStore.self) private var store
     @Binding var selected: SuiteApp
+    @State private var showBadges = false
+    @State private var showSettings = false
+
+    private func railButton<C: View>(_ symbol: String, _ label: String, _ shown: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View {
+        Button { shown.wrappedValue.toggle() } label: {
+            Image(systemName: symbol).font(.system(size: 16)).frame(width: 38, height: 38)
+                .foregroundStyle(Color.white.opacity(0.6)).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(label).accessibilityLabel(label)
+        .popover(isPresented: shown, arrowEdge: .trailing, content: content)
+    }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -72,6 +84,13 @@ struct SuiteRail: View {
                 .accessibilityAddTraits(selected == app ? .isSelected : [])
             }
             Spacer()
+            // The same two buttons on every tab; settings show the selected app's own.
+            let palette = Mood.of(store.selected.flatMap { store.weather[$0.id] }).palette
+            railButton("sparkles", "Trips and badges", $showBadges) { ExtrasPanel(palette: palette) }
+            railButton("gearshape", "\(selected.title) settings", $showSettings) {
+                SettingsView(app: selected).environment(\.colorScheme, selected == .weather && palette.isLight ? .light : .dark)
+            }
+            .padding(.bottom, 14)
         }
         .frame(width: 58)
         .background(Color.black.opacity(0.35))

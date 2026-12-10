@@ -1,5 +1,5 @@
 # Bunnsuite
-A suite of bunny apps for everyday use, one icon rail on the left: **Bunnweather** (weather from the median of ECMWF, GFS, ICON via Open-Meteo, MET Norway and SMHI), **Bunnplanner** (your calendars, with the forecast for events that have a place, plus a desktop widget), **Bunnclock** (clock, timers, stopwatch), **Bunncommute** (live departures and trips, free sources, no keys) and **PictureSwap** (share a photo with one person; end-to-end encrypted, shown in a desktop widget). Free, no keys. macOS 14+.
+A suite of bunny apps for everyday use, one icon rail on the left: **Bunnweather** (weather from the median of ECMWF, GFS, ICON via Open-Meteo, MET Norway and SMHI), **Bunnplanner** (your calendars, with the forecast for events that have a place, plus a desktop widget), **Bunnclock** (clock, timers, stopwatch), **Bunntravel** (live departures and trips, free sources, no keys) and **Bunnshare** (share a photo with one person; end-to-end encrypted, shown in a desktop widget). Free, no keys. macOS 14+.
 
 ## Install
 1. Download the `.dmg` from the latest release (Releases, on the right of the GitHub page).

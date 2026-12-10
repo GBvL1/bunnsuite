@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsView: View {
+    var app: SuiteApp = .weather
+    @AppStorage("clockZones") private var clockZones = ""
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage(Units.windKey) private var windUnit = Units.defaultWind
     @AppStorage(Nudge.key) private var rainNudges = false
@@ -15,6 +17,42 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            if app == .weather { weatherSettings }
+            else { appSettings }
+            Section {
+                Button("Uninstall Bunnsuite…", role: .destructive) { confirmUninstall = true }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 360, height: app == .weather ? (briefing ? 340 : 270) : 230)
+        .confirmationDialog("Uninstall Bunnsuite?", isPresented: $confirmUninstall) {
+            Button("Move to Trash and Quit", role: .destructive) { Uninstall.run() }
+        } message: {
+            Text("Removes your settings, saved data and the widgets, moves the app to the Trash and quits. Everything is recoverable from the Trash.")
+        }
+    }
+
+    @ViewBuilder private var appSettings: some View {
+        Section(app.title) {
+            switch app {
+            case .planner:
+                Text("Bunnplanner shows the calendars in macOS Calendar. Add Google under Internet Accounts.").font(.caption).foregroundStyle(.secondary)
+                Button("Open Calendar privacy settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
+                }
+            case .clock:
+                Button("Remove extra time zones") { clockZones = "" }.disabled(clockZones.isEmpty)
+            case .commute:
+                Text("Saved stops and trips live in the Stops and Trips tabs. Departures refresh only while the tab is showing.").font(.caption).foregroundStyle(.secondary)
+            case .pictureSwap:
+                Text(Pairing.code.map { "Connected with code \(Pairing.display($0)). Disconnect from the Bunnshare tab." } ?? "Not connected yet. Pair from the Bunnshare tab.")
+                    .font(.caption).foregroundStyle(.secondary)
+            case .weather: EmptyView()
+            }
+        }
+    }
+
+    @ViewBuilder private var weatherSettings: some View {
             Picker("Temperature", selection: $tempUnit) {
                 Text("Celsius (°C)").tag("c")
                 Text("Fahrenheit (°F)").tag("f")
@@ -34,17 +72,6 @@ struct SettingsView: View {
                 Text("Sent for the selected place from the latest forecast, even if Bunnsuite is closed.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section {
-                Button("Uninstall Bunnsuite…", role: .destructive) { confirmUninstall = true }
-            }
-        }
-        .formStyle(.grouped)
-        .frame(width: 360, height: briefing ? 340 : 270)
-        .confirmationDialog("Uninstall Bunnsuite?", isPresented: $confirmUninstall) {
-            Button("Move to Trash and Quit", role: .destructive) { Uninstall.run() }
-        } message: {
-            Text("Removes your settings, saved data and the widgets, moves the app to the Trash and quits. Everything is recoverable from the Trash.")
-        }
     }
 }
 
