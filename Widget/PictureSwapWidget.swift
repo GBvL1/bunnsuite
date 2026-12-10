@@ -37,6 +37,7 @@ struct PhotoProvider: TimelineProvider {
     }
 
     private func download() async {
+        try? FileManager.default.removeItem(at: cacheURL.deletingLastPathComponent().appendingPathComponent("partner.jpg")) // pre-notes cache
         guard let partner = Pairing.partner, Pairing.code != nil else {
             try? FileManager.default.removeItem(at: cacheURL) // not connected (or disconnected)
             return

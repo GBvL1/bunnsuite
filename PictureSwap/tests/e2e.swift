@@ -24,6 +24,12 @@ func call(_ method: String, _ url: URL, _ body: Data? = nil) async throws -> (In
         check("server copy is not a readable JPEG", blob.prefix(2) == Data([0xFF, 0xD8]) ? 1 : 0, 0)
         check("b decrypts to the exact photo", try Pairing.decrypt(blob, with: s.key) == jpeg ? 1 : 0, 1)
         check("b hasn't sent one yet", try await call("GET", Pairing.url(room: s.room, "who=b")).0, 404)
+        let note = SharedPhoto(jpeg: jpeg, note: "first snow!", name: "Anna", sent: .now)
+        check("b uploads photo with a note", try await call("PUT", Pairing.url(room: s.room, "who=b"), try Pairing.encrypt(note.pack(), with: s.key)).0, 200)
+        let (st2, blob2) = try await call("GET", Pairing.url(room: s.room, "who=b"))
+        check("a downloads it", st2, 200)
+        let opened = try SharedPhoto.unpack(Pairing.decrypt(blob2, with: s.key))
+        check("a reads photo, note and name", opened?.jpeg == jpeg && opened?.note == "first snow!" && opened?.name == "Anna" ? 1 : 0, 1)
         print("room", s.room)
     }
 }

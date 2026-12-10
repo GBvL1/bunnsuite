@@ -34,7 +34,7 @@ final class PictureSwapModel: ObservableObject {
             theirImage = NSImage(data: p.jpeg)
             if !p.name.isEmpty { Pairing.partnerName = p.name }
             if let sent = p.sent, sent != seen {
-                if seen != nil { WidgetCenter.shared.reloadAllTimelines() }
+                WidgetCenter.shared.reloadAllTimelines() // the widget may still show an older one
                 seen = sent
             }
         }
@@ -312,7 +312,7 @@ struct PictureSwapRoot: View {
     }
 
     private func upload(_ packed: Data) async throws {
-        guard let secrets = Pairing.current(), let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
+        guard let secrets = await Task.detached(operation: { Pairing.current() }).value, let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
         var req = URLRequest(url: Pairing.url(room: secrets.room, "who=\(me)"))
         req.httpMethod = "PUT"
         req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
@@ -355,5 +355,26 @@ enum PictureSwapTests {
         c(SharedPhoto.unpack(Data()) == nil && SharedPhoto.unpack(Data("BUN1".utf8)) == nil, "pictureswap empty or cut-off data is rejected")
         let long = SharedPhoto.unpack(SharedPhoto(jpeg: photo, note: String(repeating: "x", count: 500), name: String(repeating: "y", count: 90)).pack())
         c(long?.note.count == SharedPhoto.maxNote && long?.name.count == SharedPhoto.maxName, "pictureswap note and name are capped")
+        pairingFileChecks()
+    }
+
+    /// Writes the real pairing file, so it is backed up first and restored afterwards.
+    static func pairingFileChecks() {
+        let c = SelfTest.check
+        let file = WidgetFeed.folder.appendingPathComponent("pictureswap.json")
+        let backup = try? Data(contentsOf: file)
+        defer {
+            if let backup { try? backup.write(to: file); try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) }
+            else { try? FileManager.default.removeItem(at: file) }
+        }
+        let code = "K7QM4ZP2RX"
+        let secrets = Pairing.secrets(for: code)
+        Pairing.myName = "Anna"
+        Pairing.save(code: code, me: "a", secrets: secrets)
+        let saved = Pairing.current()
+        c(Pairing.myName == "Anna" && Pairing.code == code, "pictureswap name and code saved")
+        c(saved?.room == secrets.room && saved?.key.withUnsafeBytes { Data($0) } == secrets.key.withUnsafeBytes { Data($0) }, "pictureswap saved secrets come back")
+        Pairing.clear()
+        c(Pairing.code == nil && Pairing.current().map { _ in true } == nil && Pairing.myName == "Anna", "pictureswap clear forgets the pair but keeps the name")
     }
 }
