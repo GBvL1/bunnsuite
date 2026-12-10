@@ -164,6 +164,8 @@ struct ClockRoot: View {
     @State private var tab = Tab.clock
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Text(SuiteApp.clock.title).font(.serif(26, .semibold)).foregroundStyle(cream)
             HStack(spacing: 4) {
                 ForEach(Tab.allCases, id: \.self) { t in
                     Button(t.rawValue) { tab = t }
@@ -175,6 +177,7 @@ struct ClockRoot: View {
                 }
             }
             .padding(4).background(cream.opacity(0.08), in: Capsule())
+            }
             .padding(.top, 34).padding(.bottom, 14)
             Group {
                 switch tab {

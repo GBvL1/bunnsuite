@@ -29,6 +29,7 @@ struct PlannerRoot: View {
         let cal = Calendar.current
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
+                Text(SuiteApp.planner.title).font(.serif(13, .medium)).foregroundStyle(p.inkSoft)
                 Text(cal.isDateInToday(store.day) ? "Today" : store.day.formatted(.dateTime.weekday(.wide))).font(.serif(30, .semibold))
                 Text(store.day.formatted(.dateTime.day().month(.wide).year())).font(.serif(14)).foregroundStyle(p.inkSoft)
             }

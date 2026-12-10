@@ -23,6 +23,16 @@ enum Pairing {
     static var code: String? { stored()["code"].flatMap(normalize) }
     /// "a" made the code, "b" typed it in.
     static var me: String? { stored()["me"] }
+    /// The name this Mac sends with its photos.
+    static var myName: String {
+        get { stored()["name"] ?? "" }
+        set { merge(["name": String(newValue.prefix(SharedPhoto.maxName))]) }
+    }
+    /// The name the partner sent with their latest photo.
+    static var partnerName: String? {
+        get { stored()["partnerName"].flatMap { $0.isEmpty ? nil : $0 } }
+        set { merge(["partnerName": newValue ?? ""]) }
+    }
     static var partner: String? { me.map { $0 == "a" ? "b" : "a" } }
 
     static func newCode() -> String {
@@ -67,17 +77,87 @@ enum Pairing {
         try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: key)
     }
 
-    static func save(code: String, me: String) {
-        try? FileManager.default.createDirectory(at: WidgetFeed.folder, withIntermediateDirectories: true)
-        guard let data = try? JSONEncoder().encode(["code": code, "me": me]) else { return }
-        try? data.write(to: file, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)   // the code is a secret
+    /// The current pair's secrets, saved once so the slow PBKDF2 doesn't rerun on every send and widget refresh.
+    static func current() -> Secrets? {
+        let s = stored()
+        guard let code = s["code"].flatMap(normalize) else { return nil }
+        if s["for"] == code, let room = s["room"], let key = s["key"].flatMap({ Data(base64Encoded: $0) }), key.count == 32 {
+            return Secrets(room: room, key: SymmetricKey(data: key))
+        }
+        let fresh = secrets(for: code)
+        cache(fresh, code: code) // the widget may not be allowed to write; then it just derives again next time
+        return fresh
     }
 
-    static func clear() { try? FileManager.default.removeItem(at: file) }
+    private static func cache(_ secrets: Secrets, code: String) {
+        merge(["for": code, "room": secrets.room, "key": secrets.key.withUnsafeBytes { Data($0) }.base64EncodedString()])
+    }
+
+    /// Pairs this Mac; keeps the name it already had.
+    static func save(code: String, me: String, secrets: Secrets? = nil) {
+        merge(["code": code, "me": me, "partnerName": ""])
+        if let secrets { cache(secrets, code: code) }
+    }
+
+    private static func merge(_ values: [String: String]) {
+        try? FileManager.default.createDirectory(at: WidgetFeed.folder, withIntermediateDirectories: true)
+        guard let data = try? JSONEncoder().encode(stored().merging(values) { $1 }) else { return }
+        try? data.write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)   // the code and key are secret
+    }
+
+    /// Forgets the pair but keeps this Mac's own name.
+    static func clear() {
+        let name = myName
+        try? FileManager.default.removeItem(at: file)
+        if !name.isEmpty { myName = name }
+    }
+
+    enum Fetched { case photo(SharedPhoto), none, offline }
+
+    /// Downloads and opens `who`'s latest photo.
+    static func fetch(who: String) async -> Fetched {
+        guard let secrets = current() else { return .none }
+        guard let (data, resp) = try? await URLSession.shared.data(from: url(room: secrets.room, "who=\(who)")),
+              let status = (resp as? HTTPURLResponse)?.statusCode else { return .offline }
+        if status == 404 { return .none }
+        guard status == 200, let plain = try? decrypt(data, with: secrets.key), let photo = SharedPhoto.unpack(plain) else { return .offline }
+        return .photo(photo)
+    }
 
     static func url(room: String, _ query: String) -> URL {
         URL(string: "\(PictureSwapConfig.serverURL)?room=\(room)&\(query)")!
+    }
+}
+
+/// What travels inside the encryption: "BUN1", a 4-byte header length, a JSON header, then the JPEG.
+/// Photos from before notes are a bare JPEG and still open.
+struct SharedPhoto: Equatable {
+    static let maxNote = 120, maxName = 30
+    private static let magic = Data("BUN1".utf8)
+    private struct Header: Codable { var note: String; var name: String; var sent: Date }
+
+    var jpeg: Data
+    var note = ""
+    var name = ""
+    var sent: Date?
+
+    func pack() -> Data {
+        let header = Header(note: String(note.prefix(Self.maxNote)), name: String(name.prefix(Self.maxName)), sent: sent ?? .now)
+        let json = (try? JSONEncoder().encode(header)) ?? Data()
+        var count = UInt32(json.count).bigEndian
+        return Self.magic + Data(bytes: &count, count: 4) + json + jpeg
+    }
+
+    static func unpack(_ data: Data) -> SharedPhoto? {
+        guard data.starts(with: magic) else { return data.isEmpty ? nil : SharedPhoto(jpeg: data) }
+        let d = Data(data) // reindex from 0
+        guard d.count >= 8 else { return nil }
+        let count = Int(d[4..<8].reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+        guard d.count >= 8 + count,
+              let header = try? JSONDecoder().decode(Header.self, from: d[8..<(8 + count)]) else { return nil }
+        return SharedPhoto(jpeg: d[(8 + count)...], note: String(header.note.prefix(maxNote)),
+                           name: String(header.name.prefix(maxName)), sent: header.sent)
     }
 }
 
@@ -97,8 +177,17 @@ func downsample(_ source: CGImageSource, maxPixels: Int) -> CGImage? {
 }
 
 func jpegData(from url: URL, maxPixels: Int) throws -> Data {
-    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-          let image = downsample(src, maxPixels: maxPixels) else { throw ImageError.unreadable }
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw ImageError.unreadable }
+    return try jpegData(from: src, maxPixels: maxPixels)
+}
+
+func jpegData(from data: Data, maxPixels: Int) throws -> Data {
+    guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { throw ImageError.unreadable }
+    return try jpegData(from: src, maxPixels: maxPixels)
+}
+
+private func jpegData(from src: CGImageSource, maxPixels: Int) throws -> Data {
+    guard let image = downsample(src, maxPixels: maxPixels) else { throw ImageError.unreadable }
     let out = NSMutableData()
     guard let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { throw ImageError.unreadable }
     CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)

@@ -14,9 +14,32 @@ final class PictureSwapModel: ObservableObject {
     @Published var pairError: String?
     @Published var justCreated = false
     @Published var pairing = false
-    @Published var image: NSImage?
-    @Published var status = "Drop a photo here, or choose one."
+    @Published var image: NSImage?          // what I last sent
+    @Published var theirs: SharedPhoto?     // what my partner last sent
+    @Published var theirImage: NSImage?
+    @Published var status = "Drop, paste or choose a photo."
     @Published var busy = false
+    @Published var note = ""
+    @Published var name = Pairing.myName { didSet { Pairing.myName = name } }
+    private var lastFetch = Date.distantPast
+    private var seen: Date?
+
+    /// Looks for a new photo from the partner (and mine, to show what I sent). At most every 5 minutes unless forced.
+    @MainActor func refresh(force: Bool = false) async {
+        guard code != nil, force || Date().timeIntervalSince(lastFetch) > 300,
+              let me = Pairing.me, let partner = Pairing.partner else { return }
+        lastFetch = Date()
+        if case .photo(let p) = await Pairing.fetch(who: partner) {
+            theirs = p
+            theirImage = NSImage(data: p.jpeg)
+            if !p.name.isEmpty { Pairing.partnerName = p.name }
+            if let sent = p.sent, sent != seen {
+                if seen != nil { WidgetCenter.shared.reloadAllTimelines() }
+                seen = sent
+            }
+        }
+        if image == nil, case .photo(let mine) = await Pairing.fetch(who: me) { image = NSImage(data: mine.jpeg) }
+    }
 
     @MainActor func create() async {
         await pair(code: Pairing.newCode(), me: "a", action: "create", method: "POST")
@@ -35,6 +58,7 @@ final class PictureSwapModel: ObservableObject {
         code = nil
         image = nil
         justCreated = false
+        theirs = nil; theirImage = nil; seen = nil
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -43,17 +67,18 @@ final class PictureSwapModel: ObservableObject {
         pairing = true
         defer { pairing = false }
         pairError = nil
-        let room = await Task.detached { Pairing.secrets(for: code).room }.value
-        var req = URLRequest(url: Pairing.url(room: room, "action=\(action)"))
+        let secrets = await Task.detached { Pairing.secrets(for: code) }.value
+        var req = URLRequest(url: Pairing.url(room: secrets.room, "action=\(action)"))
         req.httpMethod = method
         do {
             let (body, resp) = try await URLSession.shared.data(for: req)
             switch (resp as? HTTPURLResponse)?.statusCode {
             case 200:
-                Pairing.save(code: code, me: me)
+                Pairing.save(code: code, me: me, secrets: secrets)
                 self.code = code
                 justCreated = me == "a"
                 typed = ""
+                lastFetch = .distantPast
                 WidgetCenter.shared.reloadAllTimelines() // widget picks up the code right away
             case 404:
                 pairError = "No one has created that code. Check it for typos."
@@ -68,34 +93,60 @@ final class PictureSwapModel: ObservableObject {
 
 struct PictureSwapRoot: View {
     @StateObject private var model = PictureSwapModel()
+    @Environment(SuiteVisibility.self) private var visibility
+    @State private var confirmDisconnect = false
+    @State private var copied = false
+    private let pal = Palette.make(.night, .clear)
 
     var body: some View {
-        Group {
-            if let code = model.code {
-                photoView(code: code)
-            } else {
-                pairView
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            if let code = model.code { photoView(code: code) } else { pairView }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 24).padding(.top, 34).padding(.bottom, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(pal.ink)
+        .environment(\.colorScheme, .dark)
+        // Looks for a new photo whenever the window becomes visible; no timer.
+        .task(id: visibility.visible) { if visibility.visible { await model.refresh() } }
+        .confirmationDialog("Disconnect from \(model.theirs?.name ?? Pairing.partnerName ?? "your partner")?", isPresented: $confirmDisconnect) {
+            Button("Disconnect", role: .destructive, action: model.disconnect)
+        } message: {
+            Text("This Mac forgets the code. You'll need the code again to reconnect.")
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            BunnyView().frame(width: 28, height: 34)
+            Text(SuiteApp.pictureSwap.title).font(.serif(26, .semibold))
+            Spacer()
+            if model.code != nil, let name = model.theirs?.name.nonEmpty ?? Pairing.partnerName {
+                Label("Connected with \(name)", systemImage: "heart.fill").font(.callout).foregroundStyle(pal.inkSoft)
+            } else if model.code != nil {
+                Label("Connected", systemImage: "checkmark.circle").font(.callout).foregroundStyle(pal.inkSoft)
             }
         }
-        .padding(24)
-        .frame(width: 330)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: Pairing
 
     private var pairView: some View {
         VStack(spacing: 18) {
-            Text("Connect with your partner").font(.title2.bold())
+            Text("Connect with your partner").font(.serif(20, .semibold))
+            TextField("Your name (they will see it)", text: $model.name)
+                .textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
 
             VStack(spacing: 6) {
                 Button("Create a Code") { Task { await model.create() } }
                     .controlSize(.large)
                     .disabled(model.pairing)
-                Text("Then send the code to your partner.").font(.caption).foregroundStyle(.secondary)
+                Text("Then send the code to your partner.").font(.caption).foregroundStyle(pal.inkSoft)
             }
 
-            HStack { line; Text("or").foregroundStyle(.secondary); line }
+            HStack { line; Text("or").foregroundStyle(pal.inkSoft); line }
 
             VStack(spacing: 8) {
                 TextField("Enter their code", text: $model.typed)
@@ -111,34 +162,74 @@ struct PictureSwapRoot: View {
                 }
             }
         }
+        .frame(width: 300)
+        .frame(maxWidth: .infinity)
     }
 
     private var line: some View { Rectangle().fill(.quaternary).frame(height: 1) }
 
-    // MARK: Sending photos
+    // MARK: Photos
 
     private func photoView(code: String) -> some View {
-        VStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             if model.justCreated {
-                VStack(spacing: 4) {
-                    Text("Send this code to your partner:").font(.callout)
-                    Text(Pairing.display(code)).font(.system(.title, design: .monospaced).bold()).textSelection(.enabled)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Send this code to your partner:").font(.callout).foregroundStyle(pal.inkSoft)
+                        Text(Pairing.display(code)).font(.system(.title2, design: .monospaced).bold()).textSelection(.enabled)
+                    }
+                    Spacer()
+                    Button(copied ? "Copied" : "Copy") { copy(Pairing.display(code)) }
                 }
                 .padding(12)
-                .frame(maxWidth: .infinity)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
             }
 
+            HStack(alignment: .top, spacing: 18) {
+                theirCard
+                yourCard(code: code)
+            }
+        }
+    }
+
+    private var theirCard: some View {
+        let name = model.theirs?.name.nonEmpty ?? Pairing.partnerName
+        return VStack(alignment: .leading, spacing: 8) {
             ZStack {
                 RoundedRectangle(cornerRadius: 14).fill(.quaternary)
+                if let image = model.theirImage {
+                    Image(nsImage: image).resizable().scaledToFill()
+                } else {
+                    VStack(spacing: 6) {
+                        BunnyView(pose: .sit).frame(width: 80, height: 96).opacity(0.8)
+                        Text("No photo from \(name ?? "your partner") yet").font(.serif(14)).foregroundStyle(pal.inkSoft)
+                    }
+                }
+            }
+            .frame(width: 300, height: 300)
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .accessibilityLabel("Photo from \(name ?? "your partner")")
+            if let their = model.theirs {
+                if let sent = their.sent {
+                    Text("\(name.map { "\($0) · " } ?? "")sent \(sent.formatted(.relative(presentation: .named)))").font(.callout).foregroundStyle(pal.inkSoft)
+                }
+                if !their.note.isEmpty { Text(their.note).font(.serif(16)) }
+            }
+        }
+    }
+
+    private func yourCard(code: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(.quaternary)
                 if let image = model.image {
                     Image(nsImage: image).resizable().scaledToFill()
                 } else {
-                    Image(systemName: "photo.on.rectangle").font(.system(size: 40)).foregroundStyle(.secondary)
+                    Image(systemName: "photo.on.rectangle").font(.system(size: 30)).foregroundStyle(pal.inkSoft)
                 }
             }
-            .frame(width: 280, height: 280)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .frame(width: 160, height: 160)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 _ = providers.first?.loadObject(ofClass: URL.self) { url, _ in
                     if let url { Task { @MainActor in await send(url) } }
@@ -147,17 +238,32 @@ struct PictureSwapRoot: View {
             }
             .accessibilityLabel("Your current photo")
 
-            Button("Choose Photo…", action: choose)
-                .keyboardShortcut("o")
-                .disabled(model.busy)
-            Text(model.status).font(.callout).foregroundStyle(.secondary)
-
+            TextField("Add a note (optional)", text: $model.note)
+                .textFieldStyle(.roundedBorder)
+                .onChange(of: model.note) { _, new in if new.count > SharedPhoto.maxNote { model.note = String(new.prefix(SharedPhoto.maxNote)) } }
             HStack {
-                Text("Code \(Pairing.display(code))").font(.caption.monospaced()).foregroundStyle(.secondary)
+                Button("Choose Photo…", action: choose).keyboardShortcut("o").disabled(model.busy)
+                Button("Paste", action: paste).keyboardShortcut("v", modifiers: [.command, .shift]).disabled(model.busy)
+            }
+            Text(model.status).font(.callout).foregroundStyle(pal.inkSoft).fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: 8)
+            TextField("Your name", text: $model.name).textFieldStyle(.roundedBorder)
+            HStack {
+                Text("Code \(Pairing.display(code))").font(.caption.monospaced()).foregroundStyle(pal.inkSoft)
+                Button(copied ? "Copied" : "Copy") { copy(Pairing.display(code)) }.font(.caption).buttonStyle(.link)
                 Spacer()
-                Button("Disconnect", action: model.disconnect).font(.caption).buttonStyle(.link)
+                Button("Disconnect") { confirmDisconnect = true }.font(.caption).buttonStyle(.link)
             }
         }
+        .frame(width: 200)
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = true
+        Task { try? await Task.sleep(for: .seconds(2)); copied = false }
     }
 
     private func choose() {
@@ -168,33 +274,58 @@ struct PictureSwapRoot: View {
         }
     }
 
+    private func paste() {
+        let pb = NSPasteboard.general
+        if let url = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first {
+            Task { await send(url) }
+        } else if let data = pb.data(forType: .tiff) ?? pb.data(forType: .png) {
+            Task { await send(data: data) }
+        } else {
+            model.status = "No image on the clipboard."
+        }
+    }
+
+    @MainActor private func send(_ url: URL) async {
+        await send { try jpegData(from: url, maxPixels: 1200) }
+    }
+
+    @MainActor private func send(data: Data) async {
+        await send { try jpegData(from: data, maxPixels: 1200) }
+    }
+
     @MainActor
-    private func send(_ url: URL) async {
+    private func send(_ makeJPEG: () throws -> Data) async {
         model.busy = true
         defer { model.busy = false }
         model.status = "Sending…"
         do {
-            let jpeg = try jpegData(from: url, maxPixels: 1200)
-            try await upload(jpeg)
+            let jpeg = try makeJPEG()
+            let photo = SharedPhoto(jpeg: jpeg, note: model.note, name: model.name, sent: .now)
+            try await upload(photo.pack())
             model.image = NSImage(data: jpeg)
+            model.note = ""
             model.status = "Sent at \(Date().formatted(date: .omitted, time: .shortened))."
+            WidgetCenter.shared.reloadAllTimelines()
         } catch {
             model.status = "Couldn't send: \(error.localizedDescription)"
         }
     }
 
-    private func upload(_ jpeg: Data) async throws {
-        guard let code = model.code, let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
-        let secrets = await Task.detached { Pairing.secrets(for: code) }.value
+    private func upload(_ packed: Data) async throws {
+        guard let secrets = Pairing.current(), let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
         var req = URLRequest(url: Pairing.url(room: secrets.room, "who=\(me)"))
         req.httpMethod = "PUT"
         req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let sealed = try Pairing.encrypt(jpeg, with: secrets.key) // the server only ever sees this
+        let sealed = try Pairing.encrypt(packed, with: secrets.key) // the server only ever sees this
         let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
             throw PictureSwapUploadError(message: String(data: body, encoding: .utf8) ?? "server error")
         }
     }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }
 
 enum PictureSwapTests {
@@ -216,5 +347,13 @@ enum PictureSwapTests {
         c(sealed.range(of: photo) == nil, "pictureswap ciphertext hides the photo")
         c((try? Pairing.decrypt(sealed, with: a2.key)) == photo, "pictureswap round trip")
         c((try? Pairing.decrypt(sealed, with: b.key)) == nil, "pictureswap wrong code can't decrypt")
+        let when = Date(timeIntervalSince1970: 1_700_000_000)
+        let packed = SharedPhoto(jpeg: photo, note: "first snow!", name: "Anna", sent: when).pack()
+        let opened = SharedPhoto.unpack(packed)
+        c(opened?.jpeg == photo && opened?.note == "first snow!" && opened?.name == "Anna" && opened?.sent == when, "pictureswap photo with note round trip")
+        c(SharedPhoto.unpack(photo) == SharedPhoto(jpeg: photo), "pictureswap old bare photo still opens")
+        c(SharedPhoto.unpack(Data()) == nil && SharedPhoto.unpack(Data("BUN1".utf8)) == nil, "pictureswap empty or cut-off data is rejected")
+        let long = SharedPhoto.unpack(SharedPhoto(jpeg: photo, note: String(repeating: "x", count: 500), name: String(repeating: "y", count: 90)).pack())
+        c(long?.note.count == SharedPhoto.maxNote && long?.name.count == SharedPhoto.maxName, "pictureswap note and name are capped")
     }
 }

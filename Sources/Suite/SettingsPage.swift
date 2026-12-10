@@ -19,7 +19,7 @@ struct SettingsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Settings").font(.serif(26, .semibold))
+            Text("Bunnsuite Settings").font(.serif(26, .semibold))
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {
                     weather; planner; clock; travel; share; general
@@ -86,7 +86,7 @@ struct SettingsPage: View {
 
     private var share: some View {
         Card(title: SuiteApp.pictureSwap.title, symbol: SuiteApp.pictureSwap.symbol, palette: pal) {
-            note(Pairing.code.map { "Connected with code \(Pairing.display($0)). Disconnect from the Bunnshare tab." } ?? "Not connected yet. Pair from the Bunnshare tab.")
+            note(Pairing.code.map { "Connected\(Pairing.partnerName.map { " with \($0)" } ?? "") with code \(Pairing.display($0)). Disconnect from the Bunnshare tab." } ?? "Not connected yet. Pair from the Bunnshare tab.")
         }
     }
 
