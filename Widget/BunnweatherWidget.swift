@@ -234,5 +234,5 @@ struct NextEventWidget: Widget {
 }
 
 @main struct BunnweatherWidgets: WidgetBundle {
-    var body: some Widget { BunnweatherWidget(); NextEventWidget() }
+    var body: some Widget { BunnweatherWidget(); NextEventWidget(); PartnerPhotoWidget() }
 }

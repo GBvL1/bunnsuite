@@ -7,7 +7,7 @@ struct PhotoEntry: TimelineEntry {
     let image: CGImage?
 }
 
-struct Provider: TimelineProvider {
+struct PhotoProvider: TimelineProvider {
     // Last good download, so the widget keeps showing a photo when offline.
     private var cacheURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("partner.jpg")
@@ -69,10 +69,9 @@ struct PhotoView: View {
     }
 }
 
-@main
 struct PartnerPhotoWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "PartnerPhoto", provider: Provider()) { PhotoView(entry: $0) }
+        StaticConfiguration(kind: "PartnerPhoto", provider: PhotoProvider()) { PhotoView(entry: $0) }
             .configurationDisplayName("Their Photo")
             .description("Your partner's latest photo, refreshed every hour.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
