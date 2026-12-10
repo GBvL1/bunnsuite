@@ -16,8 +16,6 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     var failed: Set<String> = []
     var locationMessage: String?
     var refreshTick = 0   // bumps on manual refresh so the bunnies can celebrate
-    var badges = Achievements.load()
-    var newBadges: [Badge] = []   // shown as a toast, then cleared
 
     @ObservationIgnored private lazy var locator: CLLocationManager = {
         let m = CLLocationManager(); m.delegate = self; m.desiredAccuracy = kCLLocationAccuracyKilometer; return m
@@ -104,20 +102,8 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         failed.remove(p.id)
         if let r = await WeatherService.load(p) {
             weather[p.id] = r
-            award(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: nil))
             if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p); WidgetWriter.write(r, place: p) }
         } else { failed.insert(p.id) }
-    }
-
-    /// The user looked: time-of-day badges count only then.
-    @MainActor func lookedAt() {
-        guard let r = selected.flatMap({ weather[$0.id] }) else { return }
-        award(Achievements.earned(r.forecast, warnings: r.warnings, placeCount: places.count, hour: Calendar.current.component(.hour, from: Date())))
-    }
-
-    @MainActor private func award(_ ids: Set<String>) {
-        let fresh = Achievements.unlock(ids, into: &badges)
-        if !fresh.isEmpty { Achievements.save(badges); newBadges = fresh }
     }
 
     /// Refetches after 15 minutes (MET Norway asks clients not to poll needlessly), or 2 if a source failed.

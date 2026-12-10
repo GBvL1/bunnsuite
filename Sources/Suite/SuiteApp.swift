@@ -55,7 +55,6 @@ final class SuiteVisibility {
 struct SuiteRail: View {
     @Environment(PlacesStore.self) private var store
     @Binding var selected: SuiteApp
-    @State private var showBadges = false
     @State private var showSettings = false
 
     private func railButton<C: View>(_ symbol: String, _ label: String, _ shown: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View {
@@ -86,7 +85,6 @@ struct SuiteRail: View {
             Spacer()
             // The same two buttons on every tab; settings show the selected app's own.
             let palette = Mood.of(store.selected.flatMap { store.weather[$0.id] }).palette
-            railButton("sparkles", "Trips and badges", $showBadges) { ExtrasPanel(palette: palette) }
             railButton("gearshape", "\(selected.title) settings", $showSettings) {
                 SettingsView(app: selected).environment(\.colorScheme, selected == .weather && palette.isLight ? .light : .dark)
             }

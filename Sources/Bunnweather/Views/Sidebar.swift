@@ -1,17 +1,12 @@
 import SwiftUI
 
-/// Trip forecast and bunny badges, behind one sidebar icon.
-struct ExtrasPanel: View {
-    @Environment(PlacesStore.self) private var store
+/// Trip forecast, behind one icon in the weather sidebar.
+struct TripPanel: View {
     var palette: Palette
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                TripCard(palette: palette)
-                BadgesCard(unlocked: store.badges, palette: palette)
-            }
-            .padding(12)
+            TripCard(palette: palette).padding(12)
         }
         .scrollIndicators(.never)
         .frame(width: 420, height: 560)
@@ -32,12 +27,20 @@ struct Sidebar: View {
     @State private var rowStep: CGFloat = 101   // card height + spacing, measured below
     @State private var justDropped = false      // the mouse-up that ends a drag must not also select the card
 
+    @State private var showTrip = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 BunnyView().frame(width: 28, height: 34)
                 Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                Button { showTrip.toggle() } label: {
+                    Image(systemName: "suitcase").font(.system(size: 13)).foregroundStyle(palette.inkSoft)
+                        .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())
+                }
+                .buttonStyle(.plain).help("Trip forecast").accessibilityLabel("Trip forecast")
+                .popover(isPresented: $showTrip, arrowEdge: .bottom) { TripPanel(palette: palette) }
             }
             .padding(.top, 38)
 
