@@ -51,44 +51,111 @@ final class SuiteVisibility {
     }
 }
 
-/// Icon rail on the far left, tuxedo bunny on top.
-struct SuiteRail: View {
-    @Environment(PlacesStore.self) private var store
-    @Binding var selected: SuiteApp
-    @State private var showSettings = false
+/// Saved order of the apps in the rail. Unknown or missing apps are dropped or appended, so a new app never vanishes.
+enum RailOrder {
+    static let key = "suiteOrder"
+    static func resolve(_ saved: String) -> [SuiteApp] {
+        var out: [SuiteApp] = []
+        for part in saved.split(separator: ",") { if let a = SuiteApp(rawValue: String(part)), !out.contains(a) { out.append(a) } }
+        return out + SuiteApp.allCases.filter { !out.contains($0) }
+    }
+    static func encode(_ apps: [SuiteApp]) -> String { apps.map(\.rawValue).joined(separator: ",") }
+    static func move(_ apps: [SuiteApp], from: Int, to: Int) -> [SuiteApp] {
+        guard apps.indices.contains(from), apps.indices.contains(to), from != to else { return apps }
+        var a = apps; a.insert(a.remove(at: from), at: to); return a
+    }
+}
 
-    private func railButton<C: View>(_ symbol: String, _ label: String, _ shown: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View {
-        Button { shown.wrappedValue.toggle() } label: {
-            Image(systemName: symbol).font(.system(size: 16)).frame(width: 38, height: 38)
-                .foregroundStyle(Color.white.opacity(0.6)).contentShape(Rectangle())
+/// Icon rail on the far left: tuxedo bunny, the apps (drag to reorder), Settings pinned at the bottom.
+struct SuiteRail: View {
+    @Binding var selected: SuiteApp
+    @Binding var settingsShown: Bool
+    @AppStorage(RailOrder.key) private var saved = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pill
+    @State private var dragID: SuiteApp?
+    @State private var dragY: CGFloat = 0
+    @State private var justDropped = false   // the mouse-up that ends a drag must not also select
+    @State private var hovered: String?
+
+    private let size: CGFloat = 38, gap: CGFloat = 10
+    private var step: CGFloat { size + gap }
+    private var spring: Animation? { reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2) }
+
+    private var apps: [SuiteApp] { RailOrder.resolve(saved) }
+
+    /// The slot the lifted icon would land in right now.
+    private func target(_ apps: [SuiteApp]) -> Int? {
+        guard let id = dragID, let from = apps.firstIndex(of: id) else { return nil }
+        return min(max(from + Int((dragY / step).rounded()), 0), apps.count - 1)
+    }
+
+    /// Icons between the lifted one's slot and its target slide one slot out of the way.
+    private func shift(_ i: Int, _ apps: [SuiteApp]) -> CGFloat {
+        guard let id = dragID, let from = apps.firstIndex(of: id), let to = target(apps) else { return 0 }
+        if from < to, i > from, i <= to { return -step }
+        if from > to, i >= to, i < from { return step }
+        return 0
+    }
+
+    private func drop(_ apps: [SuiteApp]) {
+        guard let id = dragID, let from = apps.firstIndex(of: id), let to = target(apps) else { dragID = nil; dragY = 0; return }
+        justDropped = true
+        withAnimation(spring) {
+            saved = RailOrder.encode(RailOrder.move(apps, from: from, to: to))
+            dragID = nil; dragY = 0
         }
-        .buttonStyle(.plain).help(label).accessibilityLabel(label)
-        .popover(isPresented: shown, arrowEdge: .trailing, content: content)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { justDropped = false }
+    }
+
+    private func select(_ app: SuiteApp) { withAnimation(spring) { selected = app; settingsShown = false } }
+
+    private func icon(_ symbol: String, active: Bool, hover: Bool) -> some View {
+        Image(systemName: symbol).font(.system(size: 16)).frame(width: size, height: size)
+            .foregroundStyle(active ? Color.white : Color.white.opacity(hover ? 0.85 : 0.6))
+            .background {
+                if active { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.18)).matchedGeometryEffect(id: "pill", in: pill) }
+                else if hover { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.07)) }
+            }
+            .contentShape(Rectangle())
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        let apps = apps
+        VStack(spacing: gap) {
             BunnyView(breed: .white, wear: [.tuxedo]).frame(width: 34, height: 41).padding(.top, 34).accessibilityHidden(true)
-            ForEach(SuiteApp.allCases) { app in
-                Button { selected = app } label: {
-                    Image(systemName: app.symbol).font(.system(size: 16))
-                        .frame(width: 38, height: 38)
-                        .foregroundStyle(selected == app ? Color.white : Color.white.opacity(0.6))
-                        .background(selected == app ? Color.white.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(app.title)
-                .accessibilityLabel(app.title)
-                .accessibilityAddTraits(selected == app ? .isSelected : [])
+            ForEach(Array(apps.enumerated()), id: \.element) { i, app in
+                let lifted = dragID == app
+                icon(app.symbol, active: selected == app && !settingsShown, hover: hovered == app.id && dragID == nil)
+                    .scaleEffect(lifted && !reduceMotion ? 1.12 : 1)
+                    .shadow(color: .black.opacity(lifted ? 0.45 : 0), radius: lifted ? 10 : 0, y: lifted ? 4 : 0)
+                    .offset(y: lifted ? dragY : shift(i, apps))
+                    .zIndex(lifted ? 1 : 0)
+                    .animation(lifted ? .interactiveSpring(duration: 0.18) : spring, value: dragY)
+                    .animation(spring, value: dragID)
+                    .onHover { hovered = $0 ? app.id : (hovered == app.id ? nil : hovered) }
+                    .onTapGesture { if dragID == nil && !justDropped { select(app) } }
+                    .gesture(DragGesture(minimumDistance: 6)
+                        .onChanged { v in
+                            if dragID == nil { dragID = app }
+                            if dragID == app { dragY = v.translation.height }
+                        }
+                        .onEnded { _ in drop(apps) })
+                    .help(app.title)
+                    .accessibilityElement().accessibilityLabel(app.title)
+                    .accessibilityAddTraits(selected == app && !settingsShown ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAction { select(app) }
+                    .accessibilityAction(named: "Move up") { if i > 0 { withAnimation(spring) { saved = RailOrder.encode(RailOrder.move(apps, from: i, to: i - 1)) } } }
+                    .accessibilityAction(named: "Move down") { if i < apps.count - 1 { withAnimation(spring) { saved = RailOrder.encode(RailOrder.move(apps, from: i, to: i + 1)) } } }
             }
             Spacer()
-            // The same two buttons on every tab; settings show the selected app's own.
-            let palette = Mood.of(store.selected.flatMap { store.weather[$0.id] }).palette
-            railButton("gearshape", "\(selected.title) settings", $showSettings) {
-                SettingsView(app: selected).environment(\.colorScheme, selected == .weather && palette.isLight ? .light : .dark)
-            }
-            .padding(.bottom, 14)
+            icon("gearshape", active: settingsShown, hover: hovered == "settings")
+                .onHover { hovered = $0 ? "settings" : (hovered == "settings" ? nil : hovered) }
+                .onTapGesture { withAnimation(spring) { settingsShown = true } }
+                .help("Settings")
+                .accessibilityElement().accessibilityLabel("Settings").accessibilityAddTraits(settingsShown ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { withAnimation(spring) { settingsShown = true } }
+                .padding(.bottom, 14)
         }
         .frame(width: 58)
         .background(Color.black.opacity(0.35))
@@ -97,24 +164,34 @@ struct SuiteRail: View {
 
 /// Only the selected app's views exist, so the others cost nothing.
 struct SuiteRoot: View {
-    // BUNN_APP=clock etc. picks the app for preview screenshots.
-    @AppStorage(SuiteApp.key) private var raw = ProcessInfo.processInfo.environment["BUNN_APP"] ?? SuiteApp.weather.rawValue
+    // BUNN_APP=clock (or settings) picks the page for preview screenshots.
+    private static let preview = ProcessInfo.processInfo.environment["BUNN_APP"]
+    @AppStorage(SuiteApp.key) private var raw = SuiteRoot.preview.flatMap { SuiteApp(rawValue: $0)?.rawValue } ?? SuiteApp.weather.rawValue
+    @State private var showSettings = SuiteRoot.preview == "settings"
     @State private var visibility = SuiteVisibility()
     @State private var upgrade = UpgradeNote()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let app = SuiteApp(rawValue: raw) ?? .weather
         HStack(spacing: 0) {
-            SuiteRail(selected: Binding(get: { app }, set: { raw = $0.rawValue }))
-            Group {
-                switch app {
-                case .weather: WeatherRoot()
-                case .planner: PlannerRoot()
-                case .clock: ClockRoot()
-                case .commute: CommuteRoot()
-                case .pictureSwap: PictureSwapRoot()
+            SuiteRail(selected: Binding(get: { app }, set: { raw = $0.rawValue }), settingsShown: $showSettings)
+            ZStack {
+                if showSettings { SettingsPage().transition(.opacity) }
+                else {
+                    Group {
+                        switch app {
+                        case .weather: WeatherRoot()
+                        case .planner: PlannerRoot()
+                        case .clock: ClockRoot()
+                        case .commute: CommuteRoot()
+                        case .pictureSwap: PictureSwapRoot()
+                        }
+                    }
+                    .id(app).transition(.opacity)
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showSettings ? "settings" : raw)
         }
         .environment(visibility)
         .onAppear { Snapshot.scheduleIfAsked(); upgrade.runOnce() }
@@ -128,7 +205,7 @@ struct SuiteRoot: View {
         }
         .ignoresSafeArea()
         .background(Color(hex: 0x17213A))
-        .preferredColorScheme(app == .weather ? nil : .dark)
+        .preferredColorScheme(app == .weather && !showSettings ? nil : .dark)
     }
 }
 
