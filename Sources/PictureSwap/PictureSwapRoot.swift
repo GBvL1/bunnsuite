@@ -17,9 +17,12 @@ final class PictureSwapModel: ObservableObject {
     @Published var image: NSImage?          // what I last sent
     @Published var theirs: SharedPhoto?     // what my partner last sent
     @Published var theirImage: NSImage?
-    @Published var status = "Drop, paste or choose a photo."
+    @Published var status = ""
     @Published var busy = false
     @Published var note = ""
+    @Published var picked: Data?            // a photo chosen but not sent yet
+    @Published var pickedImage: NSImage?
+    @Published var lastSent: Date?
     @Published var name = Pairing.myName { didSet { Pairing.myName = name } }
     private var lastFetch = Date.distantPast
     private var seen: Date?
@@ -38,7 +41,7 @@ final class PictureSwapModel: ObservableObject {
                 seen = sent
             }
         }
-        if image == nil, case .photo(let mine) = await Pairing.fetch(who: me) { image = NSImage(data: mine.jpeg) }
+        if image == nil, case .photo(let mine) = await Pairing.fetch(who: me) { image = NSImage(data: mine.jpeg); lastSent = mine.sent }
     }
 
     @MainActor func create() async {
@@ -59,6 +62,7 @@ final class PictureSwapModel: ObservableObject {
         image = nil
         justCreated = false
         theirs = nil; theirImage = nil; seen = nil
+        picked = nil; pickedImage = nil; lastSent = nil
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -94,218 +98,299 @@ final class PictureSwapModel: ObservableObject {
 struct PictureSwapRoot: View {
     @StateObject private var model = PictureSwapModel()
     @Environment(SuiteVisibility.self) private var visibility
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var confirmDisconnect = false
     @State private var copied = false
+    @State private var targeted = false
+    @State private var hop = false
     private let pal = Palette.make(.night, .clear)
+    private var spring: Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.38, bounce: 0.3) }
+    private var partnerName: String? { model.theirs?.name.nonEmpty ?? Pairing.partnerName }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            if let code = model.code { photoView(code: code) } else { pairView }
-            Spacer(minLength: 0)
+            if let code = model.code {
+                ScrollView { connected(code: code).frame(maxWidth: 900).frame(maxWidth: .infinity) }.scrollIndicators(.never)
+            } else {
+                pairCard.frame(maxWidth: .infinity)
+                Spacer(minLength: 0)
+            }
         }
         .padding(.horizontal, 24).padding(.top, 34).padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
         .foregroundStyle(pal.ink)
         .environment(\.colorScheme, .dark)
+        .animation(spring, value: model.pickedImage != nil)
+        .animation(spring, value: model.code != nil)
         // Looks for a new photo whenever the window becomes visible; no timer.
         .task(id: visibility.visible) { if visibility.visible { await model.refresh() } }
-        .confirmationDialog("Disconnect from \(model.theirs?.name ?? Pairing.partnerName ?? "your partner")?", isPresented: $confirmDisconnect) {
+        .confirmationDialog("Disconnect from \(partnerName ?? "your partner")?", isPresented: $confirmDisconnect) {
             Button("Disconnect", role: .destructive, action: model.disconnect)
         } message: {
             Text("This Mac forgets the code. You'll need the code again to reconnect.")
         }
     }
 
+    // MARK: Header
+
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             BunnyView().frame(width: 28, height: 34)
             Text(SuiteApp.pictureSwap.title).font(.serif(26, .semibold))
             Spacer()
-            if model.code != nil, let name = model.theirs?.name.nonEmpty ?? Pairing.partnerName {
-                Label("Connected with \(name)", systemImage: "heart.fill").font(.callout).foregroundStyle(pal.inkSoft)
-            } else if model.code != nil {
-                Label("Connected", systemImage: "checkmark.circle").font(.callout).foregroundStyle(pal.inkSoft)
+            if model.code != nil {
+                HStack(spacing: 6) {
+                    Image(systemName: partnerName == nil ? "checkmark.circle.fill" : "heart.fill").foregroundStyle(Palette.gold)
+                    Text(partnerName.map { "With \($0)" } ?? "Connected")
+                }
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(Color.white.opacity(0.09)))
             }
         }
+    }
+
+    // MARK: Connected
+
+    private func connected(code: String) -> some View {
+        VStack(spacing: 14) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 14) { fromCard.frame(minWidth: 300); sendCard.frame(minWidth: 300) }
+                VStack(spacing: 14) { fromCard; sendCard }
+            }
+            pairCard(code: code)
+        }
+        .padding(.bottom, 4)
+    }
+
+    /// A square that crops its content, used for every photo.
+    private func square<C: View>(radius: CGFloat = 14, @ViewBuilder _ content: () -> C) -> some View {
+        Color.white.opacity(0.06).aspectRatio(1, contentMode: .fit)
+            .overlay { content() }
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+
+    private var fromCard: some View {
+        Card(title: partnerName.map { "From \($0)" } ?? "From your partner", symbol: "heart", palette: pal) {
+            square {
+                if let image = model.theirImage {
+                    Image(nsImage: image).resizable().scaledToFill().transition(.opacity)
+                } else {
+                    VStack(spacing: 8) {
+                        BunnyView(pose: .sit).frame(width: 90, height: 108).opacity(0.85)
+                        Text("No photo from \(partnerName ?? "your partner") yet").font(.serif(15)).foregroundStyle(pal.inkSoft)
+                    }
+                }
+            }
+            .overlay(alignment: .bottomLeading) { theirCaption }
+            .accessibilityLabel("Photo from \(partnerName ?? "your partner")")
+            .animation(spring, value: model.theirImage != nil)
+        }
+    }
+
+    @ViewBuilder private var theirCaption: some View {
+        if model.theirImage != nil, let their = model.theirs {
+            let who = [partnerName, their.sent.map { $0.formatted(.relative(presentation: .named)) }].compactMap { $0 }.joined(separator: " · ")
+            VStack(alignment: .leading, spacing: 2) {
+                if !their.note.isEmpty { Text(their.note).font(.serif(17, .medium)).lineLimit(3) }
+                if !who.isEmpty { Text(who).font(.system(size: 12, weight: .medium, design: .rounded)).opacity(0.85) }
+            }
+            .foregroundStyle(.white)
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+        }
+    }
+
+    private var sendCard: some View {
+        Card(title: "Send a photo", symbol: "paperplane", palette: pal) {
+            Group {
+                if let preview = model.pickedImage { previewView(preview) } else { dropZone }
+            }
+            .transition(.opacity.combined(with: .scale(scale: 0.97)))
+            if let image = model.image {
+                let sent = model.lastSent ?? .now
+                HStack(spacing: 10) {
+                    Image(nsImage: image).resizable().scaledToFill().frame(width: 40, height: 40)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("You sent this \(sent.formatted(.relative(presentation: .named)))").font(.system(size: 12, weight: .medium, design: .rounded))
+                        if !model.status.isEmpty { Text(model.status).font(.caption).foregroundStyle(pal.inkSoft) }
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if !model.status.isEmpty {
+                Text(model.status).font(.caption).foregroundStyle(pal.inkSoft)
+            }
+        }
+    }
+
+    private var dropZone: some View {
+        square {
+            VStack(spacing: 12) {
+                BunnyView(pose: .sit, earTwitch: targeted ? 1 : 0).frame(width: 80, height: 96)
+                    .offset(y: hop ? -16 : 0)
+                    .animation(reduce ? nil : .spring(duration: 0.35, bounce: 0.55), value: hop)
+                Text(targeted ? "Let go to pick it" : "Drop a photo here").font(.serif(16, .medium))
+                HStack(spacing: 8) {
+                    Button("Choose…", action: choose).keyboardShortcut("o")
+                    Button("Paste", action: paste).keyboardShortcut("v", modifiers: [.command, .shift])
+                }
+                .buttonStyle(BunnyButtonStyle())
+            }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(targeted ? Palette.gold : Color.white.opacity(0.18), style: StrokeStyle(lineWidth: targeted ? 2 : 1.5, dash: targeted ? [] : [6, 5]))
+        }
+        .scaleEffect(targeted && !reduce ? 1.02 : 1)
+        .animation(spring, value: targeted)
+        .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
+            _ = providers.first?.loadObject(ofClass: URL.self) { url, _ in
+                if let url { Task { @MainActor in await pick { try jpegData(from: url, maxPixels: 1200) } } }
+            }
+            return true
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Drop a photo to send")
+    }
+
+    private func previewView(_ image: NSImage) -> some View {
+        VStack(spacing: 12) {
+            square { Image(nsImage: image).resizable().scaledToFill() }
+                .accessibilityLabel("Photo ready to send")
+            BunnyField(placeholder: "Add a note (optional)", text: $model.note, onSubmit: { Task { await sendPicked() } })
+                .onChange(of: model.note) { _, new in if new.count > SharedPhoto.maxNote { model.note = String(new.prefix(SharedPhoto.maxNote)) } }
+            HStack {
+                Button("Cancel") { model.picked = nil; model.pickedImage = nil }.buttonStyle(BunnyButtonStyle())
+                Spacer()
+                Button { Task { await sendPicked() } } label: {
+                    HStack(spacing: 6) {
+                        if model.busy { ProgressView().controlSize(.small).tint(Palette.navy) } else { Image(systemName: "paperplane.fill") }
+                        Text(model.busy ? "Sending…" : "Send")
+                    }
+                }
+                .buttonStyle(BunnyButtonStyle(prominent: true))
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(model.busy)
+            }
+        }
+    }
+
+    // MARK: You & your pair
+
+    private func pairCard(code: String) -> some View {
+        Card(title: partnerName.map { "You & \($0)" } ?? "You & your partner", symbol: "person.2", palette: pal) {
+            if model.justCreated {
+                Text("Send this code to your partner so they can connect.").font(.callout).foregroundStyle(pal.inkSoft)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { nameField; Spacer(minLength: 8); codeChip(code); copyButton(code); disconnectButton }
+                VStack(alignment: .leading, spacing: 10) { nameField; HStack(spacing: 10) { codeChip(code); copyButton(code); Spacer(); disconnectButton } }
+            }
+        }
+    }
+
+    private var nameField: some View {
+        BunnyField(placeholder: "Your name", text: $model.name).frame(width: 190)
+            .accessibilityLabel("Your name, shown to your partner")
+    }
+
+    private func codeChip(_ code: String) -> some View {
+        Text(Pairing.display(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Capsule().fill(Color.white.opacity(0.07)))
+    }
+
+    private func copyButton(_ code: String) -> some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(Pairing.display(code), forType: .string)
+            withAnimation(spring) { copied = true }
+            Task { try? await Task.sleep(for: .seconds(2)); withAnimation(spring) { copied = false } }
+        } label: {
+            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").contentTransition(.opacity)
+        }
+        .buttonStyle(BunnyButtonStyle())
+    }
+
+    private var disconnectButton: some View {
+        Button("Disconnect") { confirmDisconnect = true }.buttonStyle(BunnyButtonStyle(destructive: true))
     }
 
     // MARK: Pairing
 
-    private var pairView: some View {
-        VStack(spacing: 18) {
-            Text("Connect with your partner").font(.serif(20, .semibold))
-            TextField("Your name (they will see it)", text: $model.name)
-                .textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
-
-            VStack(spacing: 6) {
-                Button("Create a Code") { Task { await model.create() } }
-                    .controlSize(.large)
-                    .disabled(model.pairing)
+    private var pairCard: some View {
+        Card(title: "Connect with your partner", symbol: "link", palette: pal) {
+            VStack(spacing: 14) {
+                BunnyView(pose: .sit).frame(width: 70, height: 84).padding(.top, 2)
+                BunnyField(placeholder: "Your name (they will see it)", text: $model.name, centered: true)
+                Button("Create a code") { Task { await model.create() } }
+                    .buttonStyle(BunnyButtonStyle(prominent: true)).disabled(model.pairing)
                 Text("Then send the code to your partner.").font(.caption).foregroundStyle(pal.inkSoft)
-            }
-
-            HStack { line; Text("or").foregroundStyle(pal.inkSoft); line }
-
-            VStack(spacing: 8) {
-                TextField("Enter their code", text: $model.typed)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(.title3, design: .monospaced))
-                    .multilineTextAlignment(.center)
-                    .onSubmit { Task { await model.join() } }
+                HStack { line; Text("or").font(.caption).foregroundStyle(pal.inkSoft); line }
+                BunnyField(placeholder: "Enter their code", text: $model.typed, mono: true, centered: true, onSubmit: { Task { await model.join() } })
                 Button("Connect") { Task { await model.join() } }
+                    .buttonStyle(BunnyButtonStyle())
                     .disabled(model.pairing || model.typed.trimmingCharacters(in: .whitespaces).isEmpty)
                 if model.pairing { ProgressView().controlSize(.small) }
-                if let error = model.pairError {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
+                if let error = model.pairError { Text(error).font(.caption).foregroundStyle(Color(hex: 0xFF9C94)).multilineTextAlignment(.center) }
             }
+            .frame(maxWidth: .infinity)
         }
-        .frame(width: 300)
-        .frame(maxWidth: .infinity)
+        .frame(width: 380)
     }
 
-    private var line: some View { Rectangle().fill(.quaternary).frame(height: 1) }
+    private var line: some View { Rectangle().fill(Color.white.opacity(0.14)).frame(height: 1) }
 
-    // MARK: Photos
-
-    private func photoView(code: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if model.justCreated {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Send this code to your partner:").font(.callout).foregroundStyle(pal.inkSoft)
-                        Text(Pairing.display(code)).font(.system(.title2, design: .monospaced).bold()).textSelection(.enabled)
-                    }
-                    Spacer()
-                    Button(copied ? "Copied" : "Copy") { copy(Pairing.display(code)) }
-                }
-                .padding(12)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-            }
-
-            HStack(alignment: .top, spacing: 18) {
-                theirCard
-                yourCard(code: code)
-            }
-        }
-    }
-
-    private var theirCard: some View {
-        let name = model.theirs?.name.nonEmpty ?? Pairing.partnerName
-        return VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14).fill(.quaternary)
-                if let image = model.theirImage {
-                    Image(nsImage: image).resizable().scaledToFill()
-                } else {
-                    VStack(spacing: 6) {
-                        BunnyView(pose: .sit).frame(width: 80, height: 96).opacity(0.8)
-                        Text("No photo from \(name ?? "your partner") yet").font(.serif(14)).foregroundStyle(pal.inkSoft)
-                    }
-                }
-            }
-            .frame(width: 300, height: 300)
-            .clipShape(RoundedRectangle(cornerRadius: 14))
-            .accessibilityLabel("Photo from \(name ?? "your partner")")
-            if let their = model.theirs {
-                if let sent = their.sent {
-                    Text("\(name.map { "\($0) · " } ?? "")sent \(sent.formatted(.relative(presentation: .named)))").font(.callout).foregroundStyle(pal.inkSoft)
-                }
-                if !their.note.isEmpty { Text(their.note).font(.serif(16)) }
-            }
-        }
-    }
-
-    private func yourCard(code: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12).fill(.quaternary)
-                if let image = model.image {
-                    Image(nsImage: image).resizable().scaledToFill()
-                } else {
-                    Image(systemName: "photo.on.rectangle").font(.system(size: 30)).foregroundStyle(pal.inkSoft)
-                }
-            }
-            .frame(width: 160, height: 160)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-                _ = providers.first?.loadObject(ofClass: URL.self) { url, _ in
-                    if let url { Task { @MainActor in await send(url) } }
-                }
-                return true
-            }
-            .accessibilityLabel("Your current photo")
-
-            TextField("Add a note (optional)", text: $model.note)
-                .textFieldStyle(.roundedBorder)
-                .onChange(of: model.note) { _, new in if new.count > SharedPhoto.maxNote { model.note = String(new.prefix(SharedPhoto.maxNote)) } }
-            HStack {
-                Button("Choose Photo…", action: choose).keyboardShortcut("o").disabled(model.busy)
-                Button("Paste", action: paste).keyboardShortcut("v", modifiers: [.command, .shift]).disabled(model.busy)
-            }
-            Text(model.status).font(.callout).foregroundStyle(pal.inkSoft).fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 8)
-            TextField("Your name", text: $model.name).textFieldStyle(.roundedBorder)
-            HStack {
-                Text("Code \(Pairing.display(code))").font(.caption.monospaced()).foregroundStyle(pal.inkSoft)
-                Button(copied ? "Copied" : "Copy") { copy(Pairing.display(code)) }.font(.caption).buttonStyle(.link)
-                Spacer()
-                Button("Disconnect") { confirmDisconnect = true }.font(.caption).buttonStyle(.link)
-            }
-        }
-        .frame(width: 200)
-    }
-
-    private func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        copied = true
-        Task { try? await Task.sleep(for: .seconds(2)); copied = false }
-    }
+    // MARK: Picking and sending
 
     private func choose() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         if panel.runModal() == .OK, let url = panel.url {
-            Task { await send(url) }
+            Task { await pick { try jpegData(from: url, maxPixels: 1200) } }
         }
     }
 
     private func paste() {
         let pb = NSPasteboard.general
         if let url = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first {
-            Task { await send(url) }
+            Task { await pick { try jpegData(from: url, maxPixels: 1200) } }
         } else if let data = pb.data(forType: .tiff) ?? pb.data(forType: .png) {
-            Task { await send(data: data) }
+            Task { await pick { try jpegData(from: data, maxPixels: 1200) } }
         } else {
             model.status = "No image on the clipboard."
         }
     }
 
-    @MainActor private func send(_ url: URL) async {
-        await send { try jpegData(from: url, maxPixels: 1200) }
-    }
-
-    @MainActor private func send(data: Data) async {
-        await send { try jpegData(from: data, maxPixels: 1200) }
-    }
-
-    @MainActor
-    private func send(_ makeJPEG: () throws -> Data) async {
-        model.busy = true
-        defer { model.busy = false }
-        model.status = "Sending…"
+    /// Shows the chosen photo with the note field; nothing is sent until Send.
+    @MainActor private func pick(_ makeJPEG: () throws -> Data) async {
         do {
             let jpeg = try makeJPEG()
+            model.picked = jpeg
+            model.pickedImage = NSImage(data: jpeg)
+            model.status = ""
+        } catch {
+            model.status = "Couldn't open that: \(error.localizedDescription)"
+        }
+    }
+
+    @MainActor private func sendPicked() async {
+        guard let jpeg = model.picked, !model.busy else { return }
+        model.busy = true
+        defer { model.busy = false }
+        do {
             let photo = SharedPhoto(jpeg: jpeg, note: model.note, name: model.name, sent: .now)
             try await upload(photo.pack())
             model.image = NSImage(data: jpeg)
-            model.note = ""
-            model.status = "Sent at \(Date().formatted(date: .omitted, time: .shortened))."
+            model.lastSent = .now
+            model.picked = nil; model.pickedImage = nil; model.note = ""
+            model.status = ""
             WidgetCenter.shared.reloadAllTimelines()
+            hop = true
+            Task { try? await Task.sleep(for: .milliseconds(350)); hop = false }
         } catch {
             model.status = "Couldn't send: \(error.localizedDescription)"
         }

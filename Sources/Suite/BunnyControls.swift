@@ -98,19 +98,49 @@ struct BunnyChips<ID: Hashable>: View {
     }
 }
 
-/// Soft pill button that dips when pressed.
+/// Soft pill button that dips when pressed. `prominent` is the one gold main action on a screen.
 struct BunnyButtonStyle: ButtonStyle {
     var destructive = false
+    var prominent = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
+        let down = configuration.isPressed
         configuration.label
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .padding(.horizontal, 14).padding(.vertical, 7)
-            .foregroundStyle(destructive ? Color(hex: 0xFF9C94) : Color.white.opacity(0.92))
-            .background(Capsule().fill(destructive ? Color(hex: 0xE5584D).opacity(configuration.isPressed ? 0.3 : 0.18) : Color.white.opacity(configuration.isPressed ? 0.2 : 0.11)))
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .foregroundStyle(prominent ? Palette.navy : destructive ? Color(hex: 0xFF9C94) : Color.white.opacity(0.92))
+            .background(Capsule().fill(fill(down)))
+            .scaleEffect(down ? 0.95 : 1)
             .opacity(enabled ? 1 : 0.4)
-            .animation(.spring(duration: 0.25, bounce: 0.3), value: configuration.isPressed)
+            .animation(.spring(duration: 0.25, bounce: 0.3), value: down)
+    }
+    private func fill(_ down: Bool) -> Color {
+        if prominent { return Palette.gold.opacity(down ? 0.8 : 1) }
+        if destructive { return Color(hex: 0xE5584D).opacity(down ? 0.3 : 0.18) }
+        return Color.white.opacity(down ? 0.2 : 0.11)
+    }
+}
+
+/// Text field in the same soft glass as the buttons, with a gold ring while typing.
+struct BunnyField: View {
+    var placeholder: String
+    @Binding var text: String
+    var mono = false
+    var centered = false
+    var onSubmit: () -> Void = {}
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(placeholder, text: $text)
+            .textFieldStyle(.plain)
+            .font(mono ? .system(size: 15, weight: .medium, design: .monospaced) : .system(size: 13, weight: .medium, design: .rounded))
+            .multilineTextAlignment(centered ? .center : .leading)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Capsule().fill(Color.white.opacity(focused ? 0.14 : 0.09)))
+            .overlay(Capsule().strokeBorder(Palette.gold.opacity(focused ? 0.9 : 0), lineWidth: 1.5))
+            .focused($focused)
+            .animation(.easeOut(duration: 0.15), value: focused)
+            .onSubmit(onSubmit)
     }
 }
 
