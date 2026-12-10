@@ -3,3 +3,4 @@ Bunnsuite.app/
 .DS_Store
 *.dmg
 .buildr/
+.claude/worktrees/

@@ -83,6 +83,7 @@ struct SuiteRoot: View {
     // BUNN_APP=clock etc. picks the app for preview screenshots.
     @AppStorage(SuiteApp.key) private var raw = ProcessInfo.processInfo.environment["BUNN_APP"] ?? SuiteApp.weather.rawValue
     @State private var visibility = SuiteVisibility()
+    @State private var upgrade = UpgradeNote()
 
     var body: some View {
         let app = SuiteApp(rawValue: raw) ?? .weather
@@ -99,7 +100,15 @@ struct SuiteRoot: View {
             }
         }
         .environment(visibility)
-        .onAppear { Snapshot.scheduleIfAsked() }
+        .onAppear { Snapshot.scheduleIfAsked(); upgrade.runOnce() }
+        .overlay(alignment: .top) {
+            if let t = upgrade.text {
+                Text(t).font(.callout).padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule()).padding(.top, 12)
+                    .task { try? await Task.sleep(for: .seconds(8)); upgrade.text = nil }
+                    .onTapGesture { upgrade.text = nil }
+            }
+        }
         .ignoresSafeArea()
         .background(Color(hex: 0x17213A))
         .preferredColorScheme(app == .weather ? nil : .dark)

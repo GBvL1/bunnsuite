@@ -7,6 +7,8 @@ enum SelfTest {
     }
 
     static func run() {
+        check(Uninstall.leftovers.allSatisfy { $0.path.contains("app.bunnsuite") || $0.path.hasSuffix("Application Support/Bunnsuite") }, "uninstall only touches Bunnsuite's own folders")
+        check(UpgradeNote.oldApps.keys.allSatisfy { $0 != "app.bunnsuite" }, "upgrade never targets itself")
         PlannerTests.run(); ClockTests.run(); CommuteTests.run(); PictureSwapTests.run()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func src(_ name: String, _ temp: Double, _ c: Condition, dir: Double) -> SourceForecast {

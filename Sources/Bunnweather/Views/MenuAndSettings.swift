@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage(Nudge.key) private var rainNudges = false
     @AppStorage(Nudge.briefingKey) private var briefing = false
     @AppStorage(Nudge.briefingTimeKey) private var briefingMinutes = 420
+    @State private var confirmUninstall = false
 
     private var briefingTime: Binding<Date> {
         Binding(get: { Calendar.current.date(bySettingHour: briefingMinutes / 60, minute: briefingMinutes % 60, second: 0, of: .now) ?? .now },
@@ -33,9 +34,17 @@ struct SettingsView: View {
                 Text("Sent for the selected place from the latest forecast, even if Bunnsuite is closed.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section {
+                Button("Uninstall Bunnsuite…", role: .destructive) { confirmUninstall = true }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 360, height: briefing ? 290 : 220)
+        .frame(width: 360, height: briefing ? 340 : 270)
+        .confirmationDialog("Uninstall Bunnsuite?", isPresented: $confirmUninstall) {
+            Button("Move to Trash and Quit", role: .destructive) { Uninstall.run() }
+        } message: {
+            Text("Removes your settings, saved data and the widgets, moves the app to the Trash and quits. Everything is recoverable from the Trash.")
+        }
     }
 }
 
