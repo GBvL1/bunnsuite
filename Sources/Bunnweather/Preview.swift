@@ -27,14 +27,21 @@ enum BunnySheet {
     }
 }
 
-/// `--icon out.png` renders the 1024 px app icon; bundle.sh turns it into AppIcon.icns.
+/// `--icon out.png` renders the 1024 px Bunnsuite icon (tuxedo bunny); `--icon-legacy` renders the old
+/// Bunnweather one (sunset, scarf). bundle.sh turns the PNG into AppIcon.icns.
 enum AppIcon {
-    @MainActor static func render(to path: String) {
+    @MainActor static func render(to path: String, legacy: Bool = false) {
         let view = ZStack {
             RoundedRectangle(cornerRadius: 185, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0x2A2450), Color(hex: 0xC66F5B), Color(hex: 0xF0C9A0)], startPoint: .top, endPoint: .bottom))
-            Circle().fill(Palette.creamBase.opacity(0.9)).frame(width: 110, height: 110).offset(x: 225, y: -250)
-            BunnyView(breed: .white, wear: [.scarf]).frame(width: 600, height: 720).offset(y: -4)
+                .fill(legacy
+                      ? LinearGradient(colors: [Color(hex: 0x2A2450), Color(hex: 0xC66F5B), Color(hex: 0xF0C9A0)], startPoint: .top, endPoint: .bottom)
+                      : LinearGradient(colors: [Color(hex: 0x17213A), Color(hex: 0x3B3F73), Color(hex: 0x8E7CC3)], startPoint: .top, endPoint: .bottom))
+            if legacy {
+                Circle().fill(Palette.creamBase.opacity(0.9)).frame(width: 110, height: 110).offset(x: 225, y: -250)
+            } else {
+                Circle().fill(Palette.gold.opacity(0.9)).frame(width: 96, height: 96).offset(x: 235, y: -250)
+            }
+            BunnyView(breed: .white, wear: legacy ? [.scarf] : [.tuxedo]).frame(width: 600, height: 720).offset(y: -4)
         }
         .frame(width: 824, height: 824)
         .clipShape(RoundedRectangle(cornerRadius: 185, style: .continuous))

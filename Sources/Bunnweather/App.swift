@@ -8,6 +8,9 @@ enum Entry {
         if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
             MainActor.assumeIsolated { AppIcon.render(to: args[i + 1]) }; return
         }
+        if let i = args.firstIndex(of: "--icon-legacy"), i + 1 < args.count {
+            MainActor.assumeIsolated { AppIcon.render(to: args[i + 1], legacy: true) }; return
+        }
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }
@@ -32,7 +35,7 @@ struct BunnsuiteApp: App {
 
     var body: some Scene {
         Window("Bunnsuite", id: "main") {
-            RootView()
+            SuiteRoot()
                 .environment(store)
                 .frame(minWidth: 940, minHeight: 660)
         }

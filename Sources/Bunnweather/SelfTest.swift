@@ -7,6 +7,7 @@ enum SelfTest {
     }
 
     static func run() {
+        PlannerTests.run(); ClockTests.run(); CommuteTests.run(); PictureSwapTests.run()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func src(_ name: String, _ temp: Double, _ c: Condition, dir: Double) -> SourceForecast {
             let p = HourPoint(time: now.addingTimeInterval(3600), temp: temp, feelsLike: nil, condition: c,

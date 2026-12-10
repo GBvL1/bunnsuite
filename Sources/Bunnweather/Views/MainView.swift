@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct RootView: View {
+struct WeatherRoot: View {
     @Environment(PlacesStore.self) private var store
     // Reading these here redraws everything when units change.
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
@@ -19,7 +19,7 @@ struct RootView: View {
         .background(Sky(mood: mood, windy: windy))
         .ignoresSafeArea()
         .preferredColorScheme(p.isLight ? .light : .dark)
-        .onAppear { Snapshot.scheduleIfAsked(); store.lookedAt() }
+        .onAppear { store.lookedAt() }
     }
 }
 

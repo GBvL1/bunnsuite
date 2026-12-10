@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum BunnyPose { case sit, leap, sleep }
-enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap }
+enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo }
 
 /// Coats, loosely after real rabbit breeds.
 enum Breed: Int, CaseIterable {
@@ -176,6 +176,7 @@ private struct BunnyArt {
         }
 
         if has(.scarf) && pose != .leap { scarf(&ctx, g) }
+        if has(.tuxedo) && pose == .sit { tuxedo(&ctx, g, whole) }
         if has(.boots) { for f in g.feet { boot(&ctx, f) } }
 
         for p in g.paws { paw(&ctx, p.0, p.1) }
@@ -293,6 +294,42 @@ private struct BunnyArt {
         var stripe = Path()
         stripe.move(to: CGPoint(x: cx - 18, y: y)); stripe.addLine(to: CGPoint(x: cx + 18, y: y))
         ctx.stroke(stripe, with: .color(Palette.creamBase.opacity(0.7)), style: .init(lineWidth: 1, dash: [4, 2]))
+    }
+
+    /// Black jacket with a white shirt front and a bow tie under the chin.
+    private func tuxedo(_ ctx: inout GraphicsContext, _ g: Geo, _ whole: Path) {
+        let neckY = g.head.1 + g.head.3 - 3
+        let black = Color(hex: 0x24232B), white = Color(hex: 0xFFFFFF)
+        var c = ctx
+        c.clip(to: whole)
+        var below = Path()   // shoulders curve down to the neck, so the top edge isn't a ruler line
+        below.move(to: CGPoint(x: 0, y: neckY + 9)); below.addQuadCurve(to: CGPoint(x: 50, y: neckY + 3), control: CGPoint(x: 22, y: neckY + 1))
+        below.addQuadCurve(to: CGPoint(x: 100, y: neckY + 9), control: CGPoint(x: 78, y: neckY + 1))
+        below.addLine(to: CGPoint(x: 100, y: 120)); below.addLine(to: CGPoint(x: 0, y: 120)); below.closeSubpath()
+        var jacket = ctx; jacket.clip(to: whole)
+        jacket.clipToLayer { $0.fill(below, with: .color(.black)) }
+        jacket.fill(Path(CGRect(x: 0, y: 0, width: 100, height: 120)), with: .color(black))
+        // Shirt: a V from the neck down to the belly.
+        var shirt = Path()
+        shirt.move(to: CGPoint(x: 41, y: neckY + 3)); shirt.addLine(to: CGPoint(x: 59, y: neckY + 3))
+        shirt.addLine(to: CGPoint(x: 50, y: neckY + 24)); shirt.closeSubpath()
+        c.fill(shirt, with: .color(white))
+        c.stroke(shirt, with: .color(ink.opacity(0.6)), style: .init(lineWidth: 1, lineJoin: .round))
+        for dy in [10.0, 16.0] { c.fill(Path(ellipseIn: CGRect(x: 49, y: neckY + dy, width: 2, height: 2)), with: .color(black)) }
+        // Bow tie
+        var bow = Path()
+        bow.move(to: CGPoint(x: 50, y: neckY + 1))
+        bow.addQuadCurve(to: CGPoint(x: 39, y: neckY - 2.5), control: CGPoint(x: 43, y: neckY - 3))
+        bow.addQuadCurve(to: CGPoint(x: 39, y: neckY + 5.5), control: CGPoint(x: 41.5, y: neckY + 1.5))
+        bow.addQuadCurve(to: CGPoint(x: 50, y: neckY + 1), control: CGPoint(x: 43, y: neckY + 5))
+        bow.move(to: CGPoint(x: 50, y: neckY + 1))
+        bow.addQuadCurve(to: CGPoint(x: 61, y: neckY - 2.5), control: CGPoint(x: 57, y: neckY - 3))
+        bow.addQuadCurve(to: CGPoint(x: 61, y: neckY + 5.5), control: CGPoint(x: 58.5, y: neckY + 1.5))
+        bow.addQuadCurve(to: CGPoint(x: 50, y: neckY + 1), control: CGPoint(x: 57, y: neckY + 5))
+        ctx.fill(bow, with: .color(Palette.burgundy))
+        ctx.stroke(bow, with: .color(ink), style: .init(lineWidth: 1.2, lineJoin: .round))
+        ctx.fill(blob(50, neckY + 1.3, 2.4, 2.4, seed: 31, wobble: 0.03), with: .color(Palette.burgundy))
+        ctx.stroke(blob(50, neckY + 1.3, 2.4, 2.4, seed: 31, wobble: 0.03), with: .color(ink), lineWidth: 1)
     }
 
     private func boater(_ ctx: inout GraphicsContext) {
