@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Bunnweather.app in the project folder.
+# Builds Bunnsuite.app in the project folder.
 set -e
 VERSION=0.6
 cd "$(dirname "$0")/.."
@@ -10,19 +10,19 @@ mkdir -p .build
 # Universal binary so Intel Macs can run it too.
 for ARCH in arm64 x86_64; do
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-    $(find Sources -name '*.swift') -o .build/Bunnweather-$ARCH
+    $(find Sources -name '*.swift') -o .build/Bunnsuite-$ARCH
   # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
-    -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift -o .build/BunnweatherWidget-$ARCH
+    -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift -o .build/BunnsuiteWidget-$ARCH
 done
-lipo -create .build/Bunnweather-arm64 .build/Bunnweather-x86_64 -output .build/Bunnweather
-lipo -create .build/BunnweatherWidget-arm64 .build/BunnweatherWidget-x86_64 -output .build/BunnweatherWidget
-APP=Bunnweather.app/Contents
-rm -rf Bunnweather.app
+lipo -create .build/Bunnsuite-arm64 .build/Bunnsuite-x86_64 -output .build/Bunnsuite
+lipo -create .build/BunnsuiteWidget-arm64 .build/BunnsuiteWidget-x86_64 -output .build/BunnsuiteWidget
+APP=Bunnsuite.app/Contents
+rm -rf Bunnsuite.app
 mkdir -p "$APP/MacOS"
-cp .build/Bunnweather "$APP/MacOS/"
+cp .build/Bunnsuite "$APP/MacOS/"
 mkdir -p "$APP/Resources" .build/AppIcon.iconset
-.build/Bunnweather --icon .build/icon.png
+.build/Bunnsuite --icon .build/icon.png
 for s in 16 32 128 256 512; do
   sips -z $s $s .build/icon.png --out .build/AppIcon.iconset/icon_${s}x${s}.png >/dev/null
   sips -z $((s*2)) $((s*2)) .build/icon.png --out .build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
@@ -33,9 +33,9 @@ cat > "$APP/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleName</key><string>Bunnweather</string>
-  <key>CFBundleIdentifier</key><string>app.bunnweather</string>
-  <key>CFBundleExecutable</key><string>Bunnweather</string>
+  <key>CFBundleName</key><string>Bunnsuite</string>
+  <key>CFBundleIdentifier</key><string>app.bunnsuite</string>
+  <key>CFBundleExecutable</key><string>Bunnsuite</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
@@ -45,11 +45,11 @@ cat > "$APP/Info.plist" <<PLIST
   <key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are.</string>
 </dict></plist>
 PLIST
-WX="$APP/PlugIns/BunnweatherWidget.appex/Contents"
+WX="$APP/PlugIns/BunnsuiteWidget.appex/Contents"
 mkdir -p "$WX/MacOS"
-cp .build/BunnweatherWidget "$WX/MacOS/"
+cp .build/BunnsuiteWidget "$WX/MacOS/"
 sed "s/VERSION/$VERSION/g" Widget/Info.plist > "$WX/Info.plist"
 # The extension is signed first, with its sandbox entitlements; then the app around it.
-codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/BunnweatherWidget.appex"
-codesign --force --sign - Bunnweather.app
-echo "Built $(pwd)/Bunnweather.app"
+codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/BunnsuiteWidget.appex"
+codesign --force --sign - Bunnsuite.app
+echo "Built $(pwd)/Bunnsuite.app"

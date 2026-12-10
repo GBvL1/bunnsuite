@@ -150,7 +150,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
             locationMessage = "Allow location in the macOS prompt."
             locator.requestWhenInUseAuthorization()
         case .denied, .restricted:
-            locationMessage = "Location is off for Bunnweather (System Settings → Privacy)."
+            locationMessage = "Location is off for Bunnsuite (System Settings → Privacy)."
         default: locator.requestLocation()
         }
     }

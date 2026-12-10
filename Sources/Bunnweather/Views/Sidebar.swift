@@ -47,7 +47,7 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 BunnyView().frame(width: 28, height: 34)
-                Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Text("Bunnsuite").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 headerButton("sparkles", "Trips and badges", $showExtras) { ExtrasPanel(palette: palette) }
                 headerButton("gearshape", "Settings", $showSettings) { SettingsView().environment(\.colorScheme, palette.isLight ? .light : .dark) }

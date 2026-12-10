@@ -43,7 +43,7 @@ struct WidgetView: View {
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "cloud.sun.fill").font(.title)
-                    Text("Open Bunnweather to show your weather here").font(.caption).multilineTextAlignment(.center)
+                    Text("Open Bunnsuite to show your weather here").font(.caption).multilineTextAlignment(.center)
                 }
             }
         }

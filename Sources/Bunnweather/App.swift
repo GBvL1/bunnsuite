@@ -18,11 +18,11 @@ enum Entry {
             Task { await SelfTest.live(); exit(0) }
             dispatchMain()
         }
-        BunnweatherApp.main()
+        BunnsuiteApp.main()
     }
 }
 
-struct BunnweatherApp: App {
+struct BunnsuiteApp: App {
     @State private var store = PlacesStore()
 
     init() {
@@ -31,7 +31,7 @@ struct BunnweatherApp: App {
     }
 
     var body: some Scene {
-        Window("Bunnweather", id: "main") {
+        Window("Bunnsuite", id: "main") {
             RootView()
                 .environment(store)
                 .frame(minWidth: 940, minHeight: 660)

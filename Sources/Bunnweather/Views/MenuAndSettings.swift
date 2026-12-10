@@ -30,7 +30,7 @@ struct SettingsView: View {
             if briefing {
                 DatePicker("Briefing time", selection: briefingTime, displayedComponents: .hourAndMinute)
                     .onChange(of: briefingMinutes) { Nudge.reschedule() }
-                Text("Sent for the selected place from the latest forecast, even if Bunnweather is closed.")
+                Text("Sent for the selected place from the latest forecast, even if Bunnsuite is closed.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -157,12 +157,12 @@ struct MenuForecast: View {
                 Text("No forecast yet.").foregroundStyle(p.inkSoft)
             }
             if store.here == nil {
-                Text("Turn on Location for Bunnweather to see where you are.")
+                Text("Turn on Location for Bunnsuite to see where you are.")
                     .font(.caption).foregroundStyle(p.inkSoft)
             }
             Hairline(color: p.ink)
             HStack {
-                Button("Open Bunnweather") {
+                Button("Open Bunnsuite") {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }

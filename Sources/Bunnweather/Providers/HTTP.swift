@@ -10,7 +10,7 @@ enum HTTP {
 
     static func data(_ url: URL) async throws -> Data {
         var req = URLRequest(url: url, timeoutInterval: 15)
-        req.setValue("Bunnweather/0.1", forHTTPHeaderField: "User-Agent") // MET Norway requires one
+        req.setValue("Bunnsuite/0.6", forHTTPHeaderField: "User-Agent") // MET Norway requires one
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if code == 404 { throw ProviderError.notCovered }

@@ -56,12 +56,12 @@ enum Snapshot {
         let env = ProcessInfo.processInfo.environment
         guard let path = env["BUNN_SNAPSHOT"] else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            if let h = env["BUNN_HEIGHT"].flatMap(Double.init), let w = NSApp.windows.first(where: { $0.title == "Bunnweather" }) {
+            if let h = env["BUNN_HEIGHT"].flatMap(Double.init), let w = NSApp.windows.first(where: { $0.title == "Bunnsuite" }) {
                 w.setContentSize(NSSize(width: 1180, height: h))
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-            let main = NSApp.windows.first { $0.title == "Bunnweather" }
+            let main = NSApp.windows.first { $0.title == "Bunnsuite" }
             guard let v = main?.contentView,
                   let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { exit(1) }
             v.cacheDisplay(in: v.bounds, to: rep)

@@ -18,11 +18,11 @@ struct WidgetFeed: Codable {
     var verdict: String
     var hours: [Hour]
 
-    /// ~/Library/Application Support/Bunnweather. The real home, not the sandbox container, because the widget
+    /// ~/Library/Application Support/Bunnsuite. The real home, not the sandbox container, because the widget
     /// reads it through a home-relative entitlement.
     static var folder: URL {
         let home = getpwuid(getuid()).flatMap { $0.pointee.pw_dir.map { String(cString: $0) } } ?? NSHomeDirectory()
-        return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/Bunnweather", isDirectory: true)
+        return URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/Bunnsuite", isDirectory: true)
     }
     static var file: URL { folder.appendingPathComponent("widget.json") }
     static var bunny: URL { folder.appendingPathComponent("widget-bunny.png") }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// `.build/Bunnweather --selftest` — no XCTest without Xcode.
+/// `.build/Bunnsuite --selftest` — no XCTest without Xcode.
 enum SelfTest {
     static func check(_ ok: Bool, _ what: String) {
         if !ok { print("FAIL: \(what)"); exit(1) }

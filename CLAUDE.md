@@ -1,7 +1,14 @@
-# Bunnweather: working notes
+# Bunnsuite: working notes
+
+Bunnsuite is a suite of bunny-themed everyday Mac apps in one app. Bunnweather (the weather part) is the first; the source folder is still `Sources/Bunnweather/`.
 
 - **Do not make a new installable or release**: no `scripts/dmg.sh`, no GitHub release, no new DMG or `.app` bundle (`scripts/bundle.sh`) until the user asks. Compile checks and previews for verification are fine.
 - Wind values in the forecast are m/s (`Units.wind` converts). 40 km/h is about 11 m/s.
 - Bunny outfits are arrays: `BunnyView(wear: [...])`, chosen in `Advice.swift` (`Outfit.wear`, `Outfit.typical`).
 - Sky weather effects live in `Views/Sky.swift`; city landmark silhouettes in `Views/Skyline.swift`.
-- Releases: the user decides when and which version. **0.6** shipped on 2026-12-09 (GitHub release v0.6, DMG attached; 0.5 shipped the same day). Don't bump `VERSION` in `scripts/bundle.sh` until the user names the next version; until then only rebuild the local `Bunnweather.app`.
+- Releases: the user decides when and which version. **0.6** shipped on 2026-12-09 (GitHub release v0.6, DMG attached; 0.5 shipped the same day). Don't bump `VERSION` in `scripts/bundle.sh` until the user names the next version; until then only rebuild the local `Bunnsuite.app`.
+- **Efficiency**: use as little CPU, memory, energy and network as possible, without hurting quality or the bunny idea. No idle timers or polling where a system notification or push exists, lazy-load each app's views, cache network results, stop work when the window is hidden.
+- Signing is ad-hoc (no app groups). The widget reads what the app writes to `~/Library/Application Support/Bunnsuite` (`Sources/Shared/WidgetFeed.swift`). An Apple Development identity may come later.
+- Planner reads calendars through EventKit (Google works once added in macOS Calendar). **Reminder for the user: consider a direct Google Calendar API later.**
+- Keep the old Bunnweather icon renderer in `Preview.swift` when the tuxedo-bunny Bunnsuite icon replaces it; it may be reused.
+- Handoff prompt for the suite work: `docs/bunnsuite-handoff.md`.
