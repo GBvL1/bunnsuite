@@ -30,16 +30,17 @@ struct BunnyMeadow: View {
     private var asleep: Bool { mood.time == .night && [.clear, .partlyCloudy, .cloudy].contains(mood.condition) }
 
     var body: some View {
+        let pal = mood.palette   // once per body, not once per frame
         GeometryReader { geo in
-            TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || windowState == .inactive)) { tl in
+            TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion || windowState == .inactive)) { tl in
                 ZStack(alignment: .bottomLeading) {
-                    hill.fill(mood.palette.top.opacity(0.55))
+                    hill.fill(pal.top.opacity(0.55))
                     if mood.condition == .snow {
                         HillTop().stroke(.white.opacity(0.85), style: .init(lineWidth: 6, lineCap: .round))
                     }
                     if mood.condition == .rain || mood.condition == .storm { splashes(now: tl.date, width: geo.size.width) }
                     ForEach(0..<3, id: \.self) { i in
-                        bunny(i, now: tl.date, width: geo.size.width)
+                        bunny(i, now: tl.date, width: geo.size.width, ink: pal.ink)
                     }
                 }
             }
@@ -71,7 +72,7 @@ struct BunnyMeadow: View {
         .allowsHitTesting(false)
     }
 
-    private func bunny(_ i: Int, now: Date, width: CGFloat) -> some View {
+    private func bunny(_ i: Int, now: Date, width: CGFloat, ink: Color) -> some View {
         let heights: [CGFloat] = [92, 74, 62]
         let h = heights[i], w = h / 1.2
         let home = width * [0.1, 0.5, 0.74][i]
@@ -106,7 +107,7 @@ struct BunnyMeadow: View {
             .frame(width: w, height: h)
             .overlay(alignment: .topTrailing) {
                 if sleeping {
-                    Text("z z").font(.serif(13).italic()).foregroundStyle(mood.palette.ink.opacity(0.5 + 0.3 * sin(t)))
+                    Text("z z").font(.serif(13).italic()).foregroundStyle(ink.opacity(0.5 + 0.3 * sin(t)))
                         .offset(x: -w * 0.1, y: h * 0.42)
                 }
             }
