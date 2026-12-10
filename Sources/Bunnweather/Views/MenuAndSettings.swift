@@ -75,6 +75,7 @@ struct MenuLabel: View {
             }
         }
         .id(tempUnit)
+        .task { CalendarStore.shared.startIfAuthorized() }   // at launch: keeps the widget feed fresh, never prompts
     }
 }
 
@@ -83,6 +84,7 @@ struct MenuForecast: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage("menuPlace") private var menuPlaceID = ""
+    @State private var nextLine: String?
 
     var body: some View {
         let place = store.places.first { $0.id == menuPlaceID } ?? store.here ?? store.selected
@@ -121,6 +123,9 @@ struct MenuForecast: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(outfit.verdict).font(.callout)
                     if let sure { Text(sure.line).font(.caption).foregroundStyle(p.inkSoft) }
+                }
+                if let nextLine {
+                    Label("Next: \(nextLine)", systemImage: "calendar").font(.caption).lineLimit(1)
                 }
                 if let d = Outfit.rainSoon(f), !outfit.verdict.contains("Umbrella"), !outfit.verdict.contains("Snow") {
                     HStack(spacing: 5) {
@@ -186,7 +191,10 @@ struct MenuForecast: View {
         .frame(width: 300)
         .background { if r != nil { Sky(mood: mood) } }
         .environment(\.colorScheme, p.isLight ? .light : .dark)
-        .onAppear { store.followLocation(); Task { await store.refreshStale() } }
+        .onAppear {
+            nextLine = EventFeed.load()?.nextLine()
+            store.followLocation(); Task { await store.refreshStale() }
+        }
     }
 
     private func cal(_ tz: TimeZone) -> Calendar { var c = Calendar.current; c.timeZone = tz; return c }

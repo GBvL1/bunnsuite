@@ -41,6 +41,8 @@ cat > "$APP/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
+  <key>NSCalendarsUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
   <key>NSLocationUsageDescription</key><string>Shows the weather where you are.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are.</string>
 </dict></plist>

@@ -35,3 +35,34 @@ struct WidgetFeed: Codable {
 
     func deg(_ c: Double) -> String { "\(Int((fahrenheit ? c * 9 / 5 + 32 : c).rounded()))°" }
 }
+
+/// The next upcoming timed events, for the "Next event" widget and the menu bar line. Same folder as `WidgetFeed`.
+struct EventFeed: Codable {
+    struct Event: Codable, Equatable {
+        var title: String
+        var start: Date
+        var end: Date
+        var location: String?
+        var hex: Int            // calendar colour, 0xRRGGBB
+        var symbol: String?     // forecast at the start, when the event has a place
+        var temp: Double?       // °C
+    }
+    var fahrenheit: Bool
+    var updated: Date
+    var events: [Event]
+
+    static var file: URL { WidgetFeed.folder.appendingPathComponent("next-events.json") }
+
+    static func load() -> EventFeed? {
+        guard let d = try? Data(contentsOf: file) else { return nil }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .secondsSince1970
+        return try? dec.decode(EventFeed.self, from: d)
+    }
+
+    /// "Standup 09:30": the first event that has not ended yet.
+    func nextLine(now: Date = Date()) -> String? {
+        events.first { $0.end > now }.map { "\($0.title) \($0.start.formatted(date: .omitted, time: .shortened))" }
+    }
+
+    func deg(_ c: Double) -> String { "\(Int((fahrenheit ? c * 9 / 5 + 32 : c).rounded()))°" }
+}

@@ -125,6 +125,114 @@ struct BunnweatherWidget: Widget {
     }
 }
 
+// MARK: Next event
+
+struct EventEntry: TimelineEntry {
+    var date: Date
+    var feed: EventFeed?
+    var events: [EventFeed.Event]   // not yet ended at `date`
+}
+
+struct EventProvider: TimelineProvider {
+    func placeholder(in context: Context) -> EventEntry { EventEntry(date: .now, feed: nil, events: []) }
+
+    func getSnapshot(in context: Context, completion: @escaping (EventEntry) -> Void) { completion(entries().first ?? placeholder(in: context)) }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<EventEntry>) -> Void) {
+        let e = entries()
+        completion(Timeline(entries: e.isEmpty ? [placeholder(in: context)] : e, policy: .never))
+    }
+
+    /// One entry now and one each time an event ends, so the widget moves on to the next one by itself.
+    private func entries() -> [EventEntry] {
+        guard let feed = EventFeed.load() else { return [] }
+        let now = Date()
+        let ends = feed.events.map(\.end).filter { $0 > now }
+        return ([now] + ends).map { d in EventEntry(date: d, feed: feed, events: feed.events.filter { $0.end > d }) }
+    }
+}
+
+struct EventWidgetView: View {
+    var entry: EventEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        Group {
+            if let feed = entry.feed, let first = entry.events.first {
+                if family == .systemMedium { medium(feed) } else { small(feed, first) }
+            } else {
+                VStack(spacing: 6) {
+                    Image(systemName: "calendar").font(.title)
+                    Text(entry.feed == nil ? "Open Bunnsuite to show your next event here" : "Nothing coming up. Hop about.")
+                        .font(.caption).multilineTextAlignment(.center)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [Color(red: 0.09, green: 0.13, blue: 0.23), Color(red: 0.20, green: 0.22, blue: 0.40)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private func color(_ e: EventFeed.Event) -> Color {
+        Color(red: Double(e.hex >> 16 & 255) / 255, green: Double(e.hex >> 8 & 255) / 255, blue: Double(e.hex & 255) / 255)
+    }
+
+    private func weather(_ feed: EventFeed, _ e: EventFeed.Event) -> some View {
+        HStack(spacing: 4) {
+            if let s = e.symbol, let t = e.temp {
+                Image(systemName: s).symbolRenderingMode(.multicolor).font(.system(size: 13))
+                Text(feed.deg(t)).font(.system(size: 12, weight: .medium))
+            }
+        }
+    }
+
+    private func small(_ feed: EventFeed, _ e: EventFeed.Event) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(e.start <= entry.date ? "Now" : "Next", systemImage: "calendar").font(.system(size: 11, weight: .medium)).opacity(0.8)
+            Text(e.title).font(.system(size: 16, weight: .semibold, design: .serif)).lineLimit(3)
+            Text(e.start, format: .dateTime.hour().minute()).font(.system(size: 26, weight: .light, design: .serif))
+            Spacer(minLength: 0)
+            HStack {
+                if let l = e.location { Text(l).font(.system(size: 11)).lineLimit(1).opacity(0.85) }
+                Spacer(minLength: 0)
+                weather(feed, e)
+            }
+        }
+        .overlay(alignment: .topTrailing) { Circle().fill(color(e)).frame(width: 9, height: 9) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func medium(_ feed: EventFeed) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Label("Coming up", systemImage: "calendar").font(.system(size: 11, weight: .medium)).opacity(0.8)
+            ForEach(Array(entry.events.prefix(3)), id: \.start) { e in
+                HStack(spacing: 8) {
+                    Capsule().fill(color(e)).frame(width: 3, height: 28)
+                    Text(e.start, format: .dateTime.hour().minute()).font(.system(size: 13, weight: .medium)).monospacedDigit().frame(width: 52, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(e.title).font(.system(size: 13, weight: .semibold, design: .serif)).lineLimit(1)
+                        if let l = e.location { Text(l).font(.system(size: 10)).lineLimit(1).opacity(0.8) }
+                    }
+                    Spacer(minLength: 0)
+                    weather(feed, e)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct NextEventWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "app.bunnweather.next", provider: EventProvider()) { EventWidgetView(entry: $0) }
+            .configurationDisplayName("Next event")
+            .description("Your next calendar events, with the forecast at the place.")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
 @main struct BunnweatherWidgets: WidgetBundle {
-    var body: some Widget { BunnweatherWidget() }
+    var body: some Widget { BunnweatherWidget(); NextEventWidget() }
 }
