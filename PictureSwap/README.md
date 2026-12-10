@@ -17,23 +17,14 @@ Each of you picks a photo in the app. The desktop widget shows the other person'
 - `server/index.ts` is the `pictureswap` Supabase Edge Function in the BvLWebsite project, the only way in to the private `pictureswap` bucket. Codes must be registered with **Create a Code** before anyone can use them.
 - **Rate limits** per internet address: 5 new codes and 20 wrong guesses per hour.
 - Photos not replaced within 7 days are deleted by the hourly `pictureswap-expire` cron job, and the widget clears them too.
-- The app and widget share the code through an app group tied to your free Apple ID's team.
+- PictureSwap is part of Bunnsuite. The app and the widget share the code through `~/Library/Application Support/Bunnsuite/pictureswap.json` (no app group, so ad-hoc signing works). The widget downloads the photo itself, hourly, even when the app is closed.
 
 ## Tests
 
 ```bash
-./tests/run.sh                 # code handling + encryption, offline
-./tests/e2e.sh some-photo.jpg  # both partners against the live server (leaves one test room behind)
+.build/Bunnsuite --selftest         # code handling + encryption, offline (part of the suite's selftest)
+PictureSwap/tests/e2e.sh photo.jpg  # both partners against the live server (leaves one test room behind)
 ```
 
-## Build
-
-```bash
-./build.sh   # -> build/PictureSwap.zip, the same file for both of you
-```
-
-Needs only the Xcode command line tools and a free "Apple Development" signing identity.
-
-## Install
-
-Unzip, move PictureSwap.app to Applications, open it. If macOS blocks it: System Settings → Privacy & Security → "Open Anyway".
+## Build and install
+Built with the rest of Bunnsuite (`scripts/bundle.sh`); no separate app.

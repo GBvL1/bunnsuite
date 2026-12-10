@@ -12,3 +12,5 @@ Bunnsuite is a suite of bunny-themed everyday Mac apps in one app. Bunnweather (
 - Planner reads calendars through EventKit (Google works once added in macOS Calendar). **Reminder for the user: consider a direct Google Calendar API later.**
 - Keep the old Bunnweather icon renderer in `Preview.swift` when the tuxedo-bunny Bunnsuite icon replaces it; it may be reused.
 - Handoff prompt for the suite work: `docs/bunnsuite-handoff.md`.
+- Suite layout: `Sources/Suite/` (rail, `SuiteVisibility`, `Cleanup.swift` for upgrade cleanup and uninstall), `Sources/{Planner,Clock,Commute,PictureSwap}/` one folder per app, each with `XRoot` view and `XTests.run()` called from `SelfTest.run()`. PictureSwap crypto/pairing is `Sources/Shared/PictureSwapCore.swift`; its server function stays in `PictureSwap/server/`.
+- Preview a tab: `BUNN_APP=clock BUNN_SNAPSHOT=out.png .build/Bunnsuite`. The tuxedo icon is `--icon`; the old one is `--icon-legacy`.
