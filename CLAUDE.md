@@ -2,7 +2,8 @@
 
 Bunnsuite is a suite of bunny-themed everyday Mac apps in one app. Bunnweather (the weather part) is the first; the source folder is still `Sources/Bunnweather/`.
 
-- **Do not make a new installable or release**: no `scripts/dmg.sh`, no GitHub release, no new DMG or `.app` bundle (`scripts/bundle.sh`) until the user asks. Compile checks and previews for verification are fine.
+- **After code changes, rebuild the local app by default**: run `scripts/bundle.sh` (builds `Bunnsuite.app` in the project folder, about a minute, few tokens), then quit and reopen it so the user sees the changes. Skip it only for changes that don't touch the app (docs, server, tests).
+- **Do not make a release**: no `scripts/dmg.sh`, no DMG, no GitHub release, no `VERSION` bump until the user asks.
 - Wind values in the forecast are m/s (`Units.wind` converts). 40 km/h is about 11 m/s.
 - Bunny outfits are arrays: `BunnyView(wear: [...])`, chosen in `Advice.swift` (`Outfit.wear`, `Outfit.typical`).
 - Sky weather effects live in `Views/Sky.swift`; city landmark silhouettes in `Views/Skyline.swift`.
