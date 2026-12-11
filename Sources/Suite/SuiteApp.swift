@@ -16,6 +16,11 @@ enum SuiteApp: String, CaseIterable, Identifiable {
         case .pictureSwap: "Bunnshare"
         }
     }
+    /// `bunnsuite://pictureSwap` -> .pictureSwap (host compared case-insensitively).
+    static func from(url: URL) -> SuiteApp? {
+        guard url.scheme == "bunnsuite", let host = url.host?.lowercased() else { return nil }
+        return allCases.first { $0.rawValue.lowercased() == host }
+    }
     var symbol: String {
         switch self {
         case .weather: "cloud.sun.fill"
@@ -194,6 +199,7 @@ struct SuiteRoot: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showSettings ? "settings" : raw)
         }
         .environment(visibility)
+        .onOpenURL { if let app = SuiteApp.from(url: $0) { raw = app.rawValue; showSettings = false } }
         .onAppear { Snapshot.scheduleIfAsked(); upgrade.runOnce() }
         .overlay(alignment: .top) {
             if let t = upgrade.text {

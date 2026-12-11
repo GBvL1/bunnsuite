@@ -33,6 +33,11 @@ enum Pairing {
         get { stored()["partnerName"].flatMap { $0.isEmpty ? nil : $0 } }
         set { merge(["partnerName": newValue ?? ""]) }
     }
+    /// The `sent` time of the newest partner photo the user has looked at; drives the unread dot.
+    static var seenSent: Date? {
+        get { stored()["seenSent"].flatMap(Double.init).map(Date.init(timeIntervalSince1970:)) }
+        set { merge(["seenSent": newValue.map { String($0.timeIntervalSince1970) } ?? ""]) }
+    }
     static var partner: String? { me.map { $0 == "a" ? "b" : "a" } }
 
     static func newCode() -> String {
@@ -95,7 +100,7 @@ enum Pairing {
 
     /// Pairs this Mac; keeps the name it already had.
     static func save(code: String, me: String, secrets: Secrets? = nil) {
-        merge(["code": code, "me": me, "partnerName": ""])
+        merge(["code": code, "me": me, "partnerName": "", "seenSent": ""])
         if let secrets { cache(secrets, code: code) }
     }
 

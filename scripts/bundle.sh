@@ -32,6 +32,7 @@ cat > "$APP/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.bunnsuite</string><key>CFBundleURLSchemes</key><array><string>bunnsuite</string></array></dict></array>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleName</key><string>Bunnsuite</string>
   <key>CFBundleIdentifier</key><string>app.bunnsuite</string>

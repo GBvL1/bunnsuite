@@ -118,7 +118,7 @@ struct WidgetView: View {
 
 struct BunnweatherWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "app.bunnweather.now", provider: Provider()) { WidgetView(entry: $0) }
+        StaticConfiguration(kind: "app.bunnweather.now", provider: Provider()) { WidgetView(entry: $0).widgetURL(URL(string: "bunnsuite://weather")) }
             .configurationDisplayName("Bunnweather")
             .description("The weather for your selected place, with the bunny's outfit.")
             .supportedFamilies([.systemSmall, .systemMedium])
@@ -226,7 +226,7 @@ struct EventWidgetView: View {
 
 struct NextEventWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "app.bunnweather.next", provider: EventProvider()) { EventWidgetView(entry: $0) }
+        StaticConfiguration(kind: "app.bunnweather.next", provider: EventProvider()) { EventWidgetView(entry: $0).widgetURL(URL(string: "bunnsuite://planner")) }
             .configurationDisplayName("Next event")
             .description("Your next calendar events, with the forecast at the place.")
             .supportedFamilies([.systemSmall, .systemMedium])

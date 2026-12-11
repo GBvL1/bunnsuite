@@ -15,8 +15,6 @@ final class PictureSwapModel: ObservableObject {
     @Published var justCreated = false
     @Published var pairing = false
     @Published var image: NSImage?          // what I last sent
-    @Published var theirs: SharedPhoto?     // what my partner last sent
-    @Published var theirImage: NSImage?
     @Published var status = ""
     @Published var busy = false
     @Published var note = ""
@@ -24,24 +22,14 @@ final class PictureSwapModel: ObservableObject {
     @Published var pickedImage: NSImage?
     @Published var lastSent: Date?
     @Published var name = Pairing.myName { didSet { Pairing.myName = name } }
-    private var lastFetch = Date.distantPast
-    private var seen: Date?
 
-    /// Looks for a new photo from the partner (and mine, to show what I sent). At most every 5 minutes unless forced.
+    /// Looks for a new photo from the partner (through the shared inbox) and, once, mine, to show what I sent.
     @MainActor func refresh(force: Bool = false) async {
-        guard code != nil, force || Date().timeIntervalSince(lastFetch) > 300,
-              let me = Pairing.me, let partner = Pairing.partner else { return }
-        lastFetch = Date()
-        if case .photo(let p) = await Pairing.fetch(who: partner) {
-            theirs = p
-            theirImage = NSImage(data: p.jpeg)
-            if !p.name.isEmpty { Pairing.partnerName = p.name }
-            if let sent = p.sent, sent != seen {
-                WidgetCenter.shared.reloadAllTimelines() // the widget may still show an older one
-                seen = sent
-            }
+        guard code != nil else { return }
+        await ShareInbox.shared.refresh(force: force)
+        if image == nil, let me = Pairing.me, case .photo(let mine) = await Pairing.fetch(who: me) {
+            image = NSImage(data: mine.jpeg); lastSent = mine.sent
         }
-        if image == nil, case .photo(let mine) = await Pairing.fetch(who: me) { image = NSImage(data: mine.jpeg); lastSent = mine.sent }
     }
 
     @MainActor func create() async {
@@ -56,12 +44,12 @@ final class PictureSwapModel: ObservableObject {
         await pair(code: code, me: "b", action: "check", method: "GET")
     }
 
-    func disconnect() {
+    @MainActor func disconnect() {
         Pairing.clear()
         code = nil
         image = nil
         justCreated = false
-        theirs = nil; theirImage = nil; seen = nil
+        ShareInbox.shared.reset()
         picked = nil; pickedImage = nil; lastSent = nil
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -82,7 +70,6 @@ final class PictureSwapModel: ObservableObject {
                 self.code = code
                 justCreated = me == "a"
                 typed = ""
-                lastFetch = .distantPast
                 WidgetCenter.shared.reloadAllTimelines() // widget picks up the code right away
             case 404:
                 pairError = "No one has created that code. Check it for typos."
@@ -97,6 +84,7 @@ final class PictureSwapModel: ObservableObject {
 
 struct PictureSwapRoot: View {
     @StateObject private var model = PictureSwapModel()
+    private let inbox = ShareInbox.shared
     @Environment(SuiteVisibility.self) private var visibility
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var confirmDisconnect = false
@@ -105,7 +93,7 @@ struct PictureSwapRoot: View {
     @State private var hop = false
     private let pal = Palette.make(.night, .clear)
     private var spring: Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.38, bounce: 0.3) }
-    private var partnerName: String? { model.theirs?.name.nonEmpty ?? Pairing.partnerName }
+    private var partnerName: String? { inbox.theirs?.name.nonEmpty ?? Pairing.partnerName }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -125,7 +113,8 @@ struct PictureSwapRoot: View {
         .animation(spring, value: model.pickedImage != nil)
         .animation(spring, value: model.code != nil)
         // Looks for a new photo whenever the window becomes visible; no timer.
-        .task(id: visibility.visible) { if visibility.visible { await model.refresh() } }
+        .task(id: visibility.visible) { if visibility.visible { await model.refresh(); inbox.markSeen() } }
+        .onChange(of: inbox.theirs?.sent) { _, _ in if visibility.visible { inbox.markSeen() } }
         .confirmationDialog("Disconnect from \(partnerName ?? "your partner")?", isPresented: $confirmDisconnect) {
             Button("Disconnect", role: .destructive, action: model.disconnect)
         } message: {
@@ -175,7 +164,7 @@ struct PictureSwapRoot: View {
     private var fromCard: some View {
         Card(title: partnerName.map { "From \($0)" } ?? "From your partner", symbol: "heart", palette: pal) {
             square {
-                if let image = model.theirImage {
+                if let image = inbox.theirImage {
                     Image(nsImage: image).resizable().scaledToFill().transition(.opacity)
                 } else {
                     VStack(spacing: 8) {
@@ -186,12 +175,12 @@ struct PictureSwapRoot: View {
             }
             .overlay(alignment: .bottomLeading) { theirCaption }
             .accessibilityLabel("Photo from \(partnerName ?? "your partner")")
-            .animation(spring, value: model.theirImage != nil)
+            .animation(spring, value: inbox.theirImage != nil)
         }
     }
 
     @ViewBuilder private var theirCaption: some View {
-        if model.theirImage != nil, let their = model.theirs {
+        if inbox.theirImage != nil, let their = inbox.theirs {
             let who = [partnerName, their.sent.map { $0.formatted(.relative(presentation: .named)) }].compactMap { $0 }.joined(separator: " · ")
             VStack(alignment: .leading, spacing: 2) {
                 if !their.note.isEmpty { Text(their.note).font(.serif(17, .medium)).lineLimit(3) }
@@ -439,6 +428,8 @@ enum PictureSwapTests {
         c(SharedPhoto.unpack(photo) == SharedPhoto(jpeg: photo), "pictureswap old bare photo still opens")
         c(SharedPhoto.unpack(Data()) == nil && SharedPhoto.unpack(Data("BUN1".utf8)) == nil, "pictureswap empty or cut-off data is rejected")
         let long = SharedPhoto.unpack(SharedPhoto(jpeg: photo, note: String(repeating: "x", count: 500), name: String(repeating: "y", count: 90)).pack())
+        c(SuiteApp.allCases.allSatisfy { SuiteApp.from(url: URL(string: "bunnsuite://\($0.rawValue)")!) == $0 }, "suite links open every app")
+        c(SuiteApp.from(url: URL(string: "https://pictureSwap")!) == nil && SuiteApp.from(url: URL(string: "bunnsuite://nope")!) == nil, "suite links ignore other URLs")
         c(long?.note.count == SharedPhoto.maxNote && long?.name.count == SharedPhoto.maxName, "pictureswap note and name are capped")
         pairingFileChecks()
     }
@@ -459,6 +450,11 @@ enum PictureSwapTests {
         let saved = Pairing.current()
         c(Pairing.myName == "Anna" && Pairing.code == code, "pictureswap name and code saved")
         c(saved?.room == secrets.room && saved?.key.withUnsafeBytes { Data($0) } == secrets.key.withUnsafeBytes { Data($0) }, "pictureswap saved secrets come back")
+        let seen = Date(timeIntervalSince1970: 1_700_000_000)
+        Pairing.seenSent = seen
+        c(Pairing.seenSent == seen, "pictureswap seen time round trip")
+        Pairing.save(code: code, me: "a", secrets: secrets)
+        c(Pairing.seenSent == nil, "pictureswap new pair starts unseen")
         Pairing.clear()
         c(Pairing.code == nil && Pairing.current().map { _ in true } == nil && Pairing.myName == "Anna", "pictureswap clear forgets the pair but keeps the name")
     }

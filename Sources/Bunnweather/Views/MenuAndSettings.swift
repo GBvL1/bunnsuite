@@ -25,9 +25,10 @@ struct MenuLabel: View {
             if f.flatMap({ Outfit.rainSoon($0) }) != nil {
                 Image(systemName: "umbrella.fill").accessibilityLabel("Rain soon")
             }
+            if ShareInbox.shared.unread { Image(systemName: "circle.fill").font(.system(size: 5)).accessibilityLabel("New photo from your partner") }
         }
         .id(tempUnit)
-        .task { CalendarStore.shared.startIfAuthorized() }   // at launch: keeps the widget feed fresh, never prompts
+        .task { CalendarStore.shared.startIfAuthorized(); await ShareInbox.shared.refresh() }   // at launch: keeps the widget feed fresh, never prompts
     }
 }
 
@@ -126,6 +127,7 @@ struct MenuForecast: View {
                 Text("Turn on Location for Bunnsuite to see where you are.")
                     .font(.caption).foregroundStyle(p.inkSoft)
             }
+            SharePeekRow(palette: p)
             Hairline(color: p.ink)
             HStack {
                 Button("Open Bunnsuite") {
@@ -146,6 +148,7 @@ struct MenuForecast: View {
         .onAppear {
             nextLine = EventFeed.load()?.nextLine()
             store.followLocation(); Task { await store.refreshStale() }
+            Task { await ShareInbox.shared.refresh() }
         }
     }
 

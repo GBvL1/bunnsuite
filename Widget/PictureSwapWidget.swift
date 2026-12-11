@@ -57,32 +57,67 @@ struct PhotoProvider: TimelineProvider {
 
 struct PhotoView: View {
     let entry: PhotoEntry
+    @Environment(\.widgetFamily) private var family
 
     var body: some View {
         Group {
-            if entry.image == nil {
-                Text(Pairing.code == nil ? "Open Bunnshare to connect" : "No photo yet").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
-            }
+            if entry.image == nil { placeholder }
+            else if family == .systemMedium { medium }
         }
-        .overlay(alignment: .bottomLeading) { caption }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottomLeading) { if family != .systemMedium { caption } }
         .containerBackground(for: .widget) {
-            if let image = entry.image {
+            if let image = entry.image, family != .systemMedium {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
-                Color.gray.opacity(0.15)
+                LinearGradient(colors: [Color(red: 0.09, green: 0.13, blue: 0.23), Color(red: 0.20, green: 0.22, blue: 0.40)], startPoint: .top, endPoint: .bottom)
             }
         }
     }
-}
 
-extension PhotoView {
-    @ViewBuilder var caption: some View {
-        let who = [entry.name, entry.sent.map { $0.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated)) }].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-        if entry.image != nil, !who.isEmpty || !entry.note.isEmpty {
+    /// The bunny the app saves for the weather widgets, with a line saying what is missing.
+    private var placeholder: some View {
+        VStack(spacing: 6) {
+            if let bunny = NSImage(contentsOf: WidgetFeed.bunny) {
+                Image(nsImage: bunny).resizable().scaledToFit().frame(height: 56).accessibilityHidden(true)
+            }
+            Text(Pairing.code == nil ? "Open Bunnshare to connect" : "No photo yet")
+                .font(.system(size: 12, weight: .medium, design: .serif)).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
+        }
+        .padding()
+    }
+
+    /// Medium: the photo on the left, who and when (and the note) on the right.
+    private var medium: some View {
+        HStack(spacing: 14) {
+            if let image = entry.image {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+                    .frame(width: 118, height: 118).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if !entry.name.isEmpty { Text(entry.name).font(.system(size: 16, weight: .semibold, design: .serif)) }
+                sentText.font(.caption).opacity(0.75)
+                if !entry.note.isEmpty { Text(entry.note).font(.system(size: 14, design: .serif)).lineLimit(4).padding(.top, 2) }
+            }
+            .foregroundStyle(.white)
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+    }
+
+    @ViewBuilder private var sentText: some View {
+        if let sent = entry.sent { Text(sent, style: .relative) + Text(" ago") }
+    }
+
+    @ViewBuilder private var caption: some View {
+        if entry.image != nil, !entry.name.isEmpty || !entry.note.isEmpty || entry.sent != nil {
             VStack(alignment: .leading, spacing: 1) {
                 if !entry.note.isEmpty { Text(entry.note).font(.callout.weight(.medium)).lineLimit(2) }
-                if !who.isEmpty { Text(who).font(.caption2).opacity(0.85) }
+                HStack(spacing: 0) {
+                    if !entry.name.isEmpty { Text(entry.name + (entry.sent == nil ? "" : " · ")) }
+                    sentText
+                }
+                .font(.caption2).opacity(0.85)
             }
             .foregroundStyle(.white)
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -93,7 +128,7 @@ extension PhotoView {
 
 struct PartnerPhotoWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "PartnerPhoto", provider: PhotoProvider()) { PhotoView(entry: $0) }
+        StaticConfiguration(kind: "PartnerPhoto", provider: PhotoProvider()) { PhotoView(entry: $0).widgetURL(URL(string: "bunnsuite://pictureSwap")) }
             .configurationDisplayName("Their Photo")
             .description("Your partner's latest photo, refreshed every hour.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
