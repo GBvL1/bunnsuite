@@ -18,7 +18,14 @@ import BunnSDK
     var enabled: Bool { didSet { Bunn.shared.set(enabled, forKey: "syncOn"); if enabled { Task { await syncNow() }; connect() } else { disconnect() } } }
 
     @ObservationIgnored private let client = SyncClient()
+    /// Apps installed on the user's other Macs (ids), from their `installed:<device>` rows. Never written into any domain.
+    private(set) var remoteApps: [String: [String]] = [:]       // device -> app ids
+    var otherMacApps: [String] { Array(Set(remoteApps.values.flatMap { $0 })).sorted() }
     @ObservationIgnored private var sent: [String: String] = [:]     // "app|key" -> base64 plist last pushed or applied
+    /// Keys this Mac has pushed or applied, kept across launches: one that later disappears from its domain is pushed as a deletion.
+    @ObservationIgnored private var synced: Set<String> = Set(Bunn.shared.stringArray(forKey: "syncedKeys") ?? []) {
+        didSet { Bunn.shared.set(Array(synced).sorted(), forKey: "syncedKeys") }
+    }
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var verifier: String?
     @ObservationIgnored private var socket: URLSessionWebSocketTask?
@@ -90,7 +97,7 @@ import BunnSDK
         guard let s = try? await fresh() else { return }
         await run("Deleting…") { try await self.client.deleteAccount(s); self.forget(); self.status = "Your account and synced data are deleted." }
     }
-    private func forget() { disconnect(); session = nil; SyncKeychain.save(nil); sent = [:]; since = nil }
+    private func forget() { disconnect(); session = nil; SyncKeychain.save(nil); sent = [:]; synced = []; remoteApps = [:]; since = nil }
     private func adopt(_ s: SyncClient.Session) {
         session = s; SyncKeychain.save(s); enabled = true; status = ""
         Task { await syncNow(); connect() }
@@ -137,25 +144,49 @@ import BunnSDK
         busy = true; defer { busy = false }
         do {
             let s = try await fresh()
+            let t = tombstones(domains)   // before pulling, or the server's copy would bring a deleted key back
+            if !t.rows.isEmpty { try await client.push(s, rows: t.rows); for id in t.ids { sent[id] = nil }; synced.subtract(t.ids) }
             let rows = try await client.pull(s, since: since)
             apply(rows)
             try await pushChanged(s)
             status = ""
-        } catch { status = "Sync paused: \(error.localizedDescription)" }
+        } catch { status = "Sync paused: \(error.localizedDescription)"; if Self.always { FileHandle.standardError.write(Data("sync: \(error)\n".utf8)) } }
     }
 
     private func pushChanged() async { if let s = try? await fresh() { do { try await pushChanged(s) } catch { status = "Sync paused: \(error.localizedDescription)" } } }
 
+    /// A key synced before and now missing was removed here: tell the other Macs.
+    private func tombstones(_ all: [Domain]) -> (rows: [SyncClient.Row], ids: Set<String>) {
+        var rows: [SyncClient.Row] = [], ids: Set<String> = []
+        for d in all {
+            let present = UserDefaults.standard.persistentDomain(forName: d.name) ?? [:]
+            for id in synced where id.hasPrefix(d.app + "|") {
+                let k = String(id.dropFirst(d.app.count + 1))
+                if present[k] == nil, syncable(d, k) { rows.append(.init(app: d.app, key: k, value: .init(plist: ""), updated_at: nil, device: device, deleted: true)); ids.insert(id) }
+            }
+        }
+        return (rows, ids)
+    }
+
     private func pushChanged(_ s: SyncClient.Session) async throws {
-        var rows: [SyncClient.Row] = [], marks: [String: String] = [:]
-        for d in domains {
-            for (k, v) in UserDefaults.standard.persistentDomain(forName: d.name) ?? [:] where syncable(d, k) {
+        var rows: [SyncClient.Row] = [], marks: [String: String] = [:], gone: Set<String> = []
+        let all = domains
+        for d in all {
+            let present = UserDefaults.standard.persistentDomain(forName: d.name) ?? [:]
+            for (k, v) in present where syncable(d, k) {
                 guard let enc = SyncClient.encode(v), sent[d.app + "|" + k] != enc.plist else { continue }
                 rows.append(.init(app: d.app, key: k, value: enc, updated_at: nil, device: device)); marks[d.app + "|" + k] = enc.plist
             }
         }
+        let t = tombstones(all); rows += t.rows; gone = t.ids
+        // This Mac's list of installed apps, one row per Mac so Macs never overwrite each other.
+        if let enc = SyncClient.encode(["apps": ModuleRegistry.shared.installed] as [String: Any]), sent["suite|installed:" + device] != enc.plist {
+            rows.append(.init(app: "suite", key: "installed:" + device, value: enc, updated_at: nil, device: device)); marks["suite|installed:" + device] = enc.plist
+        }
         for chunk in stride(from: 0, to: rows.count, by: 200).map({ Array(rows[$0..<min($0 + 200, rows.count)]) }) { try await client.push(s, rows: chunk) }
         sent.merge(marks) { $1 }
+        for id in gone { sent[id] = nil }
+        synced = synced.subtracting(gone).union(marks.keys.filter { !$0.hasPrefix("suite|installed:") })
     }
 
     /// Writes rows from the server into the domains (no echo: `sent` is updated so they are not pushed back).
@@ -164,8 +195,19 @@ import BunnSDK
         var changedKeys: [String: Set<String>] = [:]
         for r in rows {
             if let t = r.updated_at, t > (since ?? "") { since = t }
-            guard let d = all.first(where: { $0.app == r.app }), syncable(d, r.key), let v = SyncClient.decode(r.value) else { continue }
+            if r.app == "suite", r.key.hasPrefix("installed:") {
+                if r.key != "installed:" + device, let apps = (SyncClient.decode(r.value) as? [String: Any])?["apps"] as? [String] { remoteApps[r.key] = apps }
+                continue
+            }
             let id = r.app + "|" + r.key
+            if r.deleted == true {
+                if let d = all.first(where: { $0.app == r.app }), syncable(d, r.key), d.store.object(forKey: r.key) != nil {
+                    d.store.removeObject(forKey: r.key); changedKeys[r.app, default: []].insert(r.key)
+                }
+                sent[id] = nil; synced.remove(id); continue
+            }
+            guard let d = all.first(where: { $0.app == r.app }), syncable(d, r.key), let v = SyncClient.decode(r.value) else { continue }
+            synced.insert(id)
             if let cur = d.store.object(forKey: r.key).flatMap(SyncClient.encode), cur.plist == r.value.plist { sent[id] = r.value.plist; continue }
             d.store.set(v, forKey: r.key); sent[id] = r.value.plist
             changedKeys[r.app, default: []].insert(r.key)

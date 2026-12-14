@@ -15,6 +15,7 @@ import BunnSDK
     func launch() async { CommuteBackground.plan() }
     func menuOpened() { CommutePeekRow.opened() }
     func stop() { CommuteBackground.cancel(); CommuteAlerts.cancelAll() }
+    func dataChanged(_ keys: Set<String>) { CommuteModel.shared.reloadFromStore(); CommuteBackground.plan() }
     func handle(url: URL) {}
     func runTests(_ check: (Bool, String) -> Void) {
         // Exercises the SDK across the library boundary (layout of its views and palette), the part an SDK update could break.

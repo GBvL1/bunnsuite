@@ -64,6 +64,7 @@ struct StorePage: View {
                 if let hero = store.apps.first(where: { !registry.isInstalled($0.id) }) ?? store.apps.first(where: { !registry.isStandard($0.id) }) { featured(hero) }
                 if !store.updates.isEmpty { updates }
                 includedRow
+                otherMac
                 more
             }
             .padding(.horizontal, 28).padding(.top, 34).padding(.bottom, 28)
@@ -155,6 +156,24 @@ struct StorePage: View {
                     .padding(12).frame(maxWidth: .infinity)
                     .background(pal.glass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    /// Apps installed on the user's other Macs (from sync) that this Mac does not have yet; one click installs.
+    @ViewBuilder private var otherMac: some View {
+        let missing = store.apps.filter { SyncEngine.shared.otherMacApps.contains($0.id) && !registry.isInstalled($0.id) }
+        if !missing.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                sectionTitle("On your other Mac")
+                ForEach(missing) { a in
+                    HStack(spacing: 12) {
+                        Text(a.title).font(.headline)
+                        Spacer(minLength: 0)
+                        GetButton(app: a, store: store, registry: registry)
+                    }
+                    .padding(12).background(pal.glass, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
             }
         }
