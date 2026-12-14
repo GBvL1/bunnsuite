@@ -175,6 +175,7 @@ struct SuiteRoot: View {
     @State private var showSettings = SuiteRoot.preview == "settings"
     @State private var visibility = SuiteVisibility()
     @State private var upgrade = UpgradeNote()
+    @Environment(PlacesStore.self) private var places
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -199,7 +200,8 @@ struct SuiteRoot: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showSettings ? "settings" : raw)
         }
         .environment(visibility)
-        .onOpenURL { if let app = SuiteApp.from(url: $0) { raw = app.rawValue; showSettings = false; if app == .clock { ClockStore.shared.handle($0) }; if app == .planner { CalendarStore.shared.open(url: $0) } } }
+        .onOpenURL { if let app = SuiteApp.from(url: $0) { raw = app.rawValue; showSettings = false; if app == .clock { ClockStore.shared.handle($0) }; if app == .planner { CalendarStore.shared.open(url: $0) }
+            if app == .weather, let id = URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "place" })?.value, places.places.contains(where: { $0.id == id }) { places.selectedID = id } } }
         .onAppear { Snapshot.scheduleIfAsked(); upgrade.runOnce() }
         .overlay(alignment: .top) {
             if let t = upgrade.text {

@@ -14,6 +14,8 @@ struct SettingsPage: View {
     @AppStorage("labelSymbol") private var labelSymbol = false
     @AppStorage("menuFirst") private var menuFirst = "weather"
     @AppStorage("widgetPlace") private var widgetPlace = ""
+    @AppStorage(Nudge.eveningKey) private var evening = false
+    @AppStorage(Nudge.eveningTimeKey) private var eveningMinutes = 1200
     @Environment(PlacesStore.self) private var places
     @AppStorage(CommuteSettings.pinnedKey) private var pinnedTrip = ""
     @AppStorage(CommuteSettings.fromKey) private var hourFrom = 6
@@ -30,6 +32,11 @@ struct SettingsPage: View {
     @AppStorage(PlannerSettings.leaveKey) private var plannerLeave = false
     @AppStorage(PlannerSettings.leadKey) private var plannerLead = 20
     @State private var confirmUninstall = false
+
+    private var eveningTime: Binding<Date> {
+        Binding(get: { Calendar.current.date(bySettingHour: eveningMinutes / 60, minute: eveningMinutes % 60, second: 0, of: .now) ?? .now },
+                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); eveningMinutes = (c.hour ?? 20) * 60 + (c.minute ?? 0) })
+    }
 
     private var briefingTime: Binding<Date> {
         Binding(get: { Calendar.current.date(bySettingHour: briefingMinutes / 60, minute: briefingMinutes % 60, second: 0, of: .now) ?? .now },
@@ -48,6 +55,7 @@ struct SettingsPage: View {
             .scrollIndicators(.never)
         }
         .animation(.spring(duration: 0.32, bounce: 0.2), value: briefing)
+        .animation(.spring(duration: 0.32, bounce: 0.2), value: evening)
         .padding(.horizontal, 24).padding(.top, 34).padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
@@ -85,6 +93,12 @@ struct SettingsPage: View {
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
             BunnyToggle(isOn: $briefing, title: "Morning briefing", subtitle: "Sent for the selected place, even if Bunnsuite is closed.")
                 .onChange(of: briefing) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
+            BunnyToggle(isOn: $evening, title: "Tomorrow tonight", subtitle: "An evening note: warmer or colder, and what to wear.")
+                .onChange(of: evening) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
+            if evening {
+                row("Evening time") { DatePicker("", selection: eveningTime, displayedComponents: .hourAndMinute).labelsHidden() }
+                    .onChange(of: eveningMinutes) { Nudge.reschedule() }
+            }
             if briefing {
                 row("Briefing time") { DatePicker("", selection: briefingTime, displayedComponents: .hourAndMinute).labelsHidden() }
                     .onChange(of: briefingMinutes) { Nudge.reschedule() }

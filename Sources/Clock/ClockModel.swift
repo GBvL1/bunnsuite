@@ -374,6 +374,12 @@ enum ClockZones {
 final class ClockNoteDelegate: NSObject, UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
         let action = response.actionIdentifier, id = response.notification.request.content.userInfo["id"] as? String
+        // A weather notification (tap or "Open forecast"): show that place.
+        if let place = response.notification.request.content.userInfo["place"] as? String, action != UNNotificationDismissActionIdentifier,
+           let url = Nudge.openURL(place: place) {
+            Task { @MainActor in NSApp.activate(ignoringOtherApps: true); NSWorkspace.shared.open(url) }
+            done(); return
+        }
         Task { @MainActor in ClockStore.shared.noteAction(action, id: id) }
         done()
     }
@@ -401,7 +407,9 @@ enum ClockNote {
         center.delegate = delegate
         center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [
             UNNotificationAction(identifier: plusOne, title: "+1 min"),
-            UNNotificationAction(identifier: again, title: "Restart")], intentIdentifiers: [])])
+            UNNotificationAction(identifier: again, title: "Restart")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Nudge.category, actions: [
+                UNNotificationAction(identifier: Nudge.openAction, title: "Open forecast", options: [.foreground])], intentIdentifiers: [])])
     }
     private static func ask() {
         guard let center, !asked else { return }

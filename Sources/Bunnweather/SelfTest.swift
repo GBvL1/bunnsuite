@@ -83,6 +83,9 @@ enum SelfTest {
         let brief = Nudge.briefingText(bf, tz: stoz, place: "Stockholm", fire: tomorrow0.addingTimeInterval(7 * 3600))
         check(brief?.body == "Snow, 0° / -4°. 80% chance of snow. Boots and a warm scarf." && brief?.title == "Good morning · Stockholm", "briefing text")
         check(Nudge.briefingText(bf, tz: stoz, place: "x", fire: tomorrow0.addingTimeInterval(5 * 86400)) == nil, "briefing without a forecast day")
+        let eve = Nudge.eveningText(bf, tz: stoz, place: "Stockholm", fire: today0.addingTimeInterval(20 * 3600), fahrenheit: false)
+        check(eve?.body == "About the same as today · snow, 0° / -4° · boots and a warm scarf" && eve?.title == "Tomorrow · Stockholm", "evening text")
+        check(Nudge.eveningText(bf, tz: stoz, place: "x", fire: tomorrow0.addingTimeInterval(20 * 3600), fahrenheit: false) == nil, "evening without a day after")
         let tbl = History.table(times: ["2001-06-10", "2002-06-10", "2001-06-11", "2001-06-12", "2001-12-31", "2002-01-02"],
                                 highs: [10, 20, 30, nil, 0, 4])
         check(tbl["06-10"] == 15 && tbl["06-11"] == 30 && tbl["06-12"] == nil, "normals table")

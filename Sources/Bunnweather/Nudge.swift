@@ -11,7 +11,18 @@ enum Nudge {
 
     static let briefingKey = "morningBriefing"
     static let briefingTimeKey = "briefingMinutes"   // minutes after midnight, default 07:00
+    static let eveningKey = "eveningNote", eveningTimeKey = "eveningMinutes"   // default 20:00
+    static let category = "bunnweather.forecast", openAction = "bunnweather.open"
     private static var last: (r: WeatherResult, place: Place)?
+
+    /// A notification that opens this place's forecast: tapping it or its "Open forecast" button.
+    private static func tag(_ c: UNMutableNotificationContent, _ p: Place) {
+        c.userInfo = ["place": p.id]; c.categoryIdentifier = category
+    }
+    static func openURL(place id: String) -> URL? {
+        var u = URLComponents(); u.scheme = "bunnsuite"; u.host = "weather"; u.queryItems = [.init(name: "place", value: id)]
+        return u.url
+    }
 
     /// Remembers the newest forecast and (re)plans tomorrow's briefing. The system delivers it even if the app has quit,
     /// with the text from the last refresh.
@@ -20,7 +31,8 @@ enum Nudge {
 
     private static func schedule() {
         guard let center else { return }
-        center.removePendingNotificationRequests(withIdentifiers: ["briefing"])
+        center.removePendingNotificationRequests(withIdentifiers: ["briefing", "evening"])
+        scheduleEvening(center)
         guard UserDefaults.standard.bool(forKey: briefingKey), let l = last else { return }
         let minutes = UserDefaults.standard.object(forKey: briefingTimeKey) as? Int ?? 420
         let cal = Calendar.current
@@ -29,8 +41,38 @@ enum Nudge {
         let content = UNMutableNotificationContent()
         let events = MainActor.assumeIsolated { CalendarStore.shared.briefingLine(on: fire) }   // always called on the main thread
         content.title = text.title; content.body = text.body + (events.map { " \($0)" } ?? ""); content.sound = .default
+        tag(content, l.place)
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)
         center.add(UNNotificationRequest(identifier: "briefing", content: content, trigger: trigger))
+    }
+
+    private static func scheduleEvening(_ center: UNUserNotificationCenter) {
+        guard UserDefaults.standard.bool(forKey: eveningKey), let l = last else { return }
+        let minutes = UserDefaults.standard.object(forKey: eveningTimeKey) as? Int ?? 1200
+        let cal = Calendar.current
+        guard let fire = cal.nextDate(after: Date(), matching: DateComponents(hour: minutes / 60, minute: minutes % 60), matchingPolicy: .nextTime),
+              let text = eveningText(l.r.forecast, tz: l.r.timezone, place: l.place.name, fire: fire, fahrenheit: Units.fahrenheit) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = text.title; content.body = text.body; content.sound = .default
+        tag(content, l.place)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)
+        center.add(UNNotificationRequest(identifier: "evening", content: content, trigger: trigger))
+    }
+
+    /// "Tomorrow: 8° colder, rain" built from the day after `fire` against the day of `fire`; nil without both days.
+    static func eveningText(_ f: Forecast, tz: TimeZone, place: String, fire: Date, fahrenheit: Bool) -> (title: String, body: String)? {
+        var cal = Calendar.current; cal.timeZone = tz
+        guard let i = f.daily.firstIndex(where: { cal.isDate($0.date, inSameDayAs: fire) }), f.daily.indices.contains(i + 1) else { return nil }
+        let today = f.daily[i], d = f.daily[i + 1]
+        let diff = (d.high.mean - today.high.mean) * (fahrenheit ? 1.8 : 1)
+        var parts = [abs(diff) < 1.5 ? "About the same as today" : "\(Int(abs(diff).rounded()))° \(diff > 0 ? "warmer" : "colder")"]
+        parts.append("\(d.condition.label.lowercased()), \(deg(d.high.mean)) / \(deg(d.low.mean))")
+        switch d.condition {
+        case .rain, .storm: parts.append("take an umbrella")
+        case .snow: parts.append("boots and a warm scarf")
+        default: if d.low.mean < 2 { parts.append("wear a scarf") } else if diff < -4 { parts.append("take a jacket") }
+        }
+        return ("Tomorrow · \(place)", parts.joined(separator: " · "))
     }
 
     /// One short paragraph for the day the notification lands on, from the daily forecast.
@@ -67,6 +109,7 @@ enum Nudge {
         content.title = "Rain around \(clock(when, r.timezone)) in \(p.name)"
         content.body = "Bunny says take the umbrella ☂️"
         content.sound = .default
+        tag(content, p)
         center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: nil))
     }
 
@@ -80,6 +123,7 @@ enum Nudge {
             content.title = "\(w.level.label): \(w.title) in \(p.name)"
             content.body = w.detail.isEmpty ? "From \(w.source)." : String(w.detail.prefix(160))
             content.sound = .default
+            tag(content, p)
             center.add(UNNotificationRequest(identifier: w.id, content: content, trigger: nil))
         }
         UserDefaults.standard.set(Array(seen.suffix(200)), forKey: "nudgedWarnings")
@@ -98,6 +142,7 @@ enum Nudge {
         content.title = "Rain stops around \(clock(stop, r.timezone)) in \(p.name)"
         content.body = "Bunny is waiting by the door 🐰"
         content.sound = .default
+        tag(content, p)
         center.add(UNNotificationRequest(identifier: k, content: content, trigger: nil))
     }
 }
