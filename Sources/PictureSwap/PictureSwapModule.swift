@@ -1,5 +1,5 @@
 import SwiftUI
-@testable import BunnKit
+import BunnSDK
 
 /// Bunnshare as a downloadable app.
 @MainActor final class PictureSwapModule: SuiteModule {
@@ -14,7 +14,13 @@ import SwiftUI
     func menuOpened() { Task { await ShareInbox.shared.refresh() } }
     func stop() { ShareInbox.shared.reset() }
     func handle(url: URL) {}
-    func runTests(_ check: (Bool, String) -> Void) { PictureSwapTests.run() }
+    func runTests(_ check: (Bool, String) -> Void) {
+        // Exercises the SDK across the library boundary (layout of its views and palette), the part an SDK update could break.
+        let pal = Palette.make(.night, .clear)
+        let img = ImageRenderer(content: Card(title: "x", symbol: "star", palette: pal) { BunnyView(pose: .leap, wear: [.tuxedo]).frame(width: 40, height: 48) }.frame(width: 200, height: 120)).nsImage
+        check(img != nil && pal.isLight == false, "\(id): SDK views render")
+        PictureSwapTests.run()
+    }
 }
 
 @_cdecl("bunnModule")

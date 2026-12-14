@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Which data sources the user has switched off. Off sources are not fetched, so they also save network.
 enum SourceID: String, CaseIterable {

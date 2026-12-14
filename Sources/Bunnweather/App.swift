@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Called by the thin executable (scripts/main.swift); the app itself lives in the BunnKit library so downloaded apps can link to it.
 public func bunnMain() { Entry.main() }
@@ -16,9 +17,6 @@ enum Entry {
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }
-        if let i = args.firstIndex(of: "--planner-parts"), i + 1 < args.count {
-            MainActor.assumeIsolated { PlannerShare.renderParts(to: args[i + 1]) }; return
-        }
         if let i = args.firstIndex(of: "--skylines"), i + 1 < args.count {
             MainActor.assumeIsolated { SkylineSheet.render(to: args[i + 1]) }; return
         }
@@ -31,11 +29,17 @@ enum Entry {
 }
 
 struct BunnsuiteApp: App {
-    @State private var store = PlacesStore()
+    @State private var store: PlacesStore
 
     init() {
         // Lets `swift run` behave like a real app (dock icon, focus).
         NSApplication.shared.setActivationPolicy(.regular)
+        let places = PlacesStore()
+        _store = State(initialValue: places)
+        MainActor.assumeIsolated {
+            Bunn.host = CoreHost(places: places)   // before any app loads
+            ModuleRegistry.shared.loadInstalled()  // standard and downloaded apps, before the window and the menu bar ask for them
+        }
     }
 
     var body: some Scene {

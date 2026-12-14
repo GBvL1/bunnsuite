@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// "Best time today" for a walk, a run or laundry, from the hours still ahead.
 struct BestTimeCard: View {

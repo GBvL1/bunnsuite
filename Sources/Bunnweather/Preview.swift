@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// `--bunnies out.png` renders every breed × pose for design review.
 enum BunnySheet {

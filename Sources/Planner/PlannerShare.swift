@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import BunnSDK
 
 /// An event drawn as a bunny card, sent to the Bunnshare partner as the photo with the details in the note.
 struct EventCard: View {

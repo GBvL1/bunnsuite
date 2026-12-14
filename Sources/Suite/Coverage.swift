@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Where each connected data source works, from probes run on 2026-12-10 (see docs/coverage-notes.md).
 /// Edit here when a provider's reach changes.
@@ -104,30 +105,6 @@ enum Coverage {
     static func hit(_ r: CoverageRegion, _ q: String) -> Bool {
         let q = fold(q).trimmingCharacters(in: .whitespaces)
         return !q.isEmpty && (fold(r.name).contains(q) || r.cities.contains { fold($0).contains(q) })
-    }
-}
-
-/// Wraps chips onto as many lines as needed.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 6
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let w = proposal.width ?? 10_000
-        var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, maxX: CGFloat = 0
-        for s in subviews {
-            let sz = s.sizeThatFits(.unspecified)
-            if x + sz.width > w, x > 0 { x = 0; y += rowH + spacing; rowH = 0 }
-            x += sz.width + spacing; rowH = max(rowH, sz.height); maxX = max(maxX, x - spacing)
-        }
-        return CGSize(width: maxX, height: y + rowH)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
-        for s in subviews {
-            let sz = s.sizeThatFits(.unspecified)
-            if x + sz.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += rowH + spacing; rowH = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(sz))
-            x += sz.width + spacing; rowH = max(rowH, sz.height)
-        }
     }
 }
 

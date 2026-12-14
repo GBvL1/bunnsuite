@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// ECMWF's 50 ensemble runs for the next two days: how far apart the outcomes are.
 /// Used for the shaded band on the temperature chart and "7 in 10 runs show rain".

@@ -1,8 +1,8 @@
 import Foundation
 
 /// NOAA sunrise/sunset approximation (±2 min), so day/night never depends on one provider being up.
-enum Sun {
-    static func times(day: Date, tz: TimeZone, lat: Double, lon: Double) -> (rise: Date, set: Date)? {
+public enum Sun {
+    public static func times(day: Date, tz: TimeZone, lat: Double, lon: Double) -> (rise: Date, set: Date)? {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = tz
         let c = cal.dateComponents([.year, .month, .day], from: day)
         var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
@@ -20,19 +20,19 @@ enum Sun {
     }
 }
 
-enum Moon {
+public enum Moon {
     /// 0 = new, 0.5 = full. Mean synodic month from the 2000-01-06 new moon; good to about a day.
-    static func phase(_ date: Date) -> Double {
+    public static func phase(_ date: Date) -> Double {
         let jd = date.timeIntervalSince1970 / 86400 + 2440587.5
         let x = (jd - 2451550.26) / 29.530588853
         return x - x.rounded(.down)
     }
-    static func illumination(_ phase: Double) -> Double { (1 - cos(2 * .pi * phase)) / 2 }
-    static func name(_ phase: Double) -> String {
+    public static func illumination(_ phase: Double) -> Double { (1 - cos(2 * .pi * phase)) / 2 }
+    public static func name(_ phase: Double) -> String {
         ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
          "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"][Int(phase * 8 + 0.5) % 8]
     }
-    static func daysToFull(_ phase: Double) -> Int {
+    public static func daysToFull(_ phase: Double) -> Int {
         Int((((0.5 - phase + 1).truncatingRemainder(dividingBy: 1)) * 29.53).rounded())
     }
 }

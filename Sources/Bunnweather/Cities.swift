@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Cities that get a themed skyline. A place picks the nearest one within 40 km, else the generic bunny town.
 /// Not every city on earth: the biggest of most European and American countries plus the major Asian and

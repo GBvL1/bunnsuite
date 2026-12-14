@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// The bunny's diary: dated badges for weather firsts and streaks, kept in a small JSON file next to the widget feed.
 /// The rules are pure (`Diary.badges`), so they are self-tested; only `record` touches the disk.

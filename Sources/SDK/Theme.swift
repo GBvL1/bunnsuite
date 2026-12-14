@@ -1,10 +1,10 @@
 import SwiftUI
 import AppKit
 
-enum TimeOfDay: String, CaseIterable {
+public enum TimeOfDay: String, CaseIterable {
     case dawn, day, dusk, night
 
-    static func at(_ now: Date, sunrise: Date?, sunset: Date?) -> TimeOfDay {
+    public static func at(_ now: Date, sunrise: Date?, sunset: Date?) -> TimeOfDay {
         guard let rise = sunrise, let set = sunset else {
             let h = Calendar.current.component(.hour, from: now)
             return (7..<19).contains(h) ? .day : .night
@@ -17,25 +17,25 @@ enum TimeOfDay: String, CaseIterable {
 }
 
 /// Everything the UI needs to colour itself. Derived from weather × time of day, never fixed.
-struct Palette: Equatable {
-    var top: Color
-    var bottom: Color
-    var ink: Color          // primary text
-    var inkSoft: Color      // labels
-    var glass: Color        // card tint over material
-    var accent: Color       // bars, highlights
-    var cream: Color        // bunnies, hairlines
-    var stars: Bool
-    var isLight: Bool
+public struct Palette: Equatable {
+    public var top: Color
+    public var bottom: Color
+    public var ink: Color          // primary text
+    public var inkSoft: Color      // labels
+    public var glass: Color        // card tint over material
+    public var accent: Color       // bars, highlights
+    public var cream: Color        // bunnies, hairlines
+    public var stars: Bool
+    public var isLight: Bool
 
     // House colours: the refined "outfitter" set, constant across themes.
-    static let creamBase = Color(hex: 0xF4ECDC)
-    static let navy = Color(hex: 0x17213A)
-    static let burgundy = Color(hex: 0x7A2531)
-    static let gold = Color(hex: 0xC9A96B)
-    static let blush = Color(hex: 0xE7A9A0)
+    public static let creamBase = Color(hex: 0xF4ECDC)
+    public static let navy = Color(hex: 0x17213A)
+    public static let burgundy = Color(hex: 0x7A2531)
+    public static let gold = Color(hex: 0xC9A96B)
+    public static let blush = Color(hex: 0xE7A9A0)
 
-    static func make(_ time: TimeOfDay, _ cond: Condition) -> Palette {
+    public static func make(_ time: TimeOfDay, _ cond: Condition) -> Palette {
         // Clear-sky base per time of day.
         let base: (NSColor, NSColor) = switch time {
         case .dawn:  (.hex(0x2F3C6B), .hex(0xE6A58F))
@@ -71,26 +71,27 @@ struct Palette: Equatable {
             isLight: light
         )
     }
+    public init(top: Color, bottom: Color, ink: Color, inkSoft: Color, glass: Color, accent: Color, cream: Color, stars: Bool, isLight: Bool) { self.top = top; self.bottom = bottom; self.ink = ink; self.inkSoft = inkSoft; self.glass = glass; self.accent = accent; self.cream = cream; self.stars = stars; self.isLight = isLight }
 }
 
 extension Color {
-    init(hex: UInt32) {
+    public init(hex: UInt32) {
         self.init(nsColor: .hex(hex))
     }
 }
 
 extension NSColor {
-    static func hex(_ v: UInt32) -> NSColor {
+    public static func hex(_ v: UInt32) -> NSColor {
         NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
                 blue: CGFloat(v & 0xFF) / 255, alpha: 1)
     }
-    func mix(_ o: NSColor, _ t: CGFloat) -> NSColor {
+    public func mix(_ o: NSColor, _ t: CGFloat) -> NSColor {
         let a = usingColorSpace(.sRGB)!, b = o.usingColorSpace(.sRGB)!
         return NSColor(srgbRed: a.redComponent + (b.redComponent - a.redComponent) * t,
                        green: a.greenComponent + (b.greenComponent - a.greenComponent) * t,
                        blue: a.blueComponent + (b.blueComponent - a.blueComponent) * t, alpha: 1)
     }
-    var luminance: CGFloat {
+    public var luminance: CGFloat {
         let c = usingColorSpace(.sRGB)!
         return 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
     }

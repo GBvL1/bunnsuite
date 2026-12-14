@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 struct WeatherResult {
     var forecast: Forecast

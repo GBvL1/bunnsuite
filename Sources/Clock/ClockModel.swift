@@ -1,6 +1,7 @@
 import SwiftUI
 import UserNotifications
 import WidgetKit
+import BunnSDK
 
 // MARK: - Alarms, presets, focus sessions (pure, dates only)
 
@@ -376,7 +377,7 @@ final class ClockNoteDelegate: NSObject, UNUserNotificationCenterDelegate {
         let action = response.actionIdentifier, id = response.notification.request.content.userInfo["id"] as? String
         // A weather notification (tap or "Open forecast"): show that place.
         if let place = response.notification.request.content.userInfo["place"] as? String, action != UNNotificationDismissActionIdentifier,
-           let url = Nudge.openURL(place: place) {
+           let url = URL(string: "bunnsuite://weather?place=\(place.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") {
             Task { @MainActor in NSApp.activate(ignoringOtherApps: true); NSWorkspace.shared.open(url) }
             done(); return
         }
@@ -408,8 +409,10 @@ enum ClockNote {
         center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [
             UNNotificationAction(identifier: plusOne, title: "+1 min"),
             UNNotificationAction(identifier: again, title: "Restart")], intentIdentifiers: []),
-            UNNotificationCategory(identifier: Nudge.category, actions: [
-                UNNotificationAction(identifier: Nudge.openAction, title: "Open forecast", options: [.foreground])], intentIdentifiers: [])])
+            // shortcut: Bunnclock is the app's one notification delegate, so it also routes Bunnweather's (same ids as Nudge);
+            // move the delegate into the core when Weather becomes a standard app (0.10).
+            UNNotificationCategory(identifier: "bunnweather.forecast", actions: [
+                UNNotificationAction(identifier: "bunnweather.open", title: "Open forecast", options: [.foreground])], intentIdentifiers: [])])
     }
     private static func ask() {
         guard let center, !asked else { return }

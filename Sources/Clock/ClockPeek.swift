@@ -1,11 +1,12 @@
 import SwiftUI
+import BunnSDK
 
 /// One row in the menu bar panel while something counts down: a timer, a focus round, or an alarm within the hour.
 /// It shows nothing otherwise, never polls (`Text(timerInterval:)` counts by itself), and a click opens its tab.
 struct ClockPeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
     @State private var store = ClockStore.shared
 
     private struct Line {
@@ -34,7 +35,7 @@ struct ClockPeekRow: View {
         if let l = line(now) {
             HStack(spacing: 8) {
                 Button {
-                    store.requestedTab = l.tab; app = SuiteApp.clock.rawValue
+                    store.requestedTab = l.tab; app = "clock"
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                     NSWorkspace.shared.open(URL(string: "bunnsuite://clock")!)

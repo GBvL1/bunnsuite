@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(BunnSDK)
+import BunnSDK   // the app gets WidgetFeed from the SDK; the widget compiles it in directly
+#endif
 
 /// What Bunnclock hands the desktop widget: what is counting down, the next alarm and the pinned world clocks.
 /// Compiled into both the app and the widget. Same folder and rules as `WidgetFeed`.

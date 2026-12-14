@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import BunnSDK
 
 /// "Time to leave" notifications for events that have a place. Scheduled with the system, so they still fire when
 /// Bunnsuite is quit; re-planned each time the event list or its forecast changes. Off unless switched on in Settings.

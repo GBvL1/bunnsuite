@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Two places side by side, behind one icon in the weather sidebar.
 struct ComparePanel: View {

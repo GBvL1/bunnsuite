@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// SMHI snow1g point forecast. Nordic area only: returns 404 elsewhere (→ notCovered).
 enum SMHI {

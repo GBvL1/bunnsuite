@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Waves and sea temperature from Open-Meteo's marine model, for places near the coast.
 /// Not for navigation. The model answers with null for inland places, which means "no card".

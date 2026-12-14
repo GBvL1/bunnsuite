@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import BunnSDK
 
 /// "Rain starts in 12 min" with a 2 h bar sketch. Hidden when the next two hours are dry.
 struct NowcastLine: View {

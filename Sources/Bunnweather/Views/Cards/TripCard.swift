@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 enum Trip {
     /// The forecast hour closest to `t`, if the forecast reaches it (within 3 hours, since later days can be 6-hourly).

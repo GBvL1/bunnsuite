@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// The calendar's row in the menu bar panel, built like `ClockPeekRow`. Quiet (one line) until an event is running or
 /// under two hours away, then a card with the countdown, the place with its forecast and a Join button. Nothing
@@ -6,13 +7,13 @@ import SwiftUI
 struct PlannerPeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
     @AppStorage(PlannerSettings.peekKey) private var on = true
     @State private var store = CalendarStore.shared
 
     private func open(add: Bool = false) {
         if add { store.wantsAdd = true }
-        app = SuiteApp.planner.rawValue
+        app = "planner"
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
     }

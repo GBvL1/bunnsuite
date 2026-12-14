@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Yesterday's high and the 1991-2020 normal high for today's date, to say "3° warmer than yesterday".
 struct History {

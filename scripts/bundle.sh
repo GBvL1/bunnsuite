@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Bunnsuite.app in the project folder.
 set -e
-VERSION=0.7
+VERSION=0.9
 cd "$(dirname "$0")/.."
 # Plain swiftc (no SwiftPM/Xcode needed). The 27 SDK needs Xcode's SwiftUI macro plugin, so prefer 26.x if present.
 SDK=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1)
@@ -10,30 +10,39 @@ mkdir -p .build
 # Store signing key: made once. The public half is compiled into the app; the private half (scripts/apps.key, never in git) signs the downloadable apps.
 swiftc -O -sdk "$SDK" scripts/sign.swift -o .build/sign
 [ -f scripts/apps.key ] || .build/sign keygen scripts/apps.key scripts/apps.pub
-# The core: everything except the downloadable apps, built as the BunnKit library (a thin executable calls into it).
-CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/PictureSwap/*' | sort)
+# Three layers. BunnSDK (Sources/SDK + the shared feed files) is the stable library downloaded apps link to; it is built with
+# library evolution, so apps built against SDK 1.x keep loading after any core or SDK 1.y update (docs/sdk.md).
+# BunnKit is the core (everything else except the downloadable apps); the executable just starts it.
+SDK_SRC="$(find Sources/SDK -name '*.swift' | sort) Sources/Shared/TravelFeed.swift Sources/Shared/WidgetFeed.swift Sources/Shared/PictureSwapCore.swift Sources/Shared/ShareUpload.swift"
+CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/PictureSwap/*' -not -path 'Sources/Clock/*' -not -path 'Sources/Planner/*' -not -path 'Sources/SDK/*' \
+  -not -name TravelFeed.swift -not -name WidgetFeed.swift -not -name PictureSwapCore.swift -not -name ShareUpload.swift | sort)
 printf 'enum StoreKey { static let publicKey = "%s" }\n' "$(cat scripts/apps.pub)" > .build/StoreKey.swift
-# The core build id: any change to the core makes downloaded apps built before it unloadable, and the store fetches matching ones.
-CORE=$(cat $CORE_SRC .build/StoreKey.swift | shasum -a 256 | cut -c1-16)
-printf 'enum CoreBuild { static let id = "%s" }\n' "$CORE" > .build/CoreBuild.swift
-printf '%s' "$CORE" > .build/core-build.txt
+SDKV=$(sed -n 's/.*sdkVersion = "\(.*\)".*/\1/p' Sources/SDK/Bunn.swift)
+printf '%s' "$SDKV" > .build/sdk-version.txt
 for ARCH in arm64 x86_64; do
   mkdir -p ".build/mod-$ARCH" ".build/lib-$ARCH"
-  # -enable-testing lets downloaded apps `@testable import BunnKit` instead of everything being public.
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-    -module-name BunnKit -emit-library -emit-module -emit-module-path ".build/mod-$ARCH/BunnKit.swiftmodule" -enable-testing \
+    -module-name BunnSDK -emit-library -emit-module -emit-module-path ".build/mod-$ARCH/BunnSDK.swiftmodule" \
+    -enable-library-evolution -emit-module-interface-path ".build/mod-$ARCH/BunnSDK.swiftinterface" \
+    -Xlinker -install_name -Xlinker @rpath/libBunnSDK.dylib \
+    $SDK_SRC -o ".build/lib-$ARCH/libBunnSDK.dylib"
+  swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
+    -module-name BunnKit -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnSDK \
+    -Xlinker -rpath -Xlinker @loader_path \
     -Xlinker -install_name -Xlinker @rpath/libBunnKit.dylib \
-    $CORE_SRC .build/CoreBuild.swift .build/StoreKey.swift -o ".build/lib-$ARCH/libBunnKit.dylib"
-  swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit \
+    -emit-module -emit-module-path ".build/mod-$ARCH/BunnKit.swiftmodule" \
+    $CORE_SRC .build/StoreKey.swift -o ".build/lib-$ARCH/libBunnKit.dylib"
+  swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit -lBunnSDK \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
     scripts/main.swift -o .build/Bunnsuite-$ARCH
   # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
-    -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift -o .build/BunnsuiteWidget-$ARCH
+    -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift -o .build/BunnsuiteWidget-$ARCH
 done
 lipo -create .build/Bunnsuite-arm64 .build/Bunnsuite-x86_64 -output .build/Bunnsuite
-lipo -create .build/lib-arm64/libBunnKit.dylib .build/lib-x86_64/libBunnKit.dylib -output .build/libBunnKit.dylib   # next to .build/Bunnsuite for dev runs
+for L in BunnKit BunnSDK; do lipo -create .build/lib-arm64/lib$L.dylib .build/lib-x86_64/lib$L.dylib -output .build/lib$L.dylib; done   # next to .build/Bunnsuite for dev runs
 lipo -create .build/BunnsuiteWidget-arm64 .build/BunnsuiteWidget-x86_64 -output .build/BunnsuiteWidget
+sh scripts/abi-guard.sh   # BunnSDK may only grow within a major version
 # Downloadable apps and their signed local catalog (.build/apps).
 SDK="$SDK" VERSION="$VERSION" sh scripts/apps.sh
 APP=Bunnsuite.app/Contents
@@ -41,7 +50,7 @@ rm -rf Bunnsuite.app
 mkdir -p "$APP/MacOS"
 cp .build/Bunnsuite "$APP/MacOS/"
 mkdir -p "$APP/Frameworks"
-cp .build/libBunnKit.dylib "$APP/Frameworks/"
+cp .build/libBunnKit.dylib .build/libBunnSDK.dylib "$APP/Frameworks/"
 mkdir -p "$APP/Resources" .build/AppIcon.iconset
 .build/Bunnsuite --icon .build/icon.png
 for s in 16 32 128 256 512; do
@@ -49,6 +58,14 @@ for s in 16 32 128 256 512; do
   sips -z $((s*2)) $((s*2)) .build/icon.png --out .build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
 done
 iconutil -c icns .build/AppIcon.iconset -o "$APP/Resources/AppIcon.icns"
+# Standard apps ship inside the app (and next to the dev build); a newer download from the store wins over them.
+rm -rf .build/standard; mkdir -p .build/standard "$APP/Resources/Apps"
+for spec in scripts/store/*.json; do
+  if python3 -c "import json,sys;sys.exit(0 if json.load(open('$spec')).get('standard') else 1)"; then
+    ID=$(python3 -c "import json;print(json.load(open('$spec'))['id'])")
+    cp -R ".build/stage-$ID" ".build/standard/$ID"; cp -R ".build/stage-$ID" "$APP/Resources/Apps/$ID"
+  fi
+done
 # Bunnclock's notification sounds: the app's own copies, so a notification can use the one picked in the Timer tab.
 for n in Glass Ping Hero Submarine Funk Purr Tink; do cp "/System/Library/Sounds/$n.aiff" "$APP/Resources/"; done
 # Optional Google Calendar client (scripts/google.env, not in git; see scripts/google.env.example). Without it the Google option is hidden.
@@ -82,6 +99,7 @@ cp .build/BunnsuiteWidget "$WX/MacOS/"
 sed "s/VERSION/$VERSION/g" Widget/Info.plist > "$WX/Info.plist"
 # The extension is signed first, with its sandbox entitlements; then the app around it.
 codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/BunnsuiteWidget.appex"
+codesign --force --sign - "$APP/Frameworks/libBunnSDK.dylib"
 codesign --force --sign - "$APP/Frameworks/libBunnKit.dylib"
 codesign --force --sign - Bunnsuite.app
 echo "Built $(pwd)/Bunnsuite.app"

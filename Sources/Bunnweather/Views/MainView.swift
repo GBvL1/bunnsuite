@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 struct WeatherRoot: View {
     @Environment(PlacesStore.self) private var store

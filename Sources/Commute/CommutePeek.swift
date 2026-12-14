@@ -1,5 +1,5 @@
 import SwiftUI
-@testable import BunnKit
+import BunnSDK
 
 /// One row in the menu bar panel for the pinned stop or trip, styled as a mini "Up next": a small bunny that reflects the
 /// moment, the countdown, the ride, and a gold pill when it is time to leave. Only shows inside the commute window, fetches
@@ -8,9 +8,8 @@ struct CommutePeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
     @AppStorage(CommuteSettings.pinnedKey) private var pinned = ""
-    @Environment(PlacesStore.self) private var places
     @State private var model = CommuteModel.shared
 
     private func tint(_ delay: Int) -> Color { delay >= 5 ? Color(hex: 0xE87A72) : delay >= 1 ? Color(hex: 0xE8C468) : Color(hex: 0x8FD3A8) }
@@ -28,7 +27,7 @@ struct CommutePeekRow: View {
             } label: {
                 HStack(spacing: 10) {
                     BunnyView(pose: m.pose == .sleep ? .sleep : m.pose == .leap ? .leap : .sit,
-                              wear: Outfit.walk((places.here ?? places.selected).flatMap { places.weather[$0.id] }.map { Outfit.of($0.forecast, tz: $0.timezone) }),
+                              wear: Bunn.host.walkWear,
                               earTwitch: loading ? 1 : 0, earDroop: m.bad ? 1 : 0)
                         .frame(width: 34, height: 41)
                     VStack(alignment: .leading, spacing: 3) {

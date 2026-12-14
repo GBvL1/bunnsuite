@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreLocation
+import BunnSDK
 
 @Observable
 final class PlacesStore: NSObject, CLLocationManagerDelegate {

@@ -3,6 +3,7 @@ import Network
 import CryptoKit
 import AppKit
 import Security
+import BunnSDK
 
 /// Direct Google Calendar, an optional source next to Apple Calendar (Settings picks one). OAuth for installed apps:
 /// loopback redirect + PKCE, refresh token in the Keychain. The client ID comes from the build (`scripts/google.env`,
@@ -270,7 +271,7 @@ enum Keychain {
 
 enum GoogleCalendarTests {
     static func run() {
-        let c = SelfTest.check
+        let c = Bunn.check
         // RFC 7636 appendix B test vector.
         c(GoogleCalendar.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "google pkce S256")
         c(GoogleCalendar.verifier().count == 64, "google pkce verifier length")

@@ -5,7 +5,9 @@ set -e
 cd "$(dirname "$0")/.."
 VERSION=${VERSION:?run through scripts/bundle.sh}
 SDK=${SDK:?run through scripts/bundle.sh}
-CORE=$(cat .build/core-build.txt)
+SDKV=$(cat .build/sdk-version.txt)
+MAJOR=${SDKV%%.*}
+CORE="sdk$MAJOR"   # the catalog's coreBuild field: 0.7 apps require it, and no 0.7 core hash equals this, so they skip these entries
 OUT=.build/apps
 rm -rf "$OUT"; mkdir -p "$OUT"
 LIST=
@@ -17,7 +19,7 @@ for spec in scripts/store/*.json; do
   MOD="Bunn$DIR"
   for ARCH in arm64 x86_64; do
     swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-      -module-name "$MOD" -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit \
+      -module-name "$MOD" -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnSDK \
       -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
       -Xlinker -install_name -Xlinker "@rpath/$ID.dylib" \
       $(find "Sources/$DIR" -name '*.swift') -o ".build/plug-$ID-$ARCH.dylib"
@@ -25,21 +27,21 @@ for spec in scripts/store/*.json; do
   STAGE=".build/stage-$ID"; rm -rf "$STAGE"; mkdir -p "$STAGE"
   lipo -create ".build/plug-$ID-arm64.dylib" ".build/plug-$ID-x86_64.dylib" -output "$STAGE/module.dylib"
   codesign --force --sign - "$STAGE/module.dylib"
-  printf '{"id":"%s","version":"%s","coreBuild":"%s"}' "$ID" "$VER" "$CORE" > "$STAGE/manifest.json"
-  ZIP="$ID-$VER-$CORE.zip"
+  printf '{"id":"%s","version":"%s","coreBuild":"%s","sdk":"%s"}' "$ID" "$VER" "$CORE" "$SDKV" > "$STAGE/manifest.json"
+  ZIP="$ID-$VER-sdk$SDKV.zip"
   ditto -c -k "$STAGE" "$OUT/$ZIP"
-  SIG=$(.build/sign sign scripts/apps.key "$ID|$VER|$CORE|" "$OUT/$ZIP")
+  SIG=$(.build/sign sign scripts/apps.key "$ID|$VER|$SDKV|" "$OUT/$ZIP")
   LIST="$LIST $spec|$ZIP|$SIG|$VER"
 done
-python3 - "$CORE" $LIST <<'PY'
+python3 - "$CORE" "$SDKV" $LIST <<'PY'
 import json, os, sys
-core, *items = sys.argv[1:]
+core, sdk, *items = sys.argv[1:]
 apps = []
 for it in items:
     spec, zipname, sig, version = it.split("|")
     s = json.load(open(spec))
     apps.append({"id": s["id"], "title": s["title"], "subtitle": s["subtitle"], "about": s["about"], "symbol": s["symbol"], "tint": s["tint"],
-                 "version": version, "coreBuild": core, "file": zipname, "size": os.path.getsize(".build/apps/" + zipname), "sig": sig})
+                 "version": version, "coreBuild": core, "sdk": sdk, "file": zipname, "size": os.path.getsize(".build/apps/" + zipname), "sig": sig})
 json.dump({"schema": 1, "apps": apps}, open(".build/apps/apps.json", "w"), indent=1)
 PY
 echo "Apps: $OUT/apps.json"

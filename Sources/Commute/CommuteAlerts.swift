@@ -1,6 +1,6 @@
 import Foundation
 import UserNotifications
-@testable import BunnKit
+import BunnSDK
 
 /// "Leave now" and delay alerts for the pinned stop or trip. The leave alert is scheduled with the system, so it still
 /// fires if Bunnsuite is quit; the text comes from the last refresh.

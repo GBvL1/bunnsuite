@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// One request, three weather models → three independent sources.
 enum OpenMeteo {

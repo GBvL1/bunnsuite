@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Glass like `Card`'s, for panels that need their own content layout.
 private extension View {
@@ -20,7 +21,6 @@ private struct NoticeAction { var title: String; var run: () -> Void }
 struct PlannerRoot: View {
     private let store = CalendarStore.shared
     private let p = Palette.make(.night, .clear)
-    @Environment(PlacesStore.self) private var places
     @Environment(\.accessibilityReduceMotion) private var reduce
     @AppStorage("plannerMode") private var mode = "day"
     @State private var selected: PlannerEvent?
@@ -89,7 +89,7 @@ struct PlannerRoot: View {
     private var header: some View {
         HStack(spacing: 12) {
             BunnyView().frame(width: 28, height: 34).accessibilityHidden(true)
-            Text(SuiteApp.planner.title).font(.serif(26, .semibold))
+            Text("Bunnplanner").font(.serif(26, .semibold))
             Spacer()
             if store.access == .granted { BunnyChips(options: [("day", "Day"), ("week", "Week")], selection: modeBinding) }
         }
@@ -193,9 +193,7 @@ struct PlannerRoot: View {
     // MARK: Forecast per day (the selected place's daily forecast)
 
     private func dayWeather(_ d: Date) -> (symbol: String, high: Double)? {
-        guard let place = places.here ?? places.selected, let f = places.weather[place.id]?.forecast,
-              let day = f.daily.first(where: { Calendar.current.isDate($0.date, inSameDayAs: d) }) else { return nil }
-        return (day.condition.symbol(isDay: true), day.high.mean)
+        Bunn.host.dayWeather(on: d).map { ($0.symbol, $0.high) }
     }
 
     // MARK: Day
@@ -504,7 +502,7 @@ struct EventDetail: View {
     var palette: Palette
     var weather: EventWeather?
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
     @State private var timerSet = false
     @State private var confirmSend = false
     @State private var sent: String?
@@ -551,12 +549,12 @@ struct EventDetail: View {
                 Button("Open in Calendar") { CalendarStore.shared.openInCalendar(e) }.buttonStyle(BunnyButtonStyle(prominent: join == nil))
                 ShareLink(item: Planner.shareText(e)) { Text("Share") }.buttonStyle(BunnyButtonStyle())
                 if place != nil, !e.allDay {
-                    if ModuleRegistry.shared.isInstalled("commute") {
+                    if Bunn.host.isInstalled("commute") {
                         Button("Plan the trip") { app = "commute"; dismiss() }.buttonStyle(BunnyButtonStyle())
                     } else {
-                        Button("Get Bunntravel to plan the trip") { AppStore.shared.focus = "commute"; NSWorkspace.shared.open(URL(string: "bunnsuite://store")!); dismiss() }.buttonStyle(BunnyButtonStyle())
+                        Button("Get Bunntravel to plan the trip") { NSWorkspace.shared.open(URL(string: "bunnsuite://commute")!); dismiss() }.buttonStyle(BunnyButtonStyle())
                     }
-                    Button(timerSet ? "Timer set ✓" : "Leave timer") { ClockStore.shared.add(leave, label: "Leave for \(e.title)"); timerSet = true }
+                    Button(timerSet ? "Timer set ✓" : "Leave timer") { Bunn.host.addTimer(leave, label: "Leave for \(e.title)"); timerSet = true }
                         .buttonStyle(BunnyButtonStyle()).disabled(timerSet || leave < 60)
                         .help("A Bunnclock timer that rings \(PlannerSettings.lead) minutes before the start.")
                 }

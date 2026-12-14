@@ -1,24 +1,21 @@
 import SwiftUI
 import AppKit
+import BunnSDK
 
-/// The apps that ship inside Bunnsuite. Everything else is a downloaded `SuiteModule` (see Modules.swift).
+/// The app still compiled into Bunnsuite (until Weather becomes a standard app). Everything else is a `SuiteModule` (see Modules.swift).
 enum SuiteApp: String, CaseIterable, Identifiable {
-    case weather, planner, clock
+    case weather
     var id: String { rawValue }
-    static let key = "suiteApp"
+    static let key = Bunn.appKey
 
     var title: String {
         switch self {
         case .weather: "Bunnweather"
-        case .planner: "Bunnplanner"
-        case .clock: "Bunnclock"
         }
     }
     var symbol: String {
         switch self {
         case .weather: "cloud.sun.fill"
-        case .planner: "calendar"
-        case .clock: "timer"
         }
     }
     /// `bunnsuite://clock` -> .clock (host compared case-insensitively).
@@ -30,37 +27,14 @@ enum SuiteApp: String, CaseIterable, Identifiable {
 /// Rail ids, titles and links for built-in and downloaded apps alike.
 enum Suite {
     static let storeID = "store"
-    static var builtIn: [String] { SuiteApp.allCases.map(\.rawValue) }
+    /// Weather, then the standard apps that loaded: what every Bunnsuite has.
+    @MainActor static var builtIn: [String] { SuiteApp.allCases.map(\.rawValue) + ModuleRegistry.shared.standard.filter { ModuleRegistry.shared.module($0) != nil } }
     /// Built-ins, then installed downloads.
-    @MainActor static var available: [String] { builtIn + ModuleRegistry.shared.installed.filter { ModuleRegistry.shared.module($0) != nil } }
+    @MainActor static var available: [String] { builtIn + ModuleRegistry.shared.downloaded.filter { !ModuleRegistry.shared.isStandard($0) && ModuleRegistry.shared.module($0) != nil } }
     @MainActor static func title(_ id: String) -> String { SuiteApp(rawValue: id)?.title ?? ModuleRegistry.shared.module(id)?.title ?? id }
     @MainActor static func symbol(_ id: String) -> String { SuiteApp(rawValue: id)?.symbol ?? ModuleRegistry.shared.module(id)?.symbol ?? "app" }
     /// The lowercased host of a `bunnsuite://` link, nil for any other URL.
     static func host(_ url: URL) -> String? { url.scheme == "bunnsuite" ? url.host?.lowercased() : nil }
-}
-
-/// True while a Bunnsuite window can actually be seen. Clock and Commute stop their work when it is false,
-/// so a hidden or covered window costs nothing.
-@MainActor @Observable
-final class SuiteVisibility {
-    private(set) var visible = true
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
-
-    init() {
-        let nc = NotificationCenter.default
-        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
-                     NSWindow.didDeminiaturizeNotification, NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
-            tokens.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.update() }
-            })
-        }
-    }
-
-    private func update() {
-        // The menu bar popover is a window too; only a window that can be main counts.
-        let now = !NSApp.isHidden && NSApp.windows.contains { $0.canBecomeMain && $0.occlusionState.contains(.visible) && !$0.isMiniaturized }
-        if now != visible { visible = now }
-    }
 }
 
 /// Saved order of the apps in the rail. Unknown or missing apps are dropped or appended, so a new app never vanishes.
@@ -189,7 +163,7 @@ struct SuiteRail: View {
 struct SuiteRoot: View {
     // BUNN_APP=clock (or settings, store) picks the page for preview screenshots.
     private static let preview = ProcessInfo.processInfo.environment["BUNN_APP"]
-    @AppStorage(SuiteApp.key) private var raw = SuiteRoot.preview.flatMap { SuiteApp(rawValue: $0)?.rawValue } ?? SuiteApp.weather.rawValue
+    @AppStorage(SuiteApp.key) private var raw = SuiteRoot.preview.flatMap { ["settings", "store"].contains($0) ? nil : $0 } ?? SuiteApp.weather.rawValue
     @State private var overlay: SuiteOverlay? = SuiteRoot.preview == "settings" ? .settings : SuiteRoot.preview == "store" ? .store : nil
     @State private var visibility = SuiteVisibility()
     @State private var upgrade = UpgradeNote()
@@ -210,13 +184,8 @@ struct SuiteRoot: View {
                 case .store: StorePage().transition(.opacity)
                 case nil:
                     Group {
-                        if let app = SuiteApp(rawValue: id) {
-                            switch app {
-                            case .weather: WeatherRoot()
-                            case .planner: PlannerRoot()
-                            case .clock: ClockRoot()
-                            }
-                        } else if let m = registry.module(id) { m.root() }
+                        if id == SuiteApp.weather.rawValue { WeatherRoot() }
+                        else if let m = registry.module(id) { m.root() }
                     }
                     .id(id).transition(.opacity)
                 }
@@ -247,8 +216,6 @@ struct SuiteRoot: View {
         if host == Suite.storeID { overlay = .store; return }
         if let app = SuiteApp.from(url: url) {
             raw = app.rawValue; overlay = nil
-            if app == .clock { ClockStore.shared.handle(url) }
-            if app == .planner { CalendarStore.shared.open(url: url) }
             if app == .weather, let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "place" })?.value, places.places.contains(where: { $0.id == id }) { places.selectedID = id }
         } else if let m = registry.modules.first(where: { $0.id.lowercased() == host }) {
             raw = m.id; overlay = nil; m.handle(url: url)

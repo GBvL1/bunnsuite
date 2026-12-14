@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// How wrong the forecasts for this place were over the past week, by how far ahead they were made.
 /// From Open-Meteo's Previous Runs API (one model's archived forecasts), so it is a guide, not a score for our median.

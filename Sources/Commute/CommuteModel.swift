@@ -1,7 +1,7 @@
 import SwiftUI
 import Observation
 import WidgetKit
-@testable import BunnKit
+import BunnSDK
 
 struct SavedTrip: Codable, Identifiable, Hashable {
     var id = UUID()
