@@ -11,6 +11,8 @@ struct SettingsPage: View {
     @AppStorage(Nudge.briefingTimeKey) private var briefingMinutes = 420
     @AppStorage("clockZones") private var clockZones = ""
     @AppStorage("clockLabelMark") private var clockMark = false
+    @AppStorage("labelSymbol") private var labelSymbol = false
+    @AppStorage("menuFirst") private var menuFirst = "weather"
     @AppStorage(CommuteSettings.pinnedKey) private var pinnedTrip = ""
     @AppStorage(CommuteSettings.fromKey) private var hourFrom = 6
     @AppStorage(CommuteSettings.toKey) private var hourTo = 19
@@ -65,6 +67,10 @@ struct SettingsPage: View {
         Card(title: SuiteApp.weather.title, symbol: SuiteApp.weather.symbol, palette: pal) {
             row("Temperature") { BunnyChips(options: [("c", "°C"), ("f", "°F")], selection: $tempUnit) }
             row("Wind") { BunnyChips(options: [("ms", "m/s"), ("kmh", "km/h"), ("mph", "mph")], selection: $windUnit) }
+            row("Menu bar icon") { BunnyChips(options: [("bunny", "Bunny"), ("symbol", "Weather")], selection: Binding(get: { labelSymbol ? "symbol" : "bunny" }, set: { labelSymbol = $0 == "symbol" })) }
+            row("Pop-up starts with") {
+                Picker("", selection: $menuFirst) { ForEach(SuiteApp.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden().fixedSize()
+            }
             BunnyToggle(isOn: $rainNudges, title: "Rain and weather alerts")
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
             BunnyToggle(isOn: $briefing, title: "Morning briefing", subtitle: "Sent for the selected place, even if Bunnsuite is closed.")

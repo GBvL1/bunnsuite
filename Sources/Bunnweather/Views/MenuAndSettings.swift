@@ -17,15 +17,25 @@ struct MenuLabel: View {
     @Environment(PlacesStore.self) private var store
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage("clockLabelMark") private var clockMark = false
+    @AppStorage("labelSymbol") private var symbolIcon = false
 
     var body: some View {
-        let f = (store.here ?? store.selected).flatMap { store.weather[$0.id]?.forecast }
+        let result = (store.here ?? store.selected).flatMap { store.weather[$0.id] }
+        let f = result?.forecast
         HStack(spacing: 4) {
-            Image(nsImage: menuGlyph)
+            if symbolIcon, let f, let r = result {
+                Image(systemName: f.current.condition.symbol(isDay: isDaylight(f.current.time, f, r.timezone)))
+            } else {
+                Image(nsImage: menuGlyph)
+            }
             // The timer minutes go in the same Text: the label is flattened to a picture and plain text is what always survives.
             Text((f.map { deg($0.current.temp.mean) } ?? "–") + (ClockMark.minutes(on: clockMark).map { " · \($0 >= 60 ? "\($0 / 60)h" : "\($0)m")" } ?? ""))
             if f.flatMap({ Outfit.rainSoon($0) }) != nil {
                 Image(systemName: "umbrella.fill").accessibilityLabel("Rain soon")
+            }
+            // The label is drawn as a template image, so colour is lost: orange and red get the filled triangle.
+            if let w = result?.warnings.map(\.level).max(), w >= .yellow {
+                Image(systemName: w >= .orange ? "exclamationmark.triangle.fill" : "exclamationmark.triangle").accessibilityLabel(w.label)
             }
             if CommuteMark.needsAttention { Image(systemName: "tram.fill").accessibilityLabel("Your pinned trip has a problem") }
             if ShareInbox.shared.unread { Image(systemName: "circle.fill").font(.system(size: 5)).accessibilityLabel("New photo from your partner") }
@@ -40,12 +50,16 @@ struct MenuForecast: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage("menuPlace") private var menuPlaceID = ""
+    @AppStorage("menuMore") private var more = false
+    @AppStorage("menuFirst") private var first = "weather"   // the app that gets the top of the pop-up
 
     var body: some View {
         let place = store.places.first { $0.id == menuPlaceID } ?? store.here ?? store.selected
         let r = place.flatMap { store.weather[$0.id] }
         let mood = Mood.of(r), p = mood.palette
+        let compact = first != SuiteApp.weather.rawValue
         VStack(alignment: .leading, spacing: 12) {
+            if compact { peek(first, p) }
             if let place, let r {
                 let f = r.forecast
                 let outfit = Outfit.of(f, tz: r.timezone), sure = Confidence.of(f)
@@ -85,12 +99,15 @@ struct MenuForecast: View {
                         Text("Rain from \(clock(d, r.timezone))")
                     }.font(.caption)
                 }
+                if !compact {
                 HStack(spacing: 12) {
                     Label(deg(f.current.feelsLike?.mean ?? f.current.temp.mean), systemImage: "thermometer.medium")
                     if let w = f.current.wind { Label(windText(w.mean), systemImage: "wind") }
                     if let t = f.daily.first { Text("H \(deg(t.high.mean)) L \(deg(t.low.mean))") }
                 }
                 .font(.caption).foregroundStyle(p.inkSoft)
+                }
+                if !compact {
                 HStack {
                     ForEach(Array(f.hourly.prefix(6).enumerated()), id: \.element.time) { i, h in
                         let d = f.daily.first { cal(r.timezone).isDate($0.date, inSameDayAs: h.time) }
@@ -105,6 +122,14 @@ struct MenuForecast: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+                }
+                if !compact {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { more.toggle() } } label: {
+                    Label(more ? "Less" : "More days", systemImage: more ? "chevron.up" : "chevron.down")
+                        .font(.caption).foregroundStyle(p.inkSoft)
+                }.buttonStyle(.plain)
+                }
+                if !compact && more {
                 VStack(spacing: 6) {
                     ForEach(Array(f.daily.dropFirst().prefix(3))) { d in
                         HStack {
@@ -119,6 +144,7 @@ struct MenuForecast: View {
                 }
                 .padding(8)
                 .background(p.glass, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
             } else {
                 Text("No forecast yet.").foregroundStyle(p.inkSoft)
             }
@@ -126,10 +152,7 @@ struct MenuForecast: View {
                 Text("Turn on Location for Bunnsuite to see where you are.")
                     .font(.caption).foregroundStyle(p.inkSoft)
             }
-            PlannerPeekRow(palette: p)
-            ClockPeekRow(palette: p)
-            CommutePeekRow(palette: p)
-            SharePeekRow(palette: p)
+            ForEach(SuiteApp.allCases.filter { $0.rawValue != first }) { peek($0.rawValue, p) }
             Hairline(color: p.ink)
             HStack {
                 Button("Open Bunnsuite") {
@@ -152,6 +175,17 @@ struct MenuForecast: View {
             store.followLocation(); Task { await store.refreshStale() }
             Task { await ShareInbox.shared.refresh() }
             CommutePeekRow.opened()
+        }
+    }
+
+    /// A peek row draws nothing when its app has nothing to say, so only relevant ones take room.
+    @ViewBuilder private func peek(_ app: String, _ p: Palette) -> some View {
+        switch SuiteApp(rawValue: app) {
+        case .planner: PlannerPeekRow(palette: p)
+        case .clock: ClockPeekRow(palette: p)
+        case .commute: CommutePeekRow(palette: p)
+        case .pictureSwap: SharePeekRow(palette: p)
+        default: EmptyView()
         }
     }
 
