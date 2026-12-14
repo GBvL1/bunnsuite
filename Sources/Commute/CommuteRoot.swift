@@ -464,6 +464,17 @@ private struct SavedTripCard: View {
                     Text(model.tripResults[trip.id.uuidString] == nil ? "Loading…" : "No connections found").font(.callout).foregroundStyle(pal.inkSoft)
                 }
                 ForEach(Array(results)) { ConnectionRow(t: $0) }
+                if let next = results.first {
+                    let secs = TripRequest.leaveIn(next, walkMin: CommuteSettings.walkMin, now: ctx.date), li = Int((secs / 60).rounded(.up))
+                    if li > 0, li < 60 {
+                        HStack(spacing: 8) {
+                            Text("Leave in \(li) min").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(pal.inkSoft)
+                            Button("Remind me") { Bunn.host.addTimer(secs, label: "Leave for \(trip.title)") }
+                                .buttonStyle(.plain).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Palette.gold)
+                                .help("Starts a Bunnclock timer that rings when it is time to walk out.")
+                        }
+                    }
+                }
             }
         }
         .modifier(PinRing(on: model.isPinned(trip)))
