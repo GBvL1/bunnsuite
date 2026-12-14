@@ -25,7 +25,7 @@ enum CommuteSettings {
     static let pinnedKey = "commute.pinned", fromKey = "commute.hourFrom", toKey = "commute.hourTo"
     static let weekdaysKey = "commute.weekdaysOnly", alwaysKey = "commute.always", walkKey = "commute.walkMin"
     static let leaveKey = "commute.notifyLeave", delayKey = "commute.notifyDelay"
-    private static var d: UserDefaults { .standard }
+    private static var d: UserDefaults { CommuteData.store }
 
     static var hours: (from: Int, to: Int) {
         (d.object(forKey: fromKey) as? Int ?? 6, d.object(forKey: toKey) as? Int ?? 19)
@@ -78,7 +78,7 @@ final class CommuteModel {
     }
 
     init() {
-        let d = UserDefaults.standard
+        let d = CommuteData.store
         stops = d.data(forKey: Self.stopsKey).flatMap { try? JSONDecoder().decode([CommuteStop].self, from: $0) } ?? []
         trips = d.data(forKey: Self.tripsKey).flatMap { try? JSONDecoder().decode([SavedTrip].self, from: $0) } ?? []
         filters = d.data(forKey: Self.filtersKey).flatMap { try? JSONDecoder().decode([String: StopFilter].self, from: $0) } ?? [:]
@@ -88,7 +88,7 @@ final class CommuteModel {
     }
 
     private func save() {
-        let d = UserDefaults.standard
+        let d = CommuteData.store
         d.set(try? JSONEncoder().encode(stops), forKey: Self.stopsKey)
         d.set(try? JSONEncoder().encode(trips), forKey: Self.tripsKey)
         d.set(try? JSONEncoder().encode(filters.filter { $0.value.isOn }), forKey: Self.filtersKey)
@@ -145,8 +145,8 @@ final class CommuteModel {
 
     /// "stop:<id>" or "trip:<uuid>"; kept in UserDefaults so Settings can bind to it.
     var pinned: String? {
-        get { UserDefaults.standard.string(forKey: CommuteSettings.pinnedKey).flatMap { $0.isEmpty ? nil : $0 } }
-        set { UserDefaults.standard.set(newValue ?? "", forKey: CommuteSettings.pinnedKey); CommuteBackground.plan() }
+        get { CommuteData.store.string(forKey: CommuteSettings.pinnedKey).flatMap { $0.isEmpty ? nil : $0 } }
+        set { CommuteData.store.set(newValue ?? "", forKey: CommuteSettings.pinnedKey); CommuteBackground.plan() }
     }
     func isPinned(_ s: CommuteStop) -> Bool { pinned == "stop:\(s.id)" }
     func isPinned(_ t: SavedTrip) -> Bool { pinned == "trip:\(t.id.uuidString)" }

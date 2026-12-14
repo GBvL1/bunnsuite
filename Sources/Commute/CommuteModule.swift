@@ -11,6 +11,7 @@ import BunnSDK
         CommuteMark.needsAttention ? AnyView(Image(systemName: "tram.fill").accessibilityLabel("Your pinned trip has a problem")) : nil
     }
     func settingsCard(_ palette: Palette) -> AnyView? { AnyView(CommuteSettingsCard(pal: palette)) }
+    var localKeys: Set<String> { CommuteData.local }
     func launch() async { CommuteBackground.plan() }
     func menuOpened() { CommutePeekRow.opened() }
     func stop() { CommuteBackground.cancel(); CommuteAlerts.cancelAll() }
@@ -36,14 +37,14 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 /// The Bunntravel card in Settings.
 struct CommuteSettingsCard: View {
     var pal: Palette
-    @AppStorage(CommuteSettings.pinnedKey) private var pinnedTrip = ""
-    @AppStorage(CommuteSettings.fromKey) private var hourFrom = 6
-    @AppStorage(CommuteSettings.toKey) private var hourTo = 19
-    @AppStorage(CommuteSettings.weekdaysKey) private var weekdaysOnly = true
-    @AppStorage(CommuteSettings.alwaysKey) private var alwaysOn = false
-    @AppStorage(CommuteSettings.walkKey) private var walkMin = 5
-    @AppStorage(CommuteSettings.leaveKey) private var leaveAlert = false
-    @AppStorage(CommuteSettings.delayKey) private var delayAlert = false
+    @AppStorage(CommuteSettings.pinnedKey, store: CommuteData.store) private var pinnedTrip = ""
+    @AppStorage(CommuteSettings.fromKey, store: CommuteData.store) private var hourFrom = 6
+    @AppStorage(CommuteSettings.toKey, store: CommuteData.store) private var hourTo = 19
+    @AppStorage(CommuteSettings.weekdaysKey, store: CommuteData.store) private var weekdaysOnly = true
+    @AppStorage(CommuteSettings.alwaysKey, store: CommuteData.store) private var alwaysOn = false
+    @AppStorage(CommuteSettings.walkKey, store: CommuteData.store) private var walkMin = 5
+    @AppStorage(CommuteSettings.leaveKey, store: CommuteData.store) private var leaveAlert = false
+    @AppStorage(CommuteSettings.delayKey, store: CommuteData.store) private var delayAlert = false
 
     var body: some View {
         let model = CommuteModel.shared

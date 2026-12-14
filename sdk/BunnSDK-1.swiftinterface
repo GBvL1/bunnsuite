@@ -93,6 +93,8 @@ extension BunnSDK::SuiteHost {
 public enum Bunn {
   public static let sdkVersion: Swift::String
   public static let appKey: Swift::String
+  public static func defaults(for app: Swift::String, adopting keys: [Swift::String] = []) -> Foundation::UserDefaults
+  public static let shared: Foundation::UserDefaults
   @_Concurrency::MainActor public static var host: (any BunnSDK::SuiteHost)!
   @_Concurrency::MainActor public static var places: (any BunnSDK::PlacesService)?
   @_Concurrency::MainActor public static var timers: (any BunnSDK::TimerService)?
@@ -335,6 +337,8 @@ extension SwiftUICore::Font {
   @_Concurrency::MainActor func settingsFooter(_ palette: BunnSDK::Palette) -> SwiftUICore::AnyView?
   @_Concurrency::MainActor var followsSystemAppearance: Swift::Bool { get }
   @_Concurrency::MainActor func notificationTapped(_ info: [Swift::AnyHashable : Any], action: Swift::String) -> Swift::Bool
+  @_Concurrency::MainActor var localKeys: Swift::Set<Swift::String> { get }
+  @_Concurrency::MainActor func dataChanged(_ keys: Swift::Set<Swift::String>)
 }
 extension BunnSDK::SuiteModule {
   @_Concurrency::MainActor public func menuLabel() -> SwiftUICore::AnyView?
@@ -344,6 +348,10 @@ extension BunnSDK::SuiteModule {
     get
   }
   @_Concurrency::MainActor public func notificationTapped(_ info: [Swift::AnyHashable : Any], action: Swift::String) -> Swift::Bool
+  @_Concurrency::MainActor public var localKeys: Swift::Set<Swift::String> {
+    get
+  }
+  @_Concurrency::MainActor public func dataChanged(_ keys: Swift::Set<Swift::String>)
 }
 public struct MenuExtras {
   public var peek: @_Concurrency::MainActor (_ app: Swift::String, _ palette: BunnSDK::Palette) -> SwiftUICore::AnyView

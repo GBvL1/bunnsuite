@@ -26,11 +26,11 @@ enum PlannerSettings {
     static let sourceKey = "plannerSource"          // "apple" (default) or "google"; only one is read
 
     static var hidden: Set<String> {
-        get { Set((UserDefaults.standard.string(forKey: hiddenKey) ?? "").split(separator: ",").map(String.init)) }
-        set { UserDefaults.standard.set(newValue.sorted().joined(separator: ","), forKey: hiddenKey) }
+        get { Set((PlannerData.store.string(forKey: hiddenKey) ?? "").split(separator: ",").map(String.init)) }
+        set { PlannerData.store.set(newValue.sorted().joined(separator: ","), forKey: hiddenKey) }
     }
-    static var lead: Int { UserDefaults.standard.object(forKey: leadKey) as? Int ?? 20 }
-    static var peek: Bool { UserDefaults.standard.object(forKey: peekKey) as? Bool ?? true }
+    static var lead: Int { PlannerData.store.object(forKey: leadKey) as? Int ?? 20 }
+    static var peek: Bool { PlannerData.store.object(forKey: peekKey) as? Bool ?? true }
 }
 
 /// Reads every calendar macOS Calendar knows (iCloud, Google, ...) through EventKit. No polling: it reloads on
@@ -68,7 +68,7 @@ final class CalendarStore {
     /// Starts reading without ever prompting; the Planner tab asks, this only follows an earlier yes.
     func startIfAuthorized() {
         if demo { access = .granted; reload(); return }
-        if UserDefaults.standard.string(forKey: PlannerSettings.sourceKey) == "google", GoogleCalendar.available {
+        if PlannerData.store.string(forKey: PlannerSettings.sourceKey) == "google", GoogleCalendar.available {
             if GoogleCalendar.shared.signedIn { access = .granted; reload(); loadReminders() } else { access = .unknown }
             return
         }
@@ -144,7 +144,7 @@ final class CalendarStore {
     // MARK: Google source (optional, chosen in Settings; one source at a time)
 
     var useGoogle: Bool {
-        !demo && GoogleCalendar.available && GoogleCalendar.shared.signedIn && UserDefaults.standard.string(forKey: PlannerSettings.sourceKey) == "google"
+        !demo && GoogleCalendar.available && GoogleCalendar.shared.signedIn && PlannerData.store.string(forKey: PlannerSettings.sourceKey) == "google"
     }
 
     /// Signs in through the browser; true when Google is now connected.
@@ -155,7 +155,7 @@ final class CalendarStore {
 
     /// "apple" or "google": stores the choice and starts reading from it.
     func setSource(_ source: String) {
-        UserDefaults.standard.set(source, forKey: PlannerSettings.sourceKey)
+        PlannerData.store.set(source, forKey: PlannerSettings.sourceKey)
         googleTask?.cancel(); googleCache = [:]; googleCals = nil; googleKnown = []; googleError = nil
         calendars = []; week = [:]; dayEvents = []; upcoming = []
         access = .unknown
@@ -265,7 +265,7 @@ final class CalendarStore {
     }
 
     func loadReminders() {
-        guard UserDefaults.standard.bool(forKey: PlannerSettings.remindersKey), remindersAuthorized, !demo else { reminders = []; return }
+        guard PlannerData.store.bool(forKey: PlannerSettings.remindersKey), remindersAuthorized, !demo else { reminders = []; return }
         let end = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))
         ek.fetchReminders(matching: ek.predicateForIncompleteReminders(withDueDateStarting: nil, ending: end, calendars: nil)) { rs in
             let list = (rs ?? []).map { PlannerReminder(id: $0.calendarItemIdentifier, title: $0.title ?? "Reminder", due: $0.dueDateComponents.flatMap { Calendar.current.date(from: $0) }) }

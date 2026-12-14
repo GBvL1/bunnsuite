@@ -22,7 +22,7 @@ struct PlannerRoot: View {
     private let store = CalendarStore.shared
     private let p = Palette.make(.night, .clear)
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @AppStorage("plannerMode") private var mode = "day"
+    @AppStorage("plannerMode", store: PlannerData.store) private var mode = "day"
     @State private var selected: PlannerEvent?
     @State private var adding = false
     @State private var pushing = false          // a day/week step slides; a Day/Week switch only fades
@@ -502,7 +502,7 @@ struct EventDetail: View {
     var palette: Palette
     var weather: EventWeather?
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(Bunn.appKey) private var app = "weather"
+    @AppStorage(Bunn.appKey, store: Bunn.shared) private var app = "weather"
     @State private var timerSet = false
     @State private var confirmSend = false
     @State private var sent: String?

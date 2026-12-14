@@ -147,7 +147,7 @@ enum CommuteTests {
         let a = CommuteStop(provider: .sl, sid: "1", name: "Home"), b = CommuteStop(provider: .sl, sid: "2", name: "Work")
         check(SavedTrip(from: a, to: b, name: "").title == "Home → Work" && SavedTrip(from: a, to: b, name: "To work").title == "To work", "trip title falls back to the route")
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
-        let d = UserDefaults.standard
+        let d = CommuteData.store
         let saved = [CommuteSettings.fromKey, CommuteSettings.toKey, CommuteSettings.weekdaysKey, CommuteSettings.alwaysKey].map { ($0, d.object(forKey: $0)) }
         d.set(6, forKey: CommuteSettings.fromKey); d.set(19, forKey: CommuteSettings.toKey); d.set(true, forKey: CommuteSettings.weekdaysKey); d.set(false, forKey: CommuteSettings.alwaysKey)
         func at(_ s: String) -> Date { HTTP.iso.date(from: s)! }

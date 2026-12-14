@@ -31,16 +31,16 @@ struct Outfit {
 
     static let comfortKey = "comfortOffset", comfortVoteKey = "comfortVote"
     /// How much colder you feel than the forecast, in °C (-5...5). Negative: you run cold, so the bunny dresses warmer.
-    static var comfort: Double { max(-5, min(5, UserDefaults.standard.double(forKey: comfortKey))) }
+    static var comfort: Double { max(-5, min(5, WeatherData.store.double(forKey: comfortKey))) }
     /// One "too cold / too warm" answer counts per day, so a stray click cannot drag the offset away.
     static func vote(_ step: Double, now: Date = Date()) {
         let day = ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: now))
-        guard UserDefaults.standard.string(forKey: comfortVoteKey) != day else { return }
-        UserDefaults.standard.set(day, forKey: comfortVoteKey)
-        UserDefaults.standard.set(max(-5, min(5, comfort + step)), forKey: comfortKey)
+        guard WeatherData.store.string(forKey: comfortVoteKey) != day else { return }
+        WeatherData.store.set(day, forKey: comfortVoteKey)
+        WeatherData.store.set(max(-5, min(5, comfort + step)), forKey: comfortKey)
     }
     static func votedToday(now: Date = Date()) -> Bool {
-        UserDefaults.standard.string(forKey: comfortVoteKey) == ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: now))
+        WeatherData.store.string(forKey: comfortVoteKey) == ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: now))
     }
 
     // MARK: Festive wear

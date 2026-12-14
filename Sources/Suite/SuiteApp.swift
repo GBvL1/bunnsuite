@@ -143,13 +143,13 @@ struct SuiteRail: View {
 struct SuiteRoot: View {
     // BUNN_APP=clock (or settings, store) picks the page for preview screenshots.
     private static let preview = ProcessInfo.processInfo.environment["BUNN_APP"]
-    @AppStorage(Suite.key) private var raw = SuiteRoot.preview.flatMap { ["settings", "store"].contains($0) ? nil : $0 } ?? "weather"
+    @AppStorage(Suite.key, store: Bunn.shared) private var raw = SuiteRoot.preview.flatMap { ["settings", "store"].contains($0) ? nil : $0 } ?? "weather"
     @State private var overlay: SuiteOverlay? = SuiteRoot.preview == "settings" ? .settings : SuiteRoot.preview == "store" ? .store : nil
     @State private var visibility = SuiteVisibility()
     @State private var upgrade = UpgradeNote()
     @State private var store = AppStore.shared
     @State private var registry = ModuleRegistry.shared
-    @AppStorage(AppStore.chosenKey) private var chosen = SuiteRoot.preview != nil   // first-run chooser; never in preview shots
+    @AppStorage(AppStore.chosenKey, store: Bunn.shared) private var chosen = SuiteRoot.preview != nil   // first-run chooser; never in preview shots
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -188,6 +188,7 @@ struct SuiteRoot: View {
 
     /// `bunnsuite://<app>`: a built-in or installed app opens; any other name is a downloadable one (a widget tap), so the store opens on it.
     private func open(_ url: URL) {
+        if url.scheme == "bunnsuite", url.host?.lowercased() == "auth" { Task { await SyncEngine.shared.finishGoogle(url) }; return }
         guard let host = Suite.host(url) else { return }
         if host == Suite.storeID { overlay = .store; return }
         if let m = registry.modules.first(where: { $0.id.lowercased() == host }) {

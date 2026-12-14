@@ -68,7 +68,7 @@ final class ShareInbox {
 struct SharePeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(Bunn.appKey) private var app = "weather"
+    @AppStorage(Bunn.appKey, store: Bunn.shared) private var app = "weather"
 
     var body: some View {
         let inbox = ShareInbox.shared

@@ -106,7 +106,7 @@ struct HourlyCard: View {
     var tz: TimeZone
     var mood: Mood
     var ensemble: Ensemble? = nil
-    @AppStorage("hourlyView") private var view = "hours"
+    @AppStorage("hourlyView", store: WeatherData.store) private var view = "hours"
     @State private var picked: Date?
 
     var body: some View {
@@ -474,8 +474,8 @@ struct FactsGrid: View {
         return out
     }
 
-    @AppStorage("factsOrder") private var orderRaw = ""     // comma-separated fact ids, first = top
-    @AppStorage("factsHidden") private var hiddenRaw = ""
+    @AppStorage("factsOrder", store: WeatherData.store) private var orderRaw = ""     // comma-separated fact ids, first = top
+    @AppStorage("factsHidden", store: WeatherData.store) private var hiddenRaw = ""
     @State private var customizing = false
 
     /// Saved order first, facts the user has not placed yet after them in their usual order.

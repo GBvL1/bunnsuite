@@ -80,7 +80,7 @@ struct History {
     /// One 30-year request per place, ever; the table is kept in UserDefaults.
     private static func normalHigh(_ p: Place, month: Int, day: Int) async -> Double? {
         let key = "normals|\(p.id)"
-        if let t = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] { return normal(t, month: month, day: day) }
+        if let t = WeatherData.store.dictionary(forKey: key) as? [String: Double] { return normal(t, month: month, day: day) }
         var u = URLComponents(string: "https://archive-api.open-meteo.com/v1/archive")!
         u.queryItems = [.init(name: "latitude", value: "\(p.lat)"), .init(name: "longitude", value: "\(p.lon)"),
                         .init(name: "start_date", value: "1991-01-01"), .init(name: "end_date", value: "2020-12-31"),
@@ -89,7 +89,7 @@ struct History {
               let times = d["time"] as? [String], let raw = d["temperature_2m_max"] as? [Any] else { return nil }
         let t = table(times: times, highs: raw.map { ($0 as? NSNumber)?.doubleValue })
         guard t.count >= 360 else { return nil }
-        UserDefaults.standard.set(t, forKey: key)
+        WeatherData.store.set(t, forKey: key)
         return normal(t, month: month, day: day)
     }
 }

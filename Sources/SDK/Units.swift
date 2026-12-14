@@ -6,8 +6,8 @@ public enum Units {
     public static var defaultTemp: String { Locale.current.measurementSystem == .us ? "f" : "c" }
     public static var defaultWind: String { Locale.current.measurementSystem == .us ? "mph" : "ms" }
 
-    public static var fahrenheit: Bool { (UserDefaults.standard.string(forKey: tempKey) ?? defaultTemp) == "f" }
-    public static var windUnit: String { UserDefaults.standard.string(forKey: windKey) ?? defaultWind }
+    public static var fahrenheit: Bool { (Bunn.shared.string(forKey: tempKey) ?? defaultTemp) == "f" }
+    public static var windUnit: String { Bunn.shared.string(forKey: windKey) ?? defaultWind }
 
     public static func temp(_ c: Double, fahrenheit: Bool) -> Double { fahrenheit ? c * 9 / 5 + 32 : c }
     public static func wind(_ ms: Double, unit: String) -> Double {

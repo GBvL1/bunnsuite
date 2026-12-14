@@ -5,8 +5,8 @@ import BunnSDK
 struct ComparePanel: View {
     @Environment(PlacesStore.self) private var store
     var palette: Palette
-    @AppStorage("compareA") private var a = ""
-    @AppStorage("compareB") private var b = ""
+    @AppStorage("compareA", store: WeatherData.store) private var a = ""
+    @AppStorage("compareB", store: WeatherData.store) private var b = ""
 
     var body: some View {
         let ids = store.places.map(\.id)

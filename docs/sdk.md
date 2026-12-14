@@ -75,3 +75,6 @@ Bunnclock and Bunnplanner are plugins like any other, but ship inside the app (`
 
 ## 1.2 (Weather as a standard app)
 Additive: `SuiteModule.menuLabel()`, `menuPanel(_: MenuExtras)`, `settingsFooter(_:)`, `followsSystemAppearance`, `notificationTapped(_:action:)`; `Bunn.places` (`PlacesService`); `SuiteHost.registerNotificationCategories(_:)` and `appList`; `bunnMenuGlyph`. All have defaults, so 1.0 and 1.1 apps keep loading.
+
+## 1.3 (data domains and sync)
+Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `SuiteModule.localKeys` and `dataChanged(_:)`. An app keeps its settings and saved data in its own defaults domain; keys it lists in `localKeys` never sync; `dataChanged` is called after sync wrote keys (re-read anything loaded once at launch). Old 1.0 to 1.2 apps keep using the standard domain and simply do not sync until rebuilt.

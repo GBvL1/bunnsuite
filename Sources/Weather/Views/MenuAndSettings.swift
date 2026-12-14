@@ -3,9 +3,9 @@ import BunnSDK
 
 struct WeatherMenuLabel: View {
     @Environment(PlacesStore.self) private var store
-    @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
-    @AppStorage("clockLabelMark") private var clockMark = false   // Bunnclock's Settings switch
-    @AppStorage("labelSymbol") private var symbolIcon = false
+    @AppStorage(Units.tempKey, store: Bunn.shared) private var tempUnit = Units.defaultTemp
+    @AppStorage("clockLabelMark", store: Bunn.defaults(for: "clock")) private var clockMark = false   // Bunnclock's Settings switch
+    @AppStorage("labelSymbol", store: WeatherData.store) private var symbolIcon = false
 
     var body: some View {
         let result = (store.here ?? store.selected).flatMap { store.weather[$0.id] }
@@ -33,10 +33,10 @@ struct WeatherMenuLabel: View {
 struct WeatherMenuPanel: View {
     var extras: MenuExtras
     @Environment(PlacesStore.self) private var store
-    @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
-    @AppStorage("menuPlace") private var menuPlaceID = ""
-    @AppStorage("menuMore") private var more = false
-    @AppStorage("menuFirst") private var first = "weather"   // the app that gets the top of the pop-up
+    @AppStorage(Units.tempKey, store: Bunn.shared) private var tempUnit = Units.defaultTemp
+    @AppStorage("menuPlace", store: WeatherData.store) private var menuPlaceID = ""
+    @AppStorage("menuMore", store: WeatherData.store) private var more = false
+    @AppStorage("menuFirst", store: WeatherData.store) private var first = "weather"   // the app that gets the top of the pop-up
 
     var body: some View {
         let place = store.places.first { $0.id == menuPlaceID } ?? store.here ?? store.selected

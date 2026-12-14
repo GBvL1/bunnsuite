@@ -114,9 +114,30 @@ public extension SuiteHost {
 
 public enum Bunn {
     /// "major.minor". Same major and an app minor not above this = the app loads. See docs/sdk.md.
-    public static let sdkVersion = "1.2"
+    public static let sdkVersion = "1.3"
     /// `@AppStorage` key of the app selected in the rail.
     public static let appKey = "suiteApp"
+    /// Where an app keeps its settings and saved data: `~/Library/Preferences/app.bunnsuite.<app>.plist` ("suite" holds what every
+    /// app shares: units, the selected app, rail order, installed apps). `adopting` lists keys (a trailing "|" means a prefix) that older
+    /// versions kept in the shared standard domain; each is copied over once, the original is left alone so a downgrade still works.
+    /// Create the store once (a `static let` per app) so the copy happens before the first read. Since 1.3.
+    /// "app.bunnsuite." normally; the bare dev binary (no bundle) uses "app.bunnsuite.dev." so self-tests never touch the installed app's
+    /// data, and BUNN_PREFS=<name> gives a test instance its own domains. Since 1.3.
+    public static var domainPrefix: String {
+        if let n = ProcessInfo.processInfo.environment["BUNN_PREFS"] { return "app.bunnsuite.\(n)." }
+        return Bundle.main.bundleIdentifier == nil ? "app.bunnsuite.dev." : "app.bunnsuite."
+    }
+    public static func defaults(for app: String, adopting keys: [String] = []) -> UserDefaults {
+        let store = UserDefaults(suiteName: domainPrefix + app) ?? .standard
+        guard store !== UserDefaults.standard else { return store }
+        let old = UserDefaults.standard.dictionaryRepresentation()
+        for (k, v) in old where store.object(forKey: k) == nil && keys.contains(where: { $0.hasSuffix("|") ? k.hasPrefix($0) : k == $0 }) {
+            store.set(v, forKey: k)
+        }
+        return store
+    }
+    /// Shared across apps: units, the selected app and the rail order. Since 1.3.
+    public static let shared = defaults(for: "suite", adopting: ["tempUnit", "windUnit", "suiteApp", "suiteOrder", "installedApps", "storeChosen", "autoUpdateApps", "upgradedFromOldApps"])
     @MainActor public static var host: (any SuiteHost)!
     /// Set by the app that provides them; nil while it is missing or not loaded yet. Since 1.1.
     @MainActor public static var places: (any PlacesService)?

@@ -86,6 +86,11 @@ enum Uninstall {
         UserDefaults.standard.removePersistentDomain(forName: id)
         UserDefaults.standard.synchronize()
         Cleanup.trash(Cleanup.lib("Preferences/\(id).plist"))
+        // Each app's own settings domain (app.bunnsuite.<app>): its plist is rewritten from memory unless removed first.
+        for name in ((try? FileManager.default.contentsOfDirectory(atPath: Cleanup.lib("Preferences").path)) ?? []) where name.hasPrefix("app.bunnsuite.") && name.hasSuffix(".plist") {
+            UserDefaults.standard.removePersistentDomain(forName: String(name.dropLast(6)))
+            Cleanup.trash(Cleanup.lib("Preferences/\(name)"))
+        }
         exit(0)
     }
 }

@@ -8,6 +8,8 @@ import BunnSDK
     let id = "weather", title = "Bunnweather", symbol = "cloud.sun.fill"
     let store = PlacesStore()
     var followsSystemAppearance: Bool { true }
+    func dataChanged(_ keys: Set<String>) { if keys.contains("placesShared") { store.reloadShared() } }
+    var localKeys: Set<String> { WeatherData.local }
     init() { Bunn.places = self }
 
     func root() -> AnyView { AnyView(WeatherRoot().environment(store)) }
@@ -101,17 +103,17 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 /// The Bunnweather card in Settings.
 struct WeatherSettingsCard: View {
     var pal: Palette
-    @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
-    @AppStorage(Units.windKey) private var windUnit = Units.defaultWind
-    @AppStorage(Nudge.key) private var rainNudges = false
-    @AppStorage(Nudge.briefingKey) private var briefing = false
-    @AppStorage(Nudge.briefingTimeKey) private var briefingMinutes = 420
-    @AppStorage("labelSymbol") private var labelSymbol = false
-    @AppStorage("menuFirst") private var menuFirst = "weather"
-    @AppStorage("widgetPlace") private var widgetPlace = ""
-    @AppStorage(Outfit.comfortKey) private var comfort = 0.0
-    @AppStorage(Nudge.eveningKey) private var evening = false
-    @AppStorage(Nudge.eveningTimeKey) private var eveningMinutes = 1200
+    @AppStorage(Units.tempKey, store: Bunn.shared) private var tempUnit = Units.defaultTemp
+    @AppStorage(Units.windKey, store: Bunn.shared) private var windUnit = Units.defaultWind
+    @AppStorage(Nudge.key, store: WeatherData.store) private var rainNudges = false
+    @AppStorage(Nudge.briefingKey, store: WeatherData.store) private var briefing = false
+    @AppStorage(Nudge.briefingTimeKey, store: WeatherData.store) private var briefingMinutes = 420
+    @AppStorage("labelSymbol", store: WeatherData.store) private var labelSymbol = false
+    @AppStorage("menuFirst", store: WeatherData.store) private var menuFirst = "weather"
+    @AppStorage("widgetPlace", store: WeatherData.store) private var widgetPlace = ""
+    @AppStorage(Outfit.comfortKey, store: WeatherData.store) private var comfort = 0.0
+    @AppStorage(Nudge.eveningKey, store: WeatherData.store) private var evening = false
+    @AppStorage(Nudge.eveningTimeKey, store: WeatherData.store) private var eveningMinutes = 1200
     @Environment(PlacesStore.self) private var places
 
     private var eveningTime: Binding<Date> {

@@ -8,8 +8,8 @@ struct CommutePeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @AppStorage(Bunn.appKey) private var app = "weather"
-    @AppStorage(CommuteSettings.pinnedKey) private var pinned = ""
+    @AppStorage(Bunn.appKey, store: Bunn.shared) private var app = "weather"
+    @AppStorage(CommuteSettings.pinnedKey, store: CommuteData.store) private var pinned = ""
     @State private var model = CommuteModel.shared
 
     private func tint(_ delay: Int) -> Color { delay >= 5 ? Color(hex: 0xE87A72) : delay >= 1 ? Color(hex: 0xE8C468) : Color(hex: 0x8FD3A8) }

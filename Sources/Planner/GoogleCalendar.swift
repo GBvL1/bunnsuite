@@ -23,7 +23,7 @@ final class GoogleCalendar {
     private var accessToken: (token: String, expires: Date)?
 
     var signedIn: Bool { Keychain.get(Self.keychainAccount) != nil }
-    var email: String? { UserDefaults.standard.string(forKey: Self.emailKey) }
+    var email: String? { PlannerData.store.string(forKey: Self.emailKey) }
     private static let keychainAccount = "google-refresh-token"
 
     // MARK: Sign-in
@@ -46,7 +46,7 @@ final class GoogleCalendar {
         let tokens = try await token(["code": code, "code_verifier": verifier, "grant_type": "authorization_code", "redirect_uri": "http://127.0.0.1:\(port)"])
         guard let refresh = tokens["refresh_token"] as? String else { throw GoogleError("Google sent no refresh token.") }
         Keychain.set(refresh, account: Self.keychainAccount)
-        if let primary = try? await calendars().first(where: \.primary) { UserDefaults.standard.set(primary.id, forKey: Self.emailKey) }
+        if let primary = try? await calendars().first(where: \.primary) { PlannerData.store.set(primary.id, forKey: Self.emailKey) }
     }
 
     func signOut() {
@@ -56,7 +56,7 @@ final class GoogleCalendar {
             Task { _ = try? await URLSession.shared.data(for: req) }
         }
         Keychain.delete(Self.keychainAccount)
-        UserDefaults.standard.removeObject(forKey: Self.emailKey)
+        PlannerData.store.removeObject(forKey: Self.emailKey)
         accessToken = nil
     }
 

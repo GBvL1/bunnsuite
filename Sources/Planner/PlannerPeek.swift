@@ -7,8 +7,8 @@ import BunnSDK
 struct PlannerPeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(Bunn.appKey) private var app = "weather"
-    @AppStorage(PlannerSettings.peekKey) private var on = true
+    @AppStorage(Bunn.appKey, store: Bunn.shared) private var app = "weather"
+    @AppStorage(PlannerSettings.peekKey, store: PlannerData.store) private var on = true
     @State private var store = CalendarStore.shared
 
     private func open(add: Bool = false) {
