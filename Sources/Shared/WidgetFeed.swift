@@ -17,6 +17,11 @@ struct WidgetFeed: Codable {
     var updated: Date
     var verdict: String
     var hours: [Hour]
+    // Newer fields are optional so a feed written by an older app still decodes.
+    struct Day: Codable { var date: Date; var symbol: String; var high: Double; var low: Double }
+    var days: [Day]? = nil
+    var rainFrom: Date? = nil      // when rain is expected to start; the widget hides it once that time has passed
+    var warning: Int? = nil        // highest official warning level (1 yellow, 2 orange, 3 red), nil when none
 
     /// ~/Library/Application Support/Bunnsuite. The real home, not the sandbox container, because the widget
     /// reads it through a home-relative entitlement.

@@ -9,7 +9,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     var selectedID: String? {
         didSet {
             UserDefaults.standard.set(selectedID, forKey: "selected")
-            if let p = selected, let r = weather[p.id] { Task { @MainActor in WidgetWriter.write(r, place: p) } }
+            Task { @MainActor in writeWidget() }
         }
     }
     var weather: [String: WeatherResult] = [:]
@@ -59,6 +59,16 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     }
 
     var selected: Place? { places.first { $0.id == selectedID } }
+    /// "Widget shows" setting: "" = the selected place, "here" = where I am, otherwise a place id.
+    var widgetPlace: Place? {
+        switch UserDefaults.standard.string(forKey: "widgetPlace") ?? "" {
+        case "": selected
+        case "here": here ?? selected
+        case let id: places.first { $0.id == id } ?? selected
+        }
+    }
+    @MainActor func writeWidget() { if let p = widgetPlace, let r = weather[p.id] { WidgetWriter.write(r, place: p) } }
+
     var here: Place? { places.first { $0.isCurrent == true } }
 
     /// Updates the current location without messages or changing the window's selection.
@@ -114,7 +124,8 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         failed.remove(p.id)
         if let r = await WeatherService.load(p) {
             weather[p.id] = r
-            if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p); WidgetWriter.write(r, place: p) }
+            if p.id == selectedID { Nudge.rain(r, at: p); Nudge.briefing(r, at: p) }
+            if p.id == widgetPlace?.id { WidgetWriter.write(r, place: p) }
         } else { failed.insert(p.id) }
     }
 

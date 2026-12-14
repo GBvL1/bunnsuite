@@ -39,7 +39,11 @@ struct WidgetView: View {
     var body: some View {
         Group {
             if let feed = entry.feed, let h = entry.hour {
-                if family == .systemMedium { medium(feed, h) } else { small(feed, h) }
+                switch family {
+                case .systemLarge: large(feed, h)
+                case .systemMedium: medium(feed, h)
+                default: small(feed, h)
+                }
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "cloud.sun.fill").font(.title)
@@ -48,7 +52,72 @@ struct WidgetView: View {
             }
         }
         .foregroundStyle(.white)
-        .containerBackground(for: .widget) { sky(entry.hour?.isDay ?? true) }
+        .containerBackground(for: .widget) { sky(entry.hour?.isDay ?? true).overlay(alignment: .top) { warningEdge } }
+    }
+
+    /// A coloured strip along the top while an official warning is active.
+    @ViewBuilder private var warningEdge: some View {
+        if let w = entry.feed?.warning {
+            Rectangle().fill(w >= 3 ? Color.red : w == 2 ? Color.orange : Color.yellow).frame(height: 4)
+        }
+    }
+
+    /// "Rain from 14:20", only while that moment is still ahead.
+    @ViewBuilder private func rainLine(_ feed: WidgetFeed) -> some View {
+        if let r = feed.rainFrom, r > entry.date {
+            Label("Rain from \(r.formatted(date: .omitted, time: .shortened))", systemImage: "umbrella.fill").font(.system(size: 11, weight: .medium)).lineLimit(1)
+        }
+    }
+
+    private func large(_ feed: WidgetFeed, _ h: WidgetFeed.Hour) -> some View {
+        let next = Array(feed.hours.filter { $0.time >= h.time }.prefix(24))
+        let temps = next.map(\.temp)
+        let lo = (temps.min() ?? 0) - 1, hi = (temps.max() ?? 1) + 1
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(feed.place).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(feed.deg(h.temp)).font(.system(size: 42, weight: .light, design: .serif))
+                    Text("\(h.label) · H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 12)).opacity(0.85).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                bunny(70)
+            }
+            Text(feed.verdict).font(.system(size: 12, weight: .medium)).lineLimit(2)
+            rainLine(feed)
+            // The next 24 hours as a plain line; no Charts dependency in the extension.
+            GeometryReader { g in
+                Path { p in
+                    for (i, t) in temps.enumerated() {
+                        let pt = CGPoint(x: g.size.width * CGFloat(i) / CGFloat(max(temps.count - 1, 1)), y: g.size.height * CGFloat(1 - (t - lo) / (hi - lo)))
+                        i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+                    }
+                }.stroke(.white, style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            .frame(height: 50)
+            .accessibilityHidden(true)
+            HStack {
+                ForEach(Array(next.enumerated().filter { $0.offset % 4 == 0 }.prefix(6)), id: \.element.time) { _, n in
+                    VStack(spacing: 2) {
+                        Text(n.time, format: .dateTime.hour(.twoDigits(amPM: .omitted))).font(.system(size: 10)).opacity(0.8)
+                        Image(systemName: n.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 16)
+                        Text(feed.deg(n.temp)).font(.system(size: 11, weight: .medium))
+                    }.frame(maxWidth: .infinity)
+                }
+            }
+            Spacer(minLength: 0)
+            HStack {
+                ForEach(feed.days ?? [], id: \.date) { d in
+                    VStack(spacing: 2) {
+                        Text(d.date, format: .dateTime.weekday(.abbreviated)).font(.system(size: 10)).opacity(0.8)
+                        Image(systemName: d.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 16)
+                        Text("\(feed.deg(d.high))").font(.system(size: 11, weight: .medium))
+                        Text("\(feed.deg(d.low))").font(.system(size: 10)).opacity(0.7)
+                    }.frame(maxWidth: .infinity)
+                }
+            }
+            stale(feed)
+        }
     }
 
     private func small(_ feed: WidgetFeed, _ h: WidgetFeed.Hour) -> some View {
@@ -82,6 +151,7 @@ struct WidgetView: View {
                 Spacer(minLength: 0)
                 bunny(56)
             }
+            rainLine(feed)
             Spacer(minLength: 0)
             HStack {
                 ForEach(Array(next), id: \.time) { n in
@@ -121,7 +191,7 @@ struct BunnweatherWidget: Widget {
         StaticConfiguration(kind: "app.bunnweather.now", provider: Provider()) { WidgetView(entry: $0).widgetURL(URL(string: "bunnsuite://weather")) }
             .configurationDisplayName("Bunnweather")
             .description("The weather for your selected place, with the bunny's outfit.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

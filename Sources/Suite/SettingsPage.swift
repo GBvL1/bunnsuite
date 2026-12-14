@@ -13,6 +13,8 @@ struct SettingsPage: View {
     @AppStorage("clockLabelMark") private var clockMark = false
     @AppStorage("labelSymbol") private var labelSymbol = false
     @AppStorage("menuFirst") private var menuFirst = "weather"
+    @AppStorage("widgetPlace") private var widgetPlace = ""
+    @Environment(PlacesStore.self) private var places
     @AppStorage(CommuteSettings.pinnedKey) private var pinnedTrip = ""
     @AppStorage(CommuteSettings.fromKey) private var hourFrom = 6
     @AppStorage(CommuteSettings.toKey) private var hourTo = 19
@@ -70,6 +72,14 @@ struct SettingsPage: View {
             row("Menu bar icon") { BunnyChips(options: [("bunny", "Bunny"), ("symbol", "Weather")], selection: Binding(get: { labelSymbol ? "symbol" : "bunny" }, set: { labelSymbol = $0 == "symbol" })) }
             row("Pop-up starts with") {
                 Picker("", selection: $menuFirst) { ForEach(SuiteApp.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden().fixedSize()
+            }
+            row("Widget shows") {
+                Picker("", selection: $widgetPlace) {
+                    Text("Selected place").tag("")
+                    if places.here != nil { Text("Where I am").tag("here") }
+                    ForEach(places.places.filter { $0.isCurrent != true }) { Text($0.name).tag($0.id) }
+                }.labelsHidden().fixedSize()
+                .onChange(of: widgetPlace) { places.writeWidget() }
             }
             BunnyToggle(isOn: $rainNudges, title: "Rain and weather alerts")
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
