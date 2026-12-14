@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import BunnSDK
 
 /// One page with a section per app, plus General. Opened from the pinned rail item and by ⌘,.
 struct SettingsPage: View {
@@ -25,6 +26,7 @@ struct SettingsPage: View {
     @AppStorage(PlannerSettings.remindersKey) private var plannerReminders = false
     @AppStorage(PlannerSettings.leaveKey) private var plannerLeave = false
     @AppStorage(PlannerSettings.leadKey) private var plannerLead = 20
+    @AppStorage(AppStore.autoKey) private var autoUpdate = true
     @State private var confirmUninstall = false
 
     private var eveningTime: Binding<Date> {
@@ -171,22 +173,10 @@ struct SettingsPage: View {
 
     private var general: some View {
         Card(title: "General", symbol: "gearshape", palette: pal) {
+            BunnyToggle(isOn: $autoUpdate, title: "Update apps automatically", subtitle: "Checks once a day and installs new versions of your apps in the background. They take effect the next time Bunnsuite opens.")
+                .onChange(of: autoUpdate) { AppStore.shared.scheduleAutoUpdates() }
             note("Removes Bunnsuite, its widgets and its data. Everything goes to the Trash.")
             Button("Uninstall Bunnsuite…") { confirmUninstall = true }.buttonStyle(BunnyButtonStyle(destructive: true))
         }
     }
-}
-
-/// Small pieces shared with the settings cards of downloaded apps.
-struct SettingsNote: View {
-    var text: String
-    var palette: Palette
-    var body: some View { Text(text).font(.callout).foregroundStyle(palette.inkSoft).fixedSize(horizontal: false, vertical: true) }
-}
-
-struct SettingsRow<C: View>: View {
-    var title: String
-    var control: C
-    init(title: String, @ViewBuilder control: () -> C) { self.title = title; self.control = control() }
-    var body: some View { HStack { Text(title); Spacer(minLength: 12); control } }
 }

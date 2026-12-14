@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Official warnings for the place, most severe first. Tap one to read the detail.
 struct WarningsBanner: View {

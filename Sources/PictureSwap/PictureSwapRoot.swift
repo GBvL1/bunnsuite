@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 import UniformTypeIdentifiers
-@testable import BunnKit
+import BunnSDK
 
 // A class instead of @State: SwiftUI's @State macro plugin ships only with full Xcode.
 final class PictureSwapModel: ObservableObject {
@@ -390,7 +390,7 @@ private extension String {
 
 enum PictureSwapTests {
     static func run() {
-        let c = SelfTest.check
+        let c = Bunn.check
         c(Pairing.normalize("k7qm4-zp2rx") == "K7QM4ZP2RX", "pictureswap code cleanup")
         c(Pairing.normalize(" K7QM4 ZP2RX ") == "K7QM4ZP2RX", "pictureswap code spaces")
         c(Pairing.normalize("K7QM4") == nil, "pictureswap code too short")
@@ -421,7 +421,7 @@ enum PictureSwapTests {
 
     /// Writes the real pairing file, so it is backed up first and restored afterwards.
     static func pairingFileChecks() {
-        let c = SelfTest.check
+        let c = Bunn.check
         let file = WidgetFeed.folder.appendingPathComponent("pictureswap.json")
         let backup = try? Data(contentsOf: file)
         defer {

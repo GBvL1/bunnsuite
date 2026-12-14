@@ -2,6 +2,7 @@ import SwiftUI
 import EventKit
 import CoreLocation
 import WidgetKit
+import BunnSDK
 
 /// Forecast at an event's start.
 struct EventWeather: Equatable {

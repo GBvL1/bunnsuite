@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import BunnSDK
 
 func isDaylight(_ t: Date, _ f: Forecast, _ tz: TimeZone) -> Bool {
     var cal = Calendar.current; cal.timeZone = tz

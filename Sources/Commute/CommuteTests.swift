@@ -1,12 +1,12 @@
 import Foundation
-@testable import BunnKit
+import BunnSDK
 
 enum CommuteTests {
     private static func json(_ s: String) -> Any { try! JSONSerialization.jsonObject(with: Data(s.utf8)) }
     private static func obj(_ s: String) -> [String: Any] { json(s) as! [String: Any] }
 
     static func run() {
-        let check = SelfTest.check
+        let check = Bunn.check
 
         // SL: local Stockholm time (CET = UTC+1), delay from expected vs scheduled, cancelled state.
         let sl = SLProvider.parseDepartures(obj("""

@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// The calendar's row in the menu bar panel, built like `ClockPeekRow`. Quiet (one line) until an event is running or
 /// under two hours away, then a card with the countdown, the place with its forecast and a Join button. Nothing

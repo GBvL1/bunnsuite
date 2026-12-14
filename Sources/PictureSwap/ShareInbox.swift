@@ -1,6 +1,6 @@
 import SwiftUI
 import WidgetKit
-@testable import BunnKit
+import BunnSDK
 
 /// The partner's latest photo, shared by the Bunnshare tab and the menu bar (row and unread dot).
 /// Checks when something asks (window shown, pop-up opened) and otherwise about hourly through a
@@ -26,7 +26,7 @@ final class ShareInbox {
             theirs = p
             theirImage = NSImage(data: p.jpeg)
             if !p.name.isEmpty { Pairing.partnerName = p.name }
-            if let z = p.zone, TimeZone(identifier: z) != nil { Pairing.partnerZone = z; ClockStore.shared.publish() }
+            if let z = p.zone, TimeZone(identifier: z) != nil { Pairing.partnerZone = z; Bunn.host.partnerZoneChanged() }
             if changed { WidgetCenter.shared.reloadAllTimelines() } // the widget may still show an older one
             unread = p.sent != nil && p.sent != Pairing.seenSent
         case .none:
@@ -68,7 +68,7 @@ final class ShareInbox {
 struct SharePeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
 
     var body: some View {
         let inbox = ShareInbox.shared

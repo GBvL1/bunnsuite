@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// How far apart the models are, over now + the next 6 hours.
 enum Confidence {

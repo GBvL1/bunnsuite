@@ -1,17 +1,17 @@
 import SwiftUI
 
 /// Springs shared by the playful controls. Reduce Motion drops the bounce and squish.
-func bunnySpring(_ reduce: Bool) -> Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.35) }
+public func bunnySpring(_ reduce: Bool) -> Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.35) }
 
 /// Chunky pill switch. The knob slides with a bounce, squishes while pressed and grows tiny ears when on.
-struct BunnyToggle: View {
-    @Binding var isOn: Bool
-    var title: String? = nil
-    var subtitle: String? = nil
-    var enabled = true
+public struct BunnyToggle: View {
+    @Binding public var isOn: Bool
+    public var title: String? = nil
+    public var subtitle: String? = nil
+    public var enabled = true
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    var body: some View {
+    public var body: some View {
         Button { isOn.toggle() } label: {
             HStack(spacing: 12) {
                 if let title {
@@ -68,17 +68,20 @@ struct BunnyToggle: View {
                 .overlay(Capsule().fill(Palette.blush.opacity(0.8)).frame(width: 1.8, height: 5.5))
         }
     }
+    public init(isOn: Binding<Bool>, title: String? = nil, subtitle: String? = nil, enabled: Bool = true) {
+        self._isOn = isOn; self.title = title; self.subtitle = subtitle; self.enabled = enabled
+    }
 }
 
 /// Sliding selector: a gold pill glides under the chosen option.
-struct BunnyChips<ID: Hashable>: View {
-    var options: [(id: ID, label: String)]
-    @Binding var selection: ID
+public struct BunnyChips<ID: Hashable>: View {
+    public var options: [(id: ID, label: String)]
+    @Binding public var selection: ID
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.bunnyInk) private var ink
 
-    var body: some View {
+    public var body: some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.id) { o in
                 Button { withAnimation(bunnySpring(reduce)) { selection = o.id } } label: {
@@ -98,15 +101,17 @@ struct BunnyChips<ID: Hashable>: View {
         .background(Capsule().fill(ink.opacity(0.09)))
         .fixedSize()
     }
+    public init(options: [(id: ID, label: String)], selection: Binding<ID>) { self.options = options; self._selection = selection }
 }
 
 /// Soft pill button that dips when pressed. `prominent` is the one gold main action on a screen.
-struct BunnyButtonStyle: ButtonStyle {
-    var destructive = false
-    var prominent = false
+public struct BunnyButtonStyle: ButtonStyle {
+    public var destructive = false
+    public var prominent = false
+    public init(destructive: Bool = false, prominent: Bool = false) { self.destructive = destructive; self.prominent = prominent }
     @Environment(\.isEnabled) private var enabled
     @Environment(\.bunnyInk) private var ink
-    func makeBody(configuration: Configuration) -> some View {
+    public func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
         configuration.label
             .font(.system(size: 13, weight: .semibold, design: .rounded))
@@ -125,17 +130,17 @@ struct BunnyButtonStyle: ButtonStyle {
 }
 
 /// Text field in the same soft glass as the buttons, with a gold ring while typing.
-struct BunnyField: View {
-    var placeholder: String
-    @Binding var text: String
-    var mono = false
-    var centered = false
-    var autofocus = false
-    var onSubmit: () -> Void = {}
+public struct BunnyField: View {
+    public var placeholder: String
+    @Binding public var text: String
+    public var mono = false
+    public var centered = false
+    public var autofocus = false
+    public var onSubmit: () -> Void = {}
     @FocusState private var focused: Bool
     @Environment(\.bunnyInk) private var ink
 
-    var body: some View {
+    public var body: some View {
         TextField(placeholder, text: $text)
             .textFieldStyle(.plain)
             .font(mono ? .system(size: 15, weight: .medium, design: .monospaced) : .system(size: 13, weight: .medium, design: .rounded))
@@ -149,15 +154,18 @@ struct BunnyField: View {
             .onAppear { if autofocus { focused = true } }
             .onSubmit(onSubmit)
     }
+    public init(placeholder: String, text: Binding<String>, mono: Bool = false, centered: Bool = false, autofocus: Bool = false, onSubmit: @escaping () -> Void = {}) {
+        self.placeholder = placeholder; self._text = text; self.mono = mono; self.centered = centered; self.autofocus = autofocus; self.onSubmit = onSubmit
+    }
 }
 
 /// Round icon button in the same soft glass and spring as `BunnyButtonStyle`.
-struct BunnyIconStyle: ButtonStyle {
-    var size: CGFloat = 28
-    var prominent = false
+public struct BunnyIconStyle: ButtonStyle {
+    public var size: CGFloat = 28
+    public var prominent = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.bunnyInk) private var ink
-    func makeBody(configuration c: Configuration) -> some View {
+    public func makeBody(configuration c: Configuration) -> some View {
         c.label
             .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
             .foregroundStyle(prominent ? Palette.navy : ink.opacity(0.92))
@@ -168,12 +176,14 @@ struct BunnyIconStyle: ButtonStyle {
             .opacity(enabled ? 1 : 0.4)
             .animation(.spring(duration: 0.25, bounce: 0.3), value: c.isPressed)
     }
+    public init(size: CGFloat = 28, prominent: Bool = false) { self.size = size; self.prominent = prominent }
 }
 
 /// Press feedback that also tells children (the toggle knob) they are pressed.
-struct PressStyle: ButtonStyle {
-    var scale = 0.96
-    func makeBody(configuration: Configuration) -> some View {
+public struct PressStyle: ButtonStyle {
+    public var scale = 0.96
+    public init(scale: Double = 0.96) { self.scale = scale }
+    public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.bunnyPressed, configuration.isPressed)
             .scaleEffect(configuration.isPressed ? scale : 1)
@@ -184,7 +194,7 @@ struct PressStyle: ButtonStyle {
 private struct PressedKey: EnvironmentKey { static let defaultValue = false }
 private struct InkKey: EnvironmentKey { static let defaultValue = Color.white }
 extension EnvironmentValues {
-    var bunnyPressed: Bool { get { self[PressedKey.self] } set { self[PressedKey.self] = newValue } }
+    public var bunnyPressed: Bool { get { self[PressedKey.self] } set { self[PressedKey.self] = newValue } }
     /// The text/glass colour the bunny controls draw in. White on the suite's navy pages; Bunnweather passes its sky's ink.
-    var bunnyInk: Color { get { self[InkKey.self] } set { self[InkKey.self] = newValue } }
+    public var bunnyInk: Color { get { self[InkKey.self] } set { self[InkKey.self] = newValue } }
 }

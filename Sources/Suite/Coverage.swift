@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Where each connected data source works, from probes run on 2026-12-10 (see docs/coverage-notes.md).
 /// Edit here when a provider's reach changes.

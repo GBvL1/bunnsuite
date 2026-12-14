@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// The theme a place should wear right now. `BUNN_PREVIEW=night-snow` forces one for design checks.
 struct Mood: Equatable {
@@ -21,53 +22,6 @@ struct Mood: Equatable {
 
     var palette: Palette { .make(time, condition) }
     var isDay: Bool { time != .night }
-}
-
-func clock(_ d: Date?, _ tz: TimeZone, _ format: String = "HH:mm") -> String {
-    guard let d else { return "–" }
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.timeZone = tz
-    f.dateFormat = format
-    return f.string(from: d)
-}
-
-extension Font {
-    static func serif(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .serif)
-    }
-}
-
-struct Hairline: View {
-    var color: Color
-    var body: some View { Rectangle().fill(color.opacity(0.14)).frame(height: 0.5) }
-}
-
-/// Glass card with a plain serif title.
-struct Card<Content: View>: View {
-    var title: String
-    var symbol: String
-    var palette: Palette
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: symbol)
-                .lineLimit(1).minimumScaleFactor(0.75)
-                .font(.serif(13.5, .medium))
-                .foregroundStyle(palette.inkSoft)
-            content
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-            shape.fill(.ultraThinMaterial.opacity(0.35))
-            shape.fill(palette.glass)
-            shape.strokeBorder(palette.ink.opacity(0.1), lineWidth: 0.5)
-        }
-        .environment(\.colorScheme, palette.isLight ? .light : .dark)
-    }
 }
 
 /// The label for a pop-up menu, drawn as one of the suite's soft glass pills (the system menu button is a bare square).

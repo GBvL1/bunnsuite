@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+import BunnSDK
 
 /// Writes the selected place's next hours for the desktop widget and asks WidgetKit to reload.
 /// The widget walks through these hours on its own, so it stays roughly right while the app is closed.

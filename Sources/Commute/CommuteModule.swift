@@ -1,6 +1,6 @@
 import SwiftUI
 import UserNotifications
-@testable import BunnKit
+import BunnSDK
 
 /// Bunntravel as a downloadable app: everything the core needs from it, behind `SuiteModule`.
 @MainActor final class CommuteModule: SuiteModule {
@@ -16,6 +16,10 @@ import UserNotifications
     func stop() { CommuteBackground.cancel(); CommuteAlerts.cancelAll() }
     func handle(url: URL) {}
     func runTests(_ check: (Bool, String) -> Void) {
+        // Exercises the SDK across the library boundary (layout of its views and palette), the part an SDK update could break.
+        let pal = Palette.make(.night, .clear)
+        let img = ImageRenderer(content: Card(title: "x", symbol: "star", palette: pal) { BunnyView(pose: .leap, wear: [.tuxedo]).frame(width: 40, height: 48) }.frame(width: 200, height: 120)).nsImage
+        check(img != nil && pal.isLight == false, "\(id): SDK views render")
         CommuteTests.run()
         let today0 = Calendar.current.startOfDay(for: Date())
         func hr(_ h: Int, _ sym: String) -> WidgetFeed.Hour { .init(time: today0.addingTimeInterval(Double(h) * 3600), temp: 5, symbol: sym, label: "", isDay: true, high: 6, low: 2) }

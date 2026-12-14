@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Gradient tile standing in for an app icon.
 private struct AppTile: View {

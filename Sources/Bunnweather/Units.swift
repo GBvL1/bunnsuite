@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Display units. Data is always °C and m/s; conversion happens only at the edge.
 enum Units {

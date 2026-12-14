@@ -1,11 +1,12 @@
 import SwiftUI
 import AppKit
+import BunnSDK
 
 /// The apps that ship inside Bunnsuite. Everything else is a downloaded `SuiteModule` (see Modules.swift).
 enum SuiteApp: String, CaseIterable, Identifiable {
     case weather, planner, clock
     var id: String { rawValue }
-    static let key = "suiteApp"
+    static let key = Bunn.appKey
 
     var title: String {
         switch self {
@@ -37,30 +38,6 @@ enum Suite {
     @MainActor static func symbol(_ id: String) -> String { SuiteApp(rawValue: id)?.symbol ?? ModuleRegistry.shared.module(id)?.symbol ?? "app" }
     /// The lowercased host of a `bunnsuite://` link, nil for any other URL.
     static func host(_ url: URL) -> String? { url.scheme == "bunnsuite" ? url.host?.lowercased() : nil }
-}
-
-/// True while a Bunnsuite window can actually be seen. Clock and Commute stop their work when it is false,
-/// so a hidden or covered window costs nothing.
-@MainActor @Observable
-final class SuiteVisibility {
-    private(set) var visible = true
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
-
-    init() {
-        let nc = NotificationCenter.default
-        for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
-                     NSWindow.didDeminiaturizeNotification, NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
-            tokens.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.update() }
-            })
-        }
-    }
-
-    private func update() {
-        // The menu bar popover is a window too; only a window that can be main counts.
-        let now = !NSApp.isHidden && NSApp.windows.contains { $0.canBecomeMain && $0.occlusionState.contains(.visible) && !$0.isMiniaturized }
-        if now != visible { visible = now }
-    }
 }
 
 /// Saved order of the apps in the rail. Unknown or missing apps are dropped or appended, so a new app never vanishes.

@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Bunny-themed city silhouettes drawn faintly behind the hero: a signature landmark (some cities) over a
 /// block of buildings in the local style. Cities live in Cities.swift.

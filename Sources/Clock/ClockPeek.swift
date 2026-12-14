@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// One row in the menu bar panel while something counts down: a timer, a focus round, or an alarm within the hour.
 /// It shows nothing otherwise, never polls (`Text(timerInterval:)` counts by itself), and a click opens its tab.

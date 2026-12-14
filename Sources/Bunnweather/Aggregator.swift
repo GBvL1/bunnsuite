@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 enum Aggregator {
     static func avg(_ values: [Double]) -> Avg? {

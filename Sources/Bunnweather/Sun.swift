@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// NOAA sunrise/sunset approximation (±2 min), so day/night never depends on one provider being up.
 enum Sun {

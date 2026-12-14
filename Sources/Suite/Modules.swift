@@ -1,43 +1,34 @@
 import SwiftUI
 import Darwin
-
-/// An app the store downloads (Bunntravel, Bunnshare, later ones). Its dylib exports `bunnModule`,
-/// a C function returning a retained instance of a class that conforms to this.
-/// shortcut: plugins use @testable import BunnKit, upgrade to a public API if third parties ever write apps.
-@MainActor protocol SuiteModule: AnyObject {
-    /// Rail id, `bunnsuite://<id>` host and catalog id. Keeps the old SuiteApp raw value so saved data and links still work.
-    var id: String { get }
-    var title: String { get }
-    var symbol: String { get }
-    func root() -> AnyView
-    /// Row in the menu bar pop-up; nil when the app has nothing to say.
-    func peekRow(_ palette: Palette) -> AnyView?
-    /// Mark in the menu bar label (a problem on the pinned trip, an unread photo); nil when quiet.
-    func labelMark() -> AnyView?
-    func settingsCard(_ palette: Palette) -> AnyView?
-    /// Once after loading: plan background work, refresh feeds. Never prompts.
-    func launch() async
-    /// The menu bar pop-up opened.
-    func menuOpened()
-    /// Removed in the store: stop timers, alerts and network until the next launch.
-    func stop()
-    func handle(url: URL)
-    func runTests(_ check: (Bool, String) -> Void)
-}
+import BunnSDK
 
 /// What sits next to a plugin's dylib. Written by scripts/apps.sh.
 struct ModuleManifest: Codable, Equatable {
     var id: String
     var version: String
-    /// CoreBuild.id of the core the dylib was built against. Any other core would crash it, so it is not loaded.
+    /// "sdk<major>"; kept so a 0.7 app, whose decoder requires the field, can still read the file.
     var coreBuild: String
+    /// BunnSDK version the dylib was built against ("1.0"). Nil = built against a specific core (0.7 era): can't load.
+    var sdk: String?
+}
+
+/// Which SDK versions this Bunnsuite runs: same major, and the app's minor not above ours. See docs/sdk.md.
+enum SDKVersion {
+    static func accepts(_ app: String?, running: String = Bunn.sdkVersion) -> Bool {
+        guard let app, let a = parts(app), let r = parts(running) else { return false }
+        return a.0 == r.0 && a.1 <= r.1
+    }
+    private static func parts(_ v: String) -> (Int, Int)? {
+        let p = v.split(separator: ".").compactMap { Int($0) }
+        return p.count == 2 ? (p[0], p[1]) : nil
+    }
 }
 
 enum ModuleError: LocalizedError {
     case wrongCore, openFailed(String), noEntry, notAModule
     var errorDescription: String? {
         switch self {
-        case .wrongCore: "Built for another Bunnsuite version."
+        case .wrongCore: "Needs a newer or older Bunnsuite."
         case .openFailed(let s): "Could not open it: \(s)"
         case .noEntry, .notAModule: "This isn't a Bunnsuite app."
         }
@@ -53,7 +44,7 @@ enum ModuleLoader {
 
     /// Checks the core build before dlopen: a mismatched dylib must never be mapped.
     @MainActor static func load(dir: URL) throws -> any SuiteModule {
-        guard let m = manifest(in: dir), m.coreBuild == CoreBuild.id else { throw ModuleError.wrongCore }
+        guard let m = manifest(in: dir), SDKVersion.accepts(m.sdk) else { throw ModuleError.wrongCore }
         guard let h = dlopen(dir.appending(path: dylib).path, RTLD_NOW | RTLD_LOCAL) else {
             throw ModuleError.openFailed(dlerror().map { String(cString: $0) } ?? "unknown")
         }

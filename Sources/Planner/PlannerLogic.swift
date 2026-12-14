@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// One calendar event, copied out of EventKit so the logic and the views stay plain values.
 struct PlannerEvent: Identifiable, Equatable {

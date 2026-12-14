@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// A forecast as a picture to share: the bunny in today's outfit, the place, the temperature and the verdict.
 struct WeatherShareCard: View, Transferable {

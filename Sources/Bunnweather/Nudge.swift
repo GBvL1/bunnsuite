@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import BunnSDK
 
 /// Opt-in "rain is coming" notification for the selected place.
 enum Nudge {

@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Three bunnies living on a hill at the foot of the window. Click one to make it hop.
 struct BunnyMeadow: View {

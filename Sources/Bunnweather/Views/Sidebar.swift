@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// Trip forecast, behind one icon in the weather sidebar.
 struct TripPanel: View {

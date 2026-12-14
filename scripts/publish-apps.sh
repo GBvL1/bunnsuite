@@ -30,4 +30,4 @@ json.dump({"schema": 1, "apps": sorted(apps, key=lambda a: (a["id"], a["coreBuil
 print(f"catalog: {len(apps)} entries ({len(new['apps'])} new or replaced)")
 PY
 git -C "$PAGES" add -A
-git -C "$PAGES" commit -q -m "Store: apps for core $(cat .build/core-build.txt)" && echo "Committed on gh-pages. Push: git -C $PAGES push origin gh-pages" || echo "Nothing new to publish."
+git -C "$PAGES" commit -q -m "Store: apps built for SDK $(cat .build/sdk-version.txt)" && echo "Committed on gh-pages. Push: git -C $PAGES push origin gh-pages" || echo "Nothing new to publish."

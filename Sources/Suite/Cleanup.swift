@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import UserNotifications
+import BunnSDK
 
 /// Moving things to the Trash and unregistering widgets, shared by the upgrade cleanup and the uninstaller.
 /// Everything goes to the Trash, never `rm`, so it can be put back.

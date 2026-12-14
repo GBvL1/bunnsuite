@@ -3,6 +3,7 @@ import Network
 import CryptoKit
 import AppKit
 import Security
+import BunnSDK
 
 /// Direct Google Calendar, an optional source next to Apple Calendar (Settings picks one). OAuth for installed apps:
 /// loopback redirect + PKCE, refresh token in the Keychain. The client ID comes from the build (`scripts/google.env`,

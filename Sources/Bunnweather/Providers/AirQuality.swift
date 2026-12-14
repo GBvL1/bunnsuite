@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Open-Meteo air quality (Copernicus model). A single source, so it is not averaged. Pollen exists for Europe only.
 struct AirQuality {

@@ -1,0 +1,559 @@
+import AppKit
+import CommonCrypto
+import CryptoKit
+import Foundation
+import ImageIO
+import Swift
+import SwiftUI
+import UniformTypeIdentifiers
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+public struct BunnPlace : Swift::Equatable, Swift::Sendable {
+  public var id: Swift::String
+  public var name: Swift::String
+  public var lat: Swift::Double
+  public var lon: Swift::Double
+  public init(id: Swift::String, name: Swift::String, lat: Swift::Double, lon: Swift::Double)
+  public static func == (a: BunnSDK::BunnPlace, b: BunnSDK::BunnPlace) -> Swift::Bool
+}
+@_Concurrency::MainActor public protocol SuiteHost : AnyObject {
+  @_Concurrency::MainActor var here: BunnSDK::BunnPlace? { get }
+  @_Concurrency::MainActor var walkWear: [BunnSDK::BunnyAccessory] { get }
+  @_Concurrency::MainActor func addTimer(_ seconds: Foundation::TimeInterval, label: Swift::String)
+  @_Concurrency::MainActor func partnerZoneChanged()
+}
+public enum Bunn {
+  public static let sdkVersion: Swift::String
+  public static let appKey: Swift::String
+  @_Concurrency::MainActor public static var host: (any BunnSDK::SuiteHost)!
+  nonisolated(unsafe) public static var check: (_ ok: Swift::Bool, _ what: Swift::String) -> Swift::Void
+}
+public enum BunnyPose {
+  case sit, leap, sleep
+  public static func == (a: BunnSDK::BunnyPose, b: BunnSDK::BunnyPose) -> Swift::Bool
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+public enum BunnyAccessory {
+  case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath
+  public static func == (a: BunnSDK::BunnyAccessory, b: BunnSDK::BunnyAccessory) -> Swift::Bool
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+public enum Breed : Swift::Int, Swift::CaseIterable {
+  case white, fawn, dutch, lop, grey, brown, blackTan
+  public static func of(_ id: Swift::String) -> BunnSDK::Breed
+  public var fur: SwiftUICore::Color {
+    get
+  }
+  public var dark: Swift::Bool {
+    get
+  }
+  public init?(rawValue: Swift::Int)
+  public typealias AllCases = [BunnSDK::Breed]
+  public typealias RawValue = Swift::Int
+  nonisolated public static var allCases: [BunnSDK::Breed] {
+    get
+  }
+  public var rawValue: Swift::Int {
+    get
+  }
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyView : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var breed: BunnSDK::Breed
+  @_Concurrency::MainActor @preconcurrency public var pose: BunnSDK::BunnyPose
+  @_Concurrency::MainActor @preconcurrency public var wear: [BunnSDK::BunnyAccessory]
+  @_Concurrency::MainActor @preconcurrency public var earTwitch: Swift::Double
+  @_Concurrency::MainActor @preconcurrency public var stretch: Swift::Double
+  @_Concurrency::MainActor @preconcurrency public var facingLeft: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public var earDroop: Swift::Double
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(breed: BunnSDK::Breed = .white, pose: BunnSDK::BunnyPose = .sit, wear: [BunnSDK::BunnyAccessory] = [], earTwitch: Swift::Double = 0, stretch: Swift::Double = 0, facingLeft: Swift::Bool = false, earDroop: Swift::Double = 0)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK9BunnyViewV4bodyQrvp", 0) __
+}
+public func bunnySpring(_ reduce: Swift::Bool) -> SwiftUICore::Animation?
+@_Concurrency::MainActor @preconcurrency public struct BunnyToggle : SwiftUICore::View {
+  @SwiftUICore::Binding @_projectedValueProperty($isOn) @_Concurrency::MainActor @preconcurrency public var isOn: Swift::Bool {
+    get
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating set
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating _modify
+  }
+  @_Concurrency::MainActor @preconcurrency public var $isOn: SwiftUICore::Binding<Swift::Bool> {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public var title: Swift::String?
+  @_Concurrency::MainActor @preconcurrency public var subtitle: Swift::String?
+  @_Concurrency::MainActor @preconcurrency public var enabled: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(isOn: SwiftUICore::Binding<Swift::Bool>, title: Swift::String? = nil, subtitle: Swift::String? = nil, enabled: Swift::Bool = true)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK11BunnyToggleV4bodyQrvp", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyChips<ID> : SwiftUICore::View where ID : Swift::Hashable {
+  @_Concurrency::MainActor @preconcurrency public var options: [(id: ID, label: Swift::String)]
+  @SwiftUICore::Binding @_projectedValueProperty($selection) @_Concurrency::MainActor @preconcurrency public var selection: ID {
+    get
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating set
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating _modify
+  }
+  @_Concurrency::MainActor @preconcurrency public var $selection: SwiftUICore::Binding<ID> {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(options: [(id: ID, label: Swift::String)], selection: SwiftUICore::Binding<ID>)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK10BunnyChipsV4bodyQrvp", 0) __<ID>
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyButtonStyle : SwiftUI::ButtonStyle {
+  @_Concurrency::MainActor @preconcurrency public var destructive: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public var prominent: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public init(destructive: Swift::Bool = false, prominent: Swift::Bool = false)
+  @_Concurrency::MainActor @preconcurrency public func makeBody(configuration: BunnSDK::BunnyButtonStyle.SwiftUI::Configuration) -> some SwiftUICore::View
+  
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK16BunnyButtonStyleV8makeBody13configurationQr7SwiftUI0dE13ConfigurationV_tF", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyField : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var placeholder: Swift::String
+  @SwiftUICore::Binding @_projectedValueProperty($text) @_Concurrency::MainActor @preconcurrency public var text: Swift::String {
+    get
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating set
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating _modify
+  }
+  @_Concurrency::MainActor @preconcurrency public var $text: SwiftUICore::Binding<Swift::String> {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public var mono: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public var centered: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public var autofocus: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public var onSubmit: () -> Swift::Void
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(placeholder: Swift::String, text: SwiftUICore::Binding<Swift::String>, mono: Swift::Bool = false, centered: Swift::Bool = false, autofocus: Swift::Bool = false, onSubmit: @escaping () -> Swift::Void = {})
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK10BunnyFieldV4bodyQrvp", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyIconStyle : SwiftUI::ButtonStyle {
+  @_Concurrency::MainActor @preconcurrency public var size: CoreFoundation::CGFloat
+  @_Concurrency::MainActor @preconcurrency public var prominent: Swift::Bool
+  @_Concurrency::MainActor @preconcurrency public func makeBody(configuration c: BunnSDK::BunnyIconStyle.SwiftUI::Configuration) -> some SwiftUICore::View
+  
+  @_Concurrency::MainActor @preconcurrency public init(size: CoreFoundation::CGFloat = 28, prominent: Swift::Bool = false)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK14BunnyIconStyleV8makeBody13configurationQr7SwiftUI06ButtonE13ConfigurationV_tF", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct PressStyle : SwiftUI::ButtonStyle {
+  @_Concurrency::MainActor @preconcurrency public var scale: Swift::Double
+  @_Concurrency::MainActor @preconcurrency public init(scale: Swift::Double = 0.96)
+  @_Concurrency::MainActor @preconcurrency public func makeBody(configuration: BunnSDK::PressStyle.SwiftUI::Configuration) -> some SwiftUICore::View
+  
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK10PressStyleV8makeBody13configurationQr7SwiftUI06ButtonD13ConfigurationV_tF", 0) __
+}
+extension SwiftUICore::EnvironmentValues {
+  public var bunnyPressed: Swift::Bool {
+    get
+    set
+  }
+  public var bunnyInk: SwiftUICore::Color {
+    get
+    set
+  }
+}
+public enum Condition : Swift::String, Swift::CaseIterable, Swift::Codable {
+  case clear, partlyCloudy, cloudy, rain, snow, fog, storm
+  public init(wmo code: Swift::Int)
+  public func symbol(isDay: Swift::Bool) -> Swift::String
+  public var label: Swift::String {
+    get
+  }
+  public init?(rawValue: Swift::String)
+  public typealias AllCases = [BunnSDK::Condition]
+  public typealias RawValue = Swift::String
+  nonisolated public static var allCases: [BunnSDK::Condition] {
+    get
+  }
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public enum ProviderError : Swift::Error {
+  case notCovered, badResponse(Swift::Int), badData
+}
+public enum HTTP {
+  public static func json(_ url: Foundation::URL) async throws -> [Swift::String : Any]
+  public static func data(_ url: Foundation::URL) async throws -> Foundation::Data
+  public static let iso: Foundation::ISO8601DateFormatter
+}
+@_Concurrency::MainActor @preconcurrency public struct SettingsNote : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var text: Swift::String
+  @_Concurrency::MainActor @preconcurrency public var palette: BunnSDK::Palette
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(text: Swift::String, palette: BunnSDK::Palette)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK12SettingsNoteV4bodyQrvp", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct SettingsRow<C> : SwiftUICore::View where C : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var title: Swift::String
+  @_Concurrency::MainActor @preconcurrency public var control: C
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(title: Swift::String, @SwiftUICore::ViewBuilder control: () -> C)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK11SettingsRowV4bodyQrvp", 0) __<C>
+}
+public func clock(_ d: Foundation::Date?, _ tz: Foundation::TimeZone, _ format: Swift::String = "HH:mm") -> Swift::String
+extension SwiftUICore::Font {
+  public static func serif(_ size: CoreFoundation::CGFloat, _ weight: SwiftUICore::Font.SwiftUICore::Weight = .regular) -> SwiftUICore::Font
+}
+@_Concurrency::MainActor @preconcurrency public struct Hairline : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var color: SwiftUICore::Color
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(color: SwiftUICore::Color)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK8HairlineV4bodyQrvp", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct Card<Content> : SwiftUICore::View where Content : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var title: Swift::String
+  @_Concurrency::MainActor @preconcurrency public var symbol: Swift::String
+  @_Concurrency::MainActor @preconcurrency public var palette: BunnSDK::Palette
+  @_Concurrency::MainActor @preconcurrency public var content: Content
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(title: Swift::String, symbol: Swift::String, palette: BunnSDK::Palette, @SwiftUICore::ViewBuilder content: () -> Content)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK4CardV4bodyQrvp", 0) __<Content>
+}
+@_Concurrency::MainActor public protocol SuiteModule : AnyObject {
+  @_Concurrency::MainActor var id: Swift::String { get }
+  @_Concurrency::MainActor var title: Swift::String { get }
+  @_Concurrency::MainActor var symbol: Swift::String { get }
+  @_Concurrency::MainActor func root() -> SwiftUICore::AnyView
+  @_Concurrency::MainActor func peekRow(_ palette: BunnSDK::Palette) -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor func labelMark() -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor func settingsCard(_ palette: BunnSDK::Palette) -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor func launch() async
+  @_Concurrency::MainActor func menuOpened()
+  @_Concurrency::MainActor func stop()
+  @_Concurrency::MainActor func handle(url: Foundation::URL)
+  @_Concurrency::MainActor func runTests(_ check: (Swift::Bool, Swift::String) -> Swift::Void)
+}
+@_Concurrency::MainActor final public class SuiteVisibility {
+  @_Concurrency::MainActor final public var visible: Swift::Bool {
+    get
+  }
+  @_Concurrency::MainActor public init()
+  @objc deinit
+}
+extension BunnSDK::SuiteVisibility : nonisolated Observation::Observable {
+}
+public enum TimeOfDay : Swift::String, Swift::CaseIterable {
+  case dawn, day, dusk, night
+  public static func at(_ now: Foundation::Date, sunrise: Foundation::Date?, sunset: Foundation::Date?) -> BunnSDK::TimeOfDay
+  public init?(rawValue: Swift::String)
+  public typealias AllCases = [BunnSDK::TimeOfDay]
+  public typealias RawValue = Swift::String
+  nonisolated public static var allCases: [BunnSDK::TimeOfDay] {
+    get
+  }
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public struct Palette : Swift::Equatable {
+  public var top: SwiftUICore::Color
+  public var bottom: SwiftUICore::Color
+  public var ink: SwiftUICore::Color
+  public var inkSoft: SwiftUICore::Color
+  public var glass: SwiftUICore::Color
+  public var accent: SwiftUICore::Color
+  public var cream: SwiftUICore::Color
+  public var stars: Swift::Bool
+  public var isLight: Swift::Bool
+  public static let creamBase: SwiftUICore::Color
+  public static let navy: SwiftUICore::Color
+  public static let burgundy: SwiftUICore::Color
+  public static let gold: SwiftUICore::Color
+  public static let blush: SwiftUICore::Color
+  public static func make(_ time: BunnSDK::TimeOfDay, _ cond: BunnSDK::Condition) -> BunnSDK::Palette
+  public init(top: SwiftUICore::Color, bottom: SwiftUICore::Color, ink: SwiftUICore::Color, inkSoft: SwiftUICore::Color, glass: SwiftUICore::Color, accent: SwiftUICore::Color, cream: SwiftUICore::Color, stars: Swift::Bool, isLight: Swift::Bool)
+  public static func == (a: BunnSDK::Palette, b: BunnSDK::Palette) -> Swift::Bool
+}
+extension SwiftUICore::Color {
+  public init(hex: Swift::UInt32)
+}
+extension AppKit::NSColor {
+  public static func hex(_ v: Swift::UInt32) -> AppKit::NSColor
+  public func mix(_ o: AppKit::NSColor, _ t: CoreFoundation::CGFloat) -> AppKit::NSColor
+  public var luminance: CoreFoundation::CGFloat {
+    get
+  }
+}
+public struct TravelFeed : Swift::Codable {
+  public struct Row : Swift::Codable, Swift::Equatable {
+    public var badge: Swift::String
+    public var symbol: Swift::String
+    public var title: Swift::String
+    public var when: Foundation::Date
+    public var end: Foundation::Date?
+    public var delay: Swift::Int
+    public var cancelled: Swift::Bool
+    public var platform: Swift::String?
+    public init(badge: Swift::String, symbol: Swift::String, title: Swift::String, when: Foundation::Date, end: Foundation::Date? = nil, delay: Swift::Int, cancelled: Swift::Bool, platform: Swift::String? = nil)
+    public static func == (a: BunnSDK::TravelFeed.BunnSDK::Row, b: BunnSDK::TravelFeed.BunnSDK::Row) -> Swift::Bool
+    public func encode(to encoder: any Swift::Encoder) throws
+    public init(from decoder: any Swift::Decoder) throws
+  }
+  public struct Section : Swift::Codable, Swift::Equatable {
+    public var title: Swift::String
+    public var symbol: Swift::String
+    public var rows: [BunnSDK::TravelFeed.BunnSDK::Row]
+    public init(title: Swift::String, symbol: Swift::String, rows: [BunnSDK::TravelFeed.BunnSDK::Row])
+    public static func == (a: BunnSDK::TravelFeed.BunnSDK::Section, b: BunnSDK::TravelFeed.BunnSDK::Section) -> Swift::Bool
+    public func encode(to encoder: any Swift::Encoder) throws
+    public init(from decoder: any Swift::Decoder) throws
+  }
+  public var updated: Foundation::Date
+  public var walkMin: Swift::Int
+  public var sections: [BunnSDK::TravelFeed.BunnSDK::Section]
+  public static var file: Foundation::URL {
+    get
+  }
+  public static func bunnyURL(_ name: Swift::String) -> Foundation::URL
+  public static func load() -> BunnSDK::TravelFeed?
+  public static func countdown(_ when: Foundation::Date, now: Foundation::Date = Date()) -> Swift::String
+  public init(updated: Foundation::Date, walkMin: Swift::Int, sections: [BunnSDK::TravelFeed.BunnSDK::Section])
+  public func encode(to encoder: any Swift::Encoder) throws
+  public init(from decoder: any Swift::Decoder) throws
+}
+extension BunnSDK::TravelFeed {
+  public struct Moment {
+    public enum Pose {
+      case sit, leap, sleep
+      public static func == (a: BunnSDK::TravelFeed.BunnSDK::Moment.BunnSDK::Pose, b: BunnSDK::TravelFeed.BunnSDK::Moment.BunnSDK::Pose) -> Swift::Bool
+      public func hash(into hasher: inout Swift::Hasher)
+      public var hashValue: Swift::Int {
+        get
+      }
+    }
+    public var row: BunnSDK::TravelFeed.BunnSDK::Row?
+    public var cancelled: BunnSDK::TravelFeed.BunnSDK::Row?
+    public var later: [BunnSDK::TravelFeed.BunnSDK::Row]
+    public var minutes: Swift::Int?
+    public var leaveIn: Swift::Int?
+    public var go: Swift::Bool
+    public var bad: Swift::Bool
+    public var sleeping: Swift::Bool
+    public var text: Swift::String
+    public var pose: BunnSDK::TravelFeed.BunnSDK::Moment.BunnSDK::Pose {
+      get
+    }
+    public var bunnyName: Swift::String {
+      get
+    }
+    public init(section: BunnSDK::TravelFeed.BunnSDK::Section, now: Foundation::Date = Date(), walkMin: Swift::Int)
+  }
+}
+public struct WidgetFeed : Swift::Codable {
+  public struct Hour : Swift::Codable {
+    public var time: Foundation::Date
+    public var temp: Swift::Double
+    public var symbol: Swift::String
+    public var label: Swift::String
+    public var isDay: Swift::Bool
+    public var high: Swift::Double
+    public var low: Swift::Double
+    public init(time: Foundation::Date, temp: Swift::Double, symbol: Swift::String, label: Swift::String, isDay: Swift::Bool, high: Swift::Double, low: Swift::Double)
+    public func encode(to encoder: any Swift::Encoder) throws
+    public init(from decoder: any Swift::Decoder) throws
+  }
+  public var place: Swift::String
+  public var fahrenheit: Swift::Bool
+  public var updated: Foundation::Date
+  public var verdict: Swift::String
+  public var hours: [BunnSDK::WidgetFeed.BunnSDK::Hour]
+  public struct Day : Swift::Codable {
+    public var date: Foundation::Date
+    public var symbol: Swift::String
+    public var high: Swift::Double
+    public var low: Swift::Double
+    public init(date: Foundation::Date, symbol: Swift::String, high: Swift::Double, low: Swift::Double)
+    public func encode(to encoder: any Swift::Encoder) throws
+    public init(from decoder: any Swift::Decoder) throws
+  }
+  public var days: [BunnSDK::WidgetFeed.BunnSDK::Day]?
+  public var rainFrom: Foundation::Date?
+  public var warning: Swift::Int?
+  public static var folder: Foundation::URL {
+    get
+  }
+  public static var file: Foundation::URL {
+    get
+  }
+  public static var bunny: Foundation::URL {
+    get
+  }
+  public static func load() -> BunnSDK::WidgetFeed?
+  public func deg(_ c: Swift::Double) -> Swift::String
+  public init(place: Swift::String, fahrenheit: Swift::Bool, updated: Foundation::Date, verdict: Swift::String, hours: [BunnSDK::WidgetFeed.BunnSDK::Hour], days: [BunnSDK::WidgetFeed.BunnSDK::Day]? = nil, rainFrom: Foundation::Date? = nil, warning: Swift::Int? = nil)
+  public func encode(to encoder: any Swift::Encoder) throws
+  public init(from decoder: any Swift::Decoder) throws
+}
+public struct EventFeed : Swift::Codable {
+  public struct Event : Swift::Codable, Swift::Equatable {
+    public var title: Swift::String
+    public var start: Foundation::Date
+    public var end: Foundation::Date
+    public var location: Swift::String?
+    public var hex: Swift::Int
+    public var symbol: Swift::String?
+    public var temp: Swift::Double?
+    public init(title: Swift::String, start: Foundation::Date, end: Foundation::Date, location: Swift::String? = nil, hex: Swift::Int, symbol: Swift::String? = nil, temp: Swift::Double? = nil)
+    public static func == (a: BunnSDK::EventFeed.BunnSDK::Event, b: BunnSDK::EventFeed.BunnSDK::Event) -> Swift::Bool
+    public func encode(to encoder: any Swift::Encoder) throws
+    public init(from decoder: any Swift::Decoder) throws
+  }
+  public var fahrenheit: Swift::Bool
+  public var updated: Foundation::Date
+  public var events: [BunnSDK::EventFeed.BunnSDK::Event]
+  public var allDay: [Swift::String]?
+  public static var file: Foundation::URL {
+    get
+  }
+  public static func load() -> BunnSDK::EventFeed?
+  public func nextLine(now: Foundation::Date = Date()) -> Swift::String?
+  public func deg(_ c: Swift::Double) -> Swift::String
+  public init(fahrenheit: Swift::Bool, updated: Foundation::Date, events: [BunnSDK::EventFeed.BunnSDK::Event], allDay: [Swift::String]? = nil)
+  public func encode(to encoder: any Swift::Encoder) throws
+  public init(from decoder: any Swift::Decoder) throws
+}
+public enum PictureSwapConfig {
+  public static let serverURL: Swift::String
+}
+public enum Pairing {
+  public static let alphabet: [Swift::String.Swift::Element]
+  public static let length: Swift::Int
+  public static var code: Swift::String? {
+    get
+  }
+  public static var me: Swift::String? {
+    get
+  }
+  public static var myName: Swift::String {
+    get
+    set
+  }
+  public static var partnerZone: Swift::String? {
+    get
+    set
+  }
+  public static var partnerName: Swift::String? {
+    get
+    set
+  }
+  public static var seenSent: Foundation::Date? {
+    get
+    set
+  }
+  public static var partner: Swift::String? {
+    get
+  }
+  public static func newCode() -> Swift::String
+  public static func display(_ code: Swift::String) -> Swift::String
+  public static func normalize(_ typed: Swift::String) -> Swift::String?
+  public struct Secrets {
+    public let room: Swift::String
+    public let key: CryptoKit::SymmetricKey
+    public init(room: Swift::String, key: CryptoKit::SymmetricKey)
+  }
+  public static func secrets(for code: Swift::String) -> BunnSDK::Pairing.BunnSDK::Secrets
+  public static func encrypt(_ data: Foundation::Data, with key: CryptoKit::SymmetricKey) throws -> Foundation::Data
+  public static func decrypt(_ data: Foundation::Data, with key: CryptoKit::SymmetricKey) throws -> Foundation::Data
+  public static func current() -> BunnSDK::Pairing.BunnSDK::Secrets?
+  public static func save(code: Swift::String, me: Swift::String, secrets: BunnSDK::Pairing.BunnSDK::Secrets? = nil)
+  public static func clear()
+  public enum Fetched {
+    case photo(BunnSDK::SharedPhoto), none, offline
+  }
+  public static func fetch(who: Swift::String) async -> BunnSDK::Pairing.BunnSDK::Fetched
+  public static func url(room: Swift::String, _ query: Swift::String) -> Foundation::URL
+}
+public struct SharedPhoto : Swift::Equatable {
+  public static let maxNote: Swift::Int, maxName: Swift::Int
+  public var jpeg: Foundation::Data
+  public var note: Swift::String
+  public var name: Swift::String
+  public var sent: Foundation::Date?
+  public var zone: Swift::String?
+  public func pack() -> Foundation::Data
+  public static func unpack(_ data: Foundation::Data) -> BunnSDK::SharedPhoto?
+  public init(jpeg: Foundation::Data, note: Swift::String = "", name: Swift::String = "", sent: Foundation::Date? = nil, zone: Swift::String? = nil)
+  public static func == (a: BunnSDK::SharedPhoto, b: BunnSDK::SharedPhoto) -> Swift::Bool
+}
+public enum ImageError : Foundation::LocalizedError {
+  case unreadable
+  public var errorDescription: Swift::String? {
+    get
+  }
+  public static func == (a: BunnSDK::ImageError, b: BunnSDK::ImageError) -> Swift::Bool
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+}
+public func downsample(_ source: ImageIO::CGImageSource, maxPixels: Swift::Int) -> CoreGraphics::CGImage?
+public func jpegData(from url: Foundation::URL, maxPixels: Swift::Int) throws -> Foundation::Data
+public func jpegData(from data: Foundation::Data, maxPixels: Swift::Int) throws -> Foundation::Data
+public struct PictureSwapUploadError : Foundation::LocalizedError {
+  public let message: Swift::String
+  public var errorDescription: Swift::String? {
+    get
+  }
+  public init(message: Swift::String)
+}
+public enum ShareUpload {
+  public static func send(_ packed: Foundation::Data) async throws
+}
+extension BunnSDK::BunnyPose : Swift::Equatable {}
+extension BunnSDK::BunnyPose : Swift::Hashable {}
+extension BunnSDK::BunnyAccessory : Swift::Equatable {}
+extension BunnSDK::BunnyAccessory : Swift::Hashable {}
+extension BunnSDK::Breed : Swift::Equatable {}
+extension BunnSDK::Breed : Swift::Hashable {}
+extension BunnSDK::Breed : Swift::RawRepresentable {}
+extension BunnSDK::BunnyView : Swift::Sendable {}
+extension BunnSDK::BunnyToggle : Swift::Sendable {}
+extension BunnSDK::BunnyChips : Swift::Sendable {}
+extension BunnSDK::BunnyButtonStyle : Swift::Sendable {}
+extension BunnSDK::BunnyField : Swift::Sendable {}
+extension BunnSDK::BunnyIconStyle : Swift::Sendable {}
+extension BunnSDK::PressStyle : Swift::Sendable {}
+extension BunnSDK::Condition : Swift::Equatable {}
+extension BunnSDK::Condition : Swift::Hashable {}
+extension BunnSDK::Condition : Swift::RawRepresentable {}
+extension BunnSDK::SettingsNote : Swift::Sendable {}
+extension BunnSDK::SettingsRow : Swift::Sendable {}
+extension BunnSDK::Hairline : Swift::Sendable {}
+extension BunnSDK::Card : Swift::Sendable {}
+extension BunnSDK::SuiteVisibility : Swift::Sendable {}
+extension BunnSDK::TimeOfDay : Swift::Equatable {}
+extension BunnSDK::TimeOfDay : Swift::Hashable {}
+extension BunnSDK::TimeOfDay : Swift::RawRepresentable {}
+extension BunnSDK::TravelFeed.BunnSDK::Moment.BunnSDK::Pose : Swift::Equatable {}
+extension BunnSDK::TravelFeed.BunnSDK::Moment.BunnSDK::Pose : Swift::Hashable {}
+extension BunnSDK::ImageError : Swift::Equatable {}
+extension BunnSDK::ImageError : Swift::Hashable {}

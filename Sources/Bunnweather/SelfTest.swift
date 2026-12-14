@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// `.build/Bunnsuite --selftest` — no XCTest without Xcode.
 enum SelfTest {
@@ -7,6 +8,7 @@ enum SelfTest {
     }
 
     static func run() {
+        Bunn.check = check
         check(Uninstall.leftovers.allSatisfy { $0.path.contains("app.bunnsuite") || $0.path.hasSuffix("Application Support/Bunnsuite") }, "uninstall only touches Bunnsuite's own folders")
         check(UpgradeNote.oldApps.keys.allSatisfy { $0 != "app.bunnsuite" }, "upgrade never targets itself")
         check(SourcePrefs.canSwitchOff(.gfs, []), "a source can go off while others remain")

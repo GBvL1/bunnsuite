@@ -1,5 +1,5 @@
 import Foundation
-@testable import BunnKit
+import BunnSDK
 
 // MARK: - Model
 

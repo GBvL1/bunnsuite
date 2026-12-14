@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// Rain over the next ~2 hours in 5-15 minute steps.
 /// MET Norway's radar nowcast where it covers the place, otherwise Open-Meteo's 15-minute precipitation.

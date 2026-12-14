@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// MET Norway (yr.no) locationforecast. No gusts or precip probability in this feed.
 enum MetNorway {

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import BunnSDK
 
 enum Radar {
     /// MET Norway's "nordic" map: Scandinavia, Finland, Denmark and the Baltic coast.

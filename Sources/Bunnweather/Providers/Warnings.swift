@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// An official weather warning for a place.
 struct WeatherWarning: Identifiable, Equatable {

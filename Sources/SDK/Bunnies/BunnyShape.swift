@@ -1,19 +1,19 @@
 import SwiftUI
 
-enum BunnyPose { case sit, leap, sleep }
-enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath }
+public enum BunnyPose { case sit, leap, sleep }
+public enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath }
 
 /// Coats, loosely after real rabbit breeds.
-enum Breed: Int, CaseIterable {
+public enum Breed: Int, CaseIterable {
     case white, fawn, dutch, lop, grey, brown, blackTan
 
     /// Stable per place (String.hashValue changes every launch, so use djb2).
-    static func of(_ id: String) -> Breed {
+    public static func of(_ id: String) -> Breed {
         let h = id.utf8.reduce(UInt32(5381)) { ($0 &* 33) &+ UInt32($1) }
         return allCases[Int(h % UInt32(allCases.count))]
     }
 
-    var fur: Color {
+    public var fur: Color {
         switch self {
         case .white, .dutch, .lop: Color(hex: 0xFBF6EE)
         case .fawn: Color(hex: 0xE8C796)
@@ -22,21 +22,21 @@ enum Breed: Int, CaseIterable {
         case .blackTan: Color(hex: 0x3B3436)
         }
     }
-    var dark: Bool { self == .blackTan || self == .dutch }
+    public var dark: Bool { self == .blackTan || self == .dutch }
 }
 
 /// A chibi bunny with a soft hand-drawn outline. Drawn in a 100×120 box: 100×100 bunny, 20 above for an umbrella.
 /// `earTwitch` 0…1 flicks one ear; `stretch` −1…1 squashes or stretches from the feet.
-struct BunnyView: View {
-    var breed: Breed = .white
-    var pose: BunnyPose = .sit
-    var wear: [BunnyAccessory] = []
-    var earTwitch: Double = 0
-    var stretch: Double = 0
-    var facingLeft = false
-    var earDroop: Double = 0   // 0 = both up, 0.5 = one flops, 1 = both (sitting only)
+public struct BunnyView: View {
+    public var breed: Breed = .white
+    public var pose: BunnyPose = .sit
+    public var wear: [BunnyAccessory] = []
+    public var earTwitch: Double = 0
+    public var stretch: Double = 0
+    public var facingLeft = false
+    public var earDroop: Double = 0   // 0 = both up, 0.5 = one flops, 1 = both (sitting only)
 
-    var body: some View {
+    public var body: some View {
         Canvas { ctx, size in
             let s = min(size.width / 100, size.height / 120)
             ctx.translateBy(x: (size.width - 100 * s) / 2, y: (size.height - 120 * s) / 2 + 20 * s)
@@ -49,6 +49,7 @@ struct BunnyView: View {
         .aspectRatio(100.0 / 120.0, contentMode: .fit)
         .accessibilityHidden(true)
     }
+    public init(breed: Breed = .white, pose: BunnyPose = .sit, wear: [BunnyAccessory] = [], earTwitch: Double = 0, stretch: Double = 0, facingLeft: Bool = false, earDroop: Double = 0) { self.breed = breed; self.pose = pose; self.wear = wear; self.earTwitch = earTwitch; self.stretch = stretch; self.facingLeft = facingLeft; self.earDroop = earDroop }
 }
 
 private let ink = Color(hex: 0x4A3428)

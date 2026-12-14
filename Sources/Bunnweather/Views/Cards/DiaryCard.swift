@@ -1,4 +1,5 @@
 import SwiftUI
+import BunnSDK
 
 /// The bunny's diary of weather firsts, newest first.
 struct DiaryCard: View {

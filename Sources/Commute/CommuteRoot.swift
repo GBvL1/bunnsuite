@@ -1,5 +1,5 @@
 import SwiftUI
-@testable import BunnKit
+import BunnSDK
 
 private let pal = Palette.make(.night, .clear)
 private let onTime = Color(hex: 0x8FD3A8), slight = Color(hex: 0xE8C468), late = Color(hex: 0xE87A72)
@@ -151,7 +151,7 @@ private struct UpNext: View {
                             } else if walk > 0, let li = leaveIn, li > 0, li < 60 {
                                 HStack(spacing: 8) {
                                     Text("Leave in \(li) min").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(pal.inkSoft)
-                                    Button("Remind me") { ClockStore.shared.add(Double(li * 60), label: "Leave for \(s.title)") }
+                                    Button("Remind me") { Bunn.host.addTimer(Double(li * 60), label: "Leave for \(s.title)") }
                                         .buttonStyle(.plain).font(.system(size: 12, weight: .semibold, design: .rounded)).foregroundStyle(Palette.gold)
                                         .help("Starts a Bunnclock timer that rings when it is time to walk out.")
                                 }
@@ -489,13 +489,12 @@ private struct StopPicker: View {
     var label: String
     @Binding var pick: CommuteStop?
     var allowHere = false
-    @Environment(PlacesStore.self) private var places
     @State private var query = ""
     @State private var results: [CommuteStop] = []
     @State private var nearby: [CommuteStop] = []
     @State private var searching = false
 
-    private var here: Place? { places.here }
+    private var here: BunnPlace? { Bunn.host.here }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {

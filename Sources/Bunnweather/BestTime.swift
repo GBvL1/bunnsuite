@@ -1,4 +1,5 @@
 import Foundation
+import BunnSDK
 
 /// "Best time today": the two best dry, daylight hours for a walk, a run or drying laundry.
 enum Activity: String, CaseIterable {

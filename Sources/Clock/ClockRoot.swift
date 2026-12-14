@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import BunnSDK
 
 // MARK: - Pure logic (dates, never ticks)
 
