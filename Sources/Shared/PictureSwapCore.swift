@@ -29,6 +29,11 @@ enum Pairing {
         set { merge(["name": String(newValue.prefix(SharedPhoto.maxName))]) }
     }
     /// The name the partner sent with their latest photo.
+    /// Their time zone, sent inside each encrypted photo, so the Clock can show their local time.
+    static var partnerZone: String? {
+        get { stored()["partnerZone"].flatMap { $0.isEmpty ? nil : $0 } }
+        set { merge(["partnerZone": newValue ?? ""]) }
+    }
     static var partnerName: String? {
         get { stored()["partnerName"].flatMap { $0.isEmpty ? nil : $0 } }
         set { merge(["partnerName": newValue ?? ""]) }
@@ -100,7 +105,7 @@ enum Pairing {
 
     /// Pairs this Mac; keeps the name it already had.
     static func save(code: String, me: String, secrets: Secrets? = nil) {
-        merge(["code": code, "me": me, "partnerName": "", "seenSent": ""])
+        merge(["code": code, "me": me, "partnerName": "", "partnerZone": "", "seenSent": ""])
         if let secrets { cache(secrets, code: code) }
     }
 
@@ -140,15 +145,16 @@ enum Pairing {
 struct SharedPhoto: Equatable {
     static let maxNote = 120, maxName = 30
     private static let magic = Data("BUN1".utf8)
-    private struct Header: Codable { var note: String; var name: String; var sent: Date }
+    private struct Header: Codable { var note: String; var name: String; var sent: Date; var zone: String? }
 
     var jpeg: Data
     var note = ""
     var name = ""
     var sent: Date?
+    var zone: String?          // the sender's time zone identifier; older photos have none
 
     func pack() -> Data {
-        let header = Header(note: String(note.prefix(Self.maxNote)), name: String(name.prefix(Self.maxName)), sent: sent ?? .now)
+        let header = Header(note: String(note.prefix(Self.maxNote)), name: String(name.prefix(Self.maxName)), sent: sent ?? .now, zone: zone ?? TimeZone.current.identifier)
         let json = (try? JSONEncoder().encode(header)) ?? Data()
         var count = UInt32(json.count).bigEndian
         return Self.magic + Data(bytes: &count, count: 4) + json + jpeg
@@ -162,7 +168,7 @@ struct SharedPhoto: Equatable {
         guard d.count >= 8 + count,
               let header = try? JSONDecoder().decode(Header.self, from: d[8..<(8 + count)]) else { return nil }
         return SharedPhoto(jpeg: d[(8 + count)...], note: String(header.note.prefix(maxNote)),
-                           name: String(header.name.prefix(maxName)), sent: header.sent)
+                           name: String(header.name.prefix(maxName)), sent: header.sent, zone: header.zone)
     }
 }
 

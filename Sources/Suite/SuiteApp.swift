@@ -199,7 +199,7 @@ struct SuiteRoot: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showSettings ? "settings" : raw)
         }
         .environment(visibility)
-        .onOpenURL { if let app = SuiteApp.from(url: $0) { raw = app.rawValue; showSettings = false } }
+        .onOpenURL { if let app = SuiteApp.from(url: $0) { raw = app.rawValue; showSettings = false; if app == .clock { ClockStore.shared.handle($0) }; if app == .planner { CalendarStore.shared.open(url: $0) } } }
         .onAppear { Snapshot.scheduleIfAsked(); upgrade.runOnce() }
         .overlay(alignment: .top) {
             if let t = upgrade.text {

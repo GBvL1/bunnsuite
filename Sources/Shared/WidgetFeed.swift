@@ -50,6 +50,7 @@ struct EventFeed: Codable {
     var fahrenheit: Bool
     var updated: Date
     var events: [Event]
+    var allDay: [String]? = nil     // titles of today's all-day events
 
     static var file: URL { WidgetFeed.folder.appendingPathComponent("next-events.json") }
 

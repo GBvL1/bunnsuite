@@ -23,7 +23,7 @@ enum SelfTest {
         check(RailOrder.resolve("clock,weather,clock,nope").prefix(2) == [.clock, .weather] && Set(RailOrder.resolve("clock,weather")) == Set(all) && RailOrder.resolve("clock,weather,clock").count == all.count, "saved rail order: no dupes, none lost")
         check(RailOrder.move(all, from: 0, to: 2).map(\.rawValue) == ["planner", "clock", "weather", "commute", "pictureSwap"], "rail move down")
         check(RailOrder.move(all, from: 3, to: 1).first == .weather && RailOrder.move(all, from: 3, to: 1)[1] == .commute, "rail move up")
-        PlannerTests.run(); ClockTests.run(); CommuteTests.run(); PictureSwapTests.run()
+        PlannerTests.run(); GoogleCalendarTests.run(); ClockTests.run(); CommuteTests.run(); PictureSwapTests.run()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func src(_ name: String, _ temp: Double, _ c: Condition, dir: Double) -> SourceForecast {
             let p = HourPoint(time: now.addingTimeInterval(3600), temp: temp, feelsLike: nil, condition: c,

@@ -25,12 +25,26 @@ final class ShareInbox {
             theirs = p
             theirImage = NSImage(data: p.jpeg)
             if !p.name.isEmpty { Pairing.partnerName = p.name }
+            if let z = p.zone, TimeZone(identifier: z) != nil { Pairing.partnerZone = z; ClockStore.shared.publish() }
             if changed { WidgetCenter.shared.reloadAllTimelines() } // the widget may still show an older one
             unread = p.sent != nil && p.sent != Pairing.seenSent
         case .none:
             theirs = nil; theirImage = nil; unread = false
         case .offline:
             break
+        }
+    }
+
+    /// Seals `packed` with the pairing key and puts it in my slot on the server, which only ever sees the sealed bytes.
+    nonisolated static func upload(_ packed: Data) async throws {
+        guard let secrets = await Task.detached(operation: { Pairing.current() }).value, let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
+        var req = URLRequest(url: Pairing.url(room: secrets.room, "who=\(me)"))
+        req.httpMethod = "PUT"
+        req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let sealed = try Pairing.encrypt(packed, with: secrets.key) // the server only ever sees this
+        let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
+            throw PictureSwapUploadError(message: String(data: body, encoding: .utf8) ?? "server error")
         }
     }
 

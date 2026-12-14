@@ -70,6 +70,10 @@ enum Coverage {
         .init(id: "opendata", name: "transport.opendata.ch", symbol: "cablecar.fill", kind: .transit, toggle: nil, blurb: "Bunntravel departures and trips.",
               regions: [.init(flag: "🇨🇭", name: "Switzerland", cities: ["Zürich", "Bern"]),
                         .init(flag: "🔀", name: "Border towns", cities: ["Konstanz", "Lindau", "Bregenz", "Como", "Chiasso", "Strasbourg", "Mulhouse"])]),
+        .init(id: "irail", name: "iRail", symbol: "train.side.front.car", kind: .transit, toggle: nil, blurb: "Bunntravel departures and trips. Keyless, run by Open Knowledge Belgium.",
+              regions: [.init(flag: "🇧🇪", name: "Belgium", cities: ["Brussels", "Antwerp", "Gent", "Liège"])]),
+        .init(id: "tfl", name: "TfL Open Data", symbol: "tram.fill.tunnel", kind: .transit, toggle: nil, blurb: "Bunntravel arrivals and journeys. Powered by TfL Open Data.",
+              regions: [.init(flag: "🇬🇧", name: "Greater London", cities: ["London"])], caveat: "Live predictions only, so delays show as the new time."),
         .init(id: "transitous", name: "Transitous", symbol: "bus.fill", kind: .transit, toggle: nil,
               blurb: "Community timetables for much of the world. Fills the gaps the others leave.",
               regions: [

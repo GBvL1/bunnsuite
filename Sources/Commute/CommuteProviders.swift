@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Model
 
-enum CommuteProviderID: String, Codable { case sl, entur, swiss, transitous }
+enum CommuteProviderID: String, Codable { case sl, entur, swiss, transitous, irail, tfl }
 
 enum CommuteMode: String, Codable {
     case bus, tram, train, metro, ferry, walk, other
@@ -22,11 +22,11 @@ enum CommuteMode: String, Codable {
     static func of(_ raw: String?) -> CommuteMode {
         switch (raw ?? "").uppercased() {
         case "BUS", "COACH", "B", "NFB", "NFO", "TROLLEYBUS": .bus
-        case "TRAM", "T", "NFT": .tram
-        case "METRO", "SUBWAY", "M": .metro
-        case "SHIP", "WATER", "FERRY", "BAT", "FAE": .ferry
-        case "FOOT", "WALK": .walk
-        case "TRAIN", "RAIL", "REGIONAL_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "SUBURBAN", "S", "IC", "IR", "RE", "EC", "ICE", "RJ", "R", "TGV": .train
+        case "TRAM", "T", "NFT", "DLR", "CABLE-CAR": .tram
+        case "METRO", "SUBWAY", "M", "TUBE": .metro
+        case "SHIP", "WATER", "FERRY", "BAT", "FAE", "RIVER-BUS", "RIVER-TOUR": .ferry
+        case "FOOT", "WALK", "WALKING": .walk
+        case "TRAIN", "RAIL", "REGIONAL_RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "SUBURBAN", "S", "IC", "IR", "RE", "EC", "ICE", "RJ", "R", "TGV", "OVERGROUND", "ELIZABETH-LINE", "NATIONAL-RAIL", "TFLRAIL": .train
         default: .other
         }
     }
@@ -55,7 +55,12 @@ struct Departure: Codable, Identifiable, Hashable {
     var delayMin: Int { Int((best.timeIntervalSince(scheduled) / 60).rounded()) }
 }
 
-struct TripLeg: Codable, Hashable { var mode: CommuteMode; var line: String?; var from: String; var to: String }
+/// `start`/`end` are the leg's own times (nil when a provider doesn't send them); `Codable` ignores them in old caches.
+struct TripLeg: Codable, Hashable {
+    var mode: CommuteMode; var line: String?; var from: String; var to: String
+    var start: Date? = nil, end: Date? = nil
+    var minutes: Int? { guard let start, let end else { return nil }; return Int((end.timeIntervalSince(start) / 60).rounded()) }
+}
 
 struct CommuteTrip: Codable, Identifiable, Hashable {
     var start: Date, end: Date
@@ -186,7 +191,8 @@ struct SLProvider: TransitProvider {
     func searchStops(_ query: String) async throws -> [CommuteStop] { Self.filter(try await Self.sites(), query) }
 
     func departures(_ stop: CommuteStop) async throws -> [Departure] {
-        let url = "\(Self.base)/\(stop.sid)/departures"
+        // Two hours ahead, so rarer lines (Pendeltåg, some metro lines) show up even when buses fill the next hour.
+        let url = "\(Self.base)/\(stop.sid)/departures?forecast=120"
         do { return Self.parseDepartures(try await CT.get(url)) }
         catch ProviderError.badResponse(429) { // rate limited: one polite retry
             try await Task.sleep(for: .seconds(2))
@@ -236,7 +242,9 @@ struct EnturProvider: TransitProvider {
             guard let s = CT.iso(CT.str(t["aimedStartTime"])), let e = CT.iso(CT.str(t["aimedEndTime"])) else { return nil }
             let legs = CT.arr(t["legs"]).map {
                 TripLeg(mode: .of(CT.str($0["mode"])), line: CT.str(CT.dict($0["line"])["publicCode"]),
-                        from: CT.str(CT.dict($0["fromPlace"])["name"]) ?? "", to: CT.str(CT.dict($0["toPlace"])["name"]) ?? "")
+                        from: CT.str(CT.dict($0["fromPlace"])["name"]) ?? "", to: CT.str(CT.dict($0["toPlace"])["name"]) ?? "",
+                        start: CT.iso(CT.str($0["expectedStartTime"]) ?? CT.str($0["aimedStartTime"])),
+                        end: CT.iso(CT.str($0["expectedEndTime"]) ?? CT.str($0["aimedEndTime"])))
             }
             return CommuteTrip(start: s, end: e, expStart: CT.iso(CT.str(t["expectedStartTime"])), expEnd: CT.iso(CT.str(t["expectedEndTime"])), legs: legs)
         }
@@ -278,7 +286,7 @@ struct EnturProvider: TransitProvider {
     func trips(from: CommuteStop, to: CommuteStop) async throws -> [CommuteTrip] {
         let q = """
         query($f:String!,$t:String!){trip(from:{place:$f},to:{place:$t},numTripPatterns:5){tripPatterns{aimedStartTime expectedStartTime aimedEndTime \
-        expectedEndTime legs{mode line{publicCode} fromPlace{name} toPlace{name}}}}}
+        expectedEndTime legs{mode aimedStartTime expectedStartTime aimedEndTime expectedEndTime line{publicCode} fromPlace{name} toPlace{name}}}}}
         """
         return Self.parseTrips(try await query(q, ["f": from.sid, "t": to.sid]))
     }
@@ -326,7 +334,9 @@ struct SwissProvider: TransitProvider {
                 let line = j.isEmpty ? nil : ((mode == .bus || mode == .tram) ? num : cat + num)
                 return TripLeg(mode: mode, line: line,
                                from: CT.str(CT.dict(CT.dict(sec["departure"])["station"])["name"]) ?? "",
-                               to: CT.str(CT.dict(CT.dict(sec["arrival"])["station"])["name"]) ?? "")
+                               to: CT.str(CT.dict(CT.dict(sec["arrival"])["station"])["name"]) ?? "",
+                               start: (CT.dict(sec["departure"])["departureTimestamp"] as? Double).map { Date(timeIntervalSince1970: $0) },
+                               end: (CT.dict(sec["arrival"])["arrivalTimestamp"] as? Double).map { Date(timeIntervalSince1970: $0) })
             }
             return CommuteTrip(start: s, end: e, expStart: CT.swiss(CT.str(CT.dict(from["prognosis"])["departure"])),
                                expEnd: CT.swiss(CT.str(CT.dict(to["prognosis"])["arrival"])), legs: legs)
@@ -353,12 +363,13 @@ struct SwissProvider: TransitProvider {
 
 struct TransitousProvider: TransitProvider {
     let id = CommuteProviderID.transitous
-    private static let base = "https://api.transitous.org/api/v1"
+    static let base = "https://api.transitous.org/api/v1"
 
-    /// Norway and Switzerland have full native coverage; Stockholm county has SL. Hiding Transitous duplicates there.
+    /// Norway, Switzerland and Belgium have full native coverage, London has TfL; Stockholm county has SL. Hiding Transitous duplicates there.
     /// shortcut: Stockholm is a rough bounding box, fine until another Swedish region gets a native provider.
     static func isDuplicate(country: String?, lat: Double?, lon: Double?) -> Bool {
-        if country == "NO" || country == "CH" { return true }
+        if country == "NO" || country == "CH" || country == "BE" { return true }
+        if country == "GB", let lat, let lon { return TflProvider.contains(lat: lat, lon: lon) }
         if country == "SE", let lat, let lon { return (58.6...60.2).contains(lat) && (17.0...19.5).contains(lon) }
         return false
     }
@@ -373,6 +384,24 @@ struct TransitousProvider: TransitProvider {
             return CommuteStop(provider: .transitous, sid: sid, name: name,
                                detail: [place, CT.str(s["country"])].compactMap { $0 }.joined(separator: ", "), lat: lat, lon: lon)
         }
+    }
+
+    static func getArray(_ url: String, _ items: [(String, String)]) async throws -> [[String: Any]] {
+        var c = URLComponents(string: url)!
+        c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
+        return try JSONSerialization.jsonObject(with: try await HTTP.data(c.url!)) as? [[String: Any]] ?? []
+    }
+
+    /// `map/stops` entries (stopId, name, lat, lon, modes) nearest first, one per name.
+    static func parseNearby(_ json: [[String: Any]], lat: Double, lon: Double, limit: Int) -> [CommuteStop] {
+        var seen = Set<String>()
+        let byDistance = json.compactMap { s -> (Double, CommuteStop)? in
+            guard let sid = CT.str(s["stopId"]), let name = CT.str(s["name"]), let la = s["lat"] as? Double, let lo = s["lon"] as? Double else { return nil }
+            let modes = (s["modes"] as? [String] ?? []).map { CommuteMode.of($0).rawValue }
+            return ((la - lat) * (la - lat) + (lo - lon) * (lo - lon) * cos(lat * .pi / 180) * cos(lat * .pi / 180),
+                    CommuteStop(provider: .transitous, sid: sid, name: name, detail: Array(Set(modes)).sorted().joined(separator: ", "), lat: la, lon: lo))
+        }.sorted { $0.0 < $1.0 }
+        return byDistance.map(\.1).filter { seen.insert($0.name).inserted }.prefix(limit).map { $0 }
     }
 
     static func parseDepartures(_ json: [String: Any]) -> [Departure] {
@@ -396,7 +425,8 @@ struct TransitousProvider: TransitProvider {
             let schedN = legs.last.flatMap { CT.iso(CT.str($0["scheduledEndTime"])) } ?? e
             return CommuteTrip(start: sched0, end: schedN, expStart: s, expEnd: e, legs: legs.map {
                 TripLeg(mode: .of(CT.str($0["mode"])), line: CT.str($0["routeShortName"]),
-                        from: CT.str(CT.dict($0["from"])["name"]) ?? "", to: CT.str(CT.dict($0["to"])["name"]) ?? "")
+                        from: CT.str(CT.dict($0["from"])["name"]) ?? "", to: CT.str(CT.dict($0["to"])["name"]) ?? "",
+                        start: CT.iso(CT.str($0["startTime"])), end: CT.iso(CT.str($0["endTime"])))
             })
         }
     }
@@ -423,10 +453,169 @@ struct TransitousProvider: TransitProvider {
     }
 }
 
+// MARK: - iRail (Belgium), keyless, https://docs.irail.be. Limit 3 requests/s; a User-Agent is required.
+
+struct IRailProvider: TransitProvider {
+    let id = CommuteProviderID.irail
+    private static let base = "https://api.irail.be/v1"
+    private static let stations = StationsMemory()
+    actor StationsMemory { var list: [CommuteStop]?; func set(_ l: [CommuteStop]) { list = l } }
+
+    static func parseStations(_ json: [String: Any]) -> [CommuteStop] {
+        CT.arr(json["station"]).compactMap { s in
+            guard let sid = CT.str(s["id"]), let name = CT.str(s["name"]) else { return nil }
+            return CommuteStop(provider: .irail, sid: sid, name: name, detail: "Belgium",
+                               lat: CT.str(s["locationY"]).flatMap(Double.init), lon: CT.str(s["locationX"]).flatMap(Double.init))
+        }
+    }
+
+    static func filter(_ all: [CommuteStop], _ query: String, limit: Int = 8) -> [CommuteStop] {
+        let q = CT.fold(query)
+        guard q.count >= 2 else { return [] }
+        let hits = all.filter { CT.fold($0.name).contains(q) }
+        return hits.sorted { (CT.fold($0.name).hasPrefix(q) ? 0 : 1, $0.name.count) < (CT.fold($1.name).hasPrefix(q) ? 0 : 1, $1.name.count) }
+            .prefix(limit).map { $0 }
+    }
+
+    private static func secs(_ v: Any?) -> Date? { CT.str(v).flatMap(Double.init).map { Date(timeIntervalSince1970: $0) } }
+
+    /// `delay` is in seconds; `canceled` is "0"/"1".
+    static func parseDepartures(_ json: [String: Any]) -> [Departure] {
+        CT.arr(CT.dict(json["departures"])["departure"]).compactMap { d in
+            guard let sched = secs(d["time"]) else { return nil }
+            let info = CT.dict(d["vehicleinfo"])
+            let line = CT.str(info["shortname"]) ?? CT.str(d["vehicle"])?.components(separatedBy: ".").last ?? "?"
+            let delay = CT.str(d["delay"]).flatMap(Double.init) ?? 0
+            return Departure(id: "be-\(Int(sched.timeIntervalSince1970))-\(line)", line: line, mode: .train,
+                             to: CT.str(CT.dict(d["direction"])["name"]) ?? CT.str(d["station"]) ?? "",
+                             scheduled: sched, expected: delay != 0 ? sched.addingTimeInterval(delay) : nil,
+                             platform: CT.str(d["platform"]).flatMap { $0 == "?" ? nil : $0 },
+                             cancelled: CT.str(d["canceled"]) == "1")
+        }.sorted { $0.best < $1.best }
+    }
+
+    /// A connection is one vehicle plus its transfers ("vias"); a via's vehicle continues from that via.
+    static func parseTrips(_ json: [String: Any]) -> [CommuteTrip] {
+        CT.arr(json["connection"]).compactMap { c in
+            let dep = CT.dict(c["departure"]), arr = CT.dict(c["arrival"])
+            guard let s = secs(dep["time"]), let e = secs(arr["time"]) else { return nil }
+            let ds = CT.str(dep["delay"]).flatMap(Double.init) ?? 0, ae = CT.str(arr["delay"]).flatMap(Double.init) ?? 0
+            func line(_ v: String?) -> String? { v?.components(separatedBy: ".").last }
+            var legs: [TripLeg] = []
+            var from = CT.str(dep["station"]) ?? "", t0 = s.addingTimeInterval(ds), v = line(CT.str(dep["vehicle"]))
+            for via in CT.arr(CT.dict(c["vias"])["via"]) {
+                let name = CT.str(via["station"]) ?? "", va = CT.dict(via["arrival"]), vd = CT.dict(via["departure"])
+                let a = secs(va["time"]).map { $0.addingTimeInterval(Double(CT.str(va["delay"]) ?? "0") ?? 0) }
+                legs.append(TripLeg(mode: .train, line: v, from: from, to: name, start: t0, end: a))
+                from = name; t0 = secs(vd["time"]).map { $0.addingTimeInterval(Double(CT.str(vd["delay"]) ?? "0") ?? 0) } ?? t0
+                v = line(CT.str(via["vehicle"])) ?? v
+            }
+            legs.append(TripLeg(mode: .train, line: v, from: from, to: CT.str(arr["station"]) ?? "", start: t0, end: e.addingTimeInterval(ae)))
+            return CommuteTrip(start: s, end: e, expStart: ds != 0 ? s.addingTimeInterval(ds) : nil,
+                               expEnd: ae != 0 ? e.addingTimeInterval(ae) : nil, legs: legs)
+        }
+    }
+
+    private static func stationList() async throws -> [CommuteStop] {
+        if let l = await stations.list { return l }
+        let l = parseStations(try await CT.get("\(base)/stations", [("format", "json"), ("lang", "en")]))
+        await stations.set(l)
+        return l
+    }
+
+    func searchStops(_ query: String) async throws -> [CommuteStop] { Self.filter(try await Self.stationList(), query) }
+
+    func departures(_ stop: CommuteStop) async throws -> [Departure] {
+        Self.parseDepartures(try await CT.get("\(Self.base)/liveboard", [("id", stop.sid), ("format", "json"), ("lang", "en")]))
+    }
+
+    func trips(from: CommuteStop, to: CommuteStop) async throws -> [CommuteTrip] {
+        Self.parseTrips(try await CT.get("\(Self.base)/connections", [("from", from.sid), ("to", to.sid), ("format", "json"), ("lang", "en"), ("results", "5")]))
+    }
+}
+
+// MARK: - TfL Unified API (London), keyless. Attribution: "Powered by TfL Open Data".
+
+struct TflProvider: TransitProvider {
+    let id = CommuteProviderID.tfl
+    private static let base = "https://api.tfl.gov.uk"
+    private static let london = fmt("yyyy-MM-dd'T'HH:mm:ss", "Europe/London")
+    private static func fmt(_ pattern: String, _ tz: String) -> DateFormatter {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = pattern
+        f.timeZone = TimeZone(identifier: tz); return f
+    }
+    /// shortcut: a box around Greater London, fine until TfL's reach changes.
+    static func contains(lat: Double, lon: Double) -> Bool { (51.28...51.70).contains(lat) && (-0.52...0.33).contains(lon) }
+
+    static func parseStops(_ json: [String: Any]) -> [CommuteStop] {
+        CT.arr(json["matches"]).compactMap { m in
+            guard let sid = CT.str(m["id"]), let name = CT.str(m["name"]) else { return nil }
+            let modes = (m["modes"] as? [String] ?? []).filter { $0 != "bus" || sid.hasPrefix("HUB") == false }
+            return CommuteStop(provider: .tfl, sid: sid, name: name, detail: (modes.isEmpty ? ["London"] : modes.map { $0.replacingOccurrences(of: "-", with: " ") }).joined(separator: ", "),
+                               lat: m["lat"] as? Double, lon: m["lon"] as? Double)
+        }
+    }
+
+    /// Predictions only: TfL has no timetable here, so `scheduled` equals the prediction and no delay is shown.
+    static func parseDepartures(_ json: [[String: Any]]) -> [Departure] {
+        json.compactMap { a in
+            guard let t = CT.iso(CT.str(a["expectedArrival"])) else { return nil }
+            let line = CT.str(a["lineName"]) ?? "?"
+            return Departure(id: "tfl-\(CT.str(a["id"]) ?? "")-\(Int(t.timeIntervalSince1970))", line: line, mode: .of(CT.str(a["modeName"])),
+                             to: (CT.str(a["destinationName"]) ?? CT.str(a["towards"]) ?? "").replacingOccurrences(of: " Underground Station", with: "").replacingOccurrences(of: " Rail Station", with: ""),
+                             scheduled: t, expected: nil, platform: CT.str(a["platformName"]).flatMap { $0 == "null" ? nil : $0 })
+        }.sorted { $0.best < $1.best }
+    }
+
+    static func parseTrips(_ json: [String: Any]) -> [CommuteTrip] {
+        CT.arr(json["journeys"]).compactMap { j in
+            guard let s = (CT.str(j["startDateTime"])).flatMap({ london.date(from: String($0.prefix(19))) }),
+                  let e = (CT.str(j["arrivalDateTime"])).flatMap({ london.date(from: String($0.prefix(19))) }) else { return nil }
+            let legs = CT.arr(j["legs"]).map { l -> TripLeg in
+                TripLeg(mode: .of(CT.str(CT.dict(l["mode"])["id"])), line: CT.arr(l["routeOptions"]).first.flatMap { CT.str($0["name"]) }.flatMap { $0.isEmpty ? nil : $0 },
+                        from: CT.str(CT.dict(l["departurePoint"])["commonName"]) ?? "", to: CT.str(CT.dict(l["arrivalPoint"])["commonName"]) ?? "",
+                        start: CT.str(l["departureTime"]).flatMap { london.date(from: String($0.prefix(19))) },
+                        end: CT.str(l["arrivalTime"]).flatMap { london.date(from: String($0.prefix(19))) })
+            }
+            return CommuteTrip(start: s, end: e, legs: legs)
+        }
+    }
+
+    private static func array(_ url: String) async throws -> [[String: Any]] {
+        guard let a = try JSONSerialization.jsonObject(with: try await HTTP.data(URL(string: url)!)) as? [[String: Any]] else { throw ProviderError.badData }
+        return a
+    }
+
+    /// Interchange "hubs" have no arrivals of their own: swap them for their rail, tube and tram stations.
+    func searchStops(_ query: String) async throws -> [CommuteStop] {
+        let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let found = Self.parseStops(try await HTTP.json(URL(string: "\(Self.base)/StopPoint/Search?query=\(q)&maxResults=8")!))
+        var out: [CommuteStop] = []
+        for s in found {
+            guard s.sid.hasPrefix("HUB") else { out.append(s); continue }
+            let hub = try await HTTP.json(URL(string: "\(Self.base)/StopPoint/\(s.sid)")!)
+            for c in CT.arr(hub["children"]) where (c["modes"] as? [String] ?? []).contains(where: { $0 != "bus" }) {
+                guard let id = CT.str(c["id"]) else { continue }
+                out.append(CommuteStop(provider: .tfl, sid: id, name: CT.str(c["commonName"]) ?? s.name, detail: (c["modes"] as? [String])?.joined(separator: ", "),
+                                       lat: c["lat"] as? Double, lon: c["lon"] as? Double))
+            }
+        }
+        return Array(out.prefix(8))
+    }
+
+    func departures(_ stop: CommuteStop) async throws -> [Departure] {
+        Self.parseDepartures(try await Self.array("\(Self.base)/StopPoint/\(stop.sid)/Arrivals"))
+    }
+
+    func trips(from: CommuteStop, to: CommuteStop) async throws -> [CommuteTrip] {
+        Self.parseTrips(try await HTTP.json(URL(string: "\(Self.base)/Journey/JourneyResults/\(from.sid)/to/\(to.sid)")!))
+    }
+}
+
 // MARK: - Routing between providers
 
 enum Transit {
-    static let all: [TransitProvider] = [SLProvider(), EnturProvider(), SwissProvider(), TransitousProvider()]
+    static let all: [TransitProvider] = [SLProvider(), EnturProvider(), SwissProvider(), IRailProvider(), TflProvider(), TransitousProvider()]
     static func provider(_ id: CommuteProviderID) -> TransitProvider { all.first { $0.id == id }! }
 
     /// Queries every provider at once and merges; a failing provider just contributes nothing.
@@ -446,5 +635,13 @@ enum Transit {
     static func trips(from: CommuteStop, to: CommuteStop) async throws -> [CommuteTrip] {
         let p = from.provider == to.provider ? provider(from.provider) : provider(.transitous)
         return try await p.trips(from: from, to: to)
+    }
+
+    /// Stops within about 400 m, nearest first, one per name. Transitous' map endpoint is keyless and Europe-wide.
+    static func nearby(lat: Double, lon: Double, limit: Int = 8) async -> [CommuteStop] {
+        let d = 0.0045, dx = d / max(cos(lat * .pi / 180), 0.2)
+        let q = [("min", "\(lat - d),\(lon - dx)"), ("max", "\(lat + d),\(lon + dx)")]
+        guard let raw = try? await TransitousProvider.getArray("\(TransitousProvider.base)/map/stops", q) else { return [] }
+        return TransitousProvider.parseNearby(raw, lat: lat, lon: lon, limit: limit)
     }
 }

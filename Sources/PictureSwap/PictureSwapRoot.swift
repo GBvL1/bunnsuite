@@ -385,17 +385,7 @@ struct PictureSwapRoot: View {
         }
     }
 
-    private func upload(_ packed: Data) async throws {
-        guard let secrets = await Task.detached(operation: { Pairing.current() }).value, let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
-        var req = URLRequest(url: Pairing.url(room: secrets.room, "who=\(me)"))
-        req.httpMethod = "PUT"
-        req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let sealed = try Pairing.encrypt(packed, with: secrets.key) // the server only ever sees this
-        let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
-            throw PictureSwapUploadError(message: String(data: body, encoding: .utf8) ?? "server error")
-        }
-    }
+    private func upload(_ packed: Data) async throws { try await ShareInbox.upload(packed) }
 }
 
 private extension String {
@@ -426,6 +416,7 @@ enum PictureSwapTests {
         let opened = SharedPhoto.unpack(packed)
         c(opened?.jpeg == photo && opened?.note == "first snow!" && opened?.name == "Anna" && opened?.sent == when, "pictureswap photo with note round trip")
         c(SharedPhoto.unpack(photo) == SharedPhoto(jpeg: photo), "pictureswap old bare photo still opens")
+        c(opened?.zone == TimeZone.current.identifier && SharedPhoto.unpack(SharedPhoto(jpeg: photo, zone: "Asia/Tokyo").pack())?.zone == "Asia/Tokyo", "pictureswap photo carries the sender's time zone")
         c(SharedPhoto.unpack(Data()) == nil && SharedPhoto.unpack(Data("BUN1".utf8)) == nil, "pictureswap empty or cut-off data is rejected")
         let long = SharedPhoto.unpack(SharedPhoto(jpeg: photo, note: String(repeating: "x", count: 500), name: String(repeating: "y", count: 90)).pack())
         c(SuiteApp.allCases.allSatisfy { SuiteApp.from(url: URL(string: "bunnsuite://\($0.rawValue)")!) == $0 }, "suite links open every app")

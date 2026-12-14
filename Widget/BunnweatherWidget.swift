@@ -147,8 +147,8 @@ struct EventProvider: TimelineProvider {
     private func entries() -> [EventEntry] {
         guard let feed = EventFeed.load() else { return [] }
         let now = Date()
-        let ends = feed.events.map(\.end).filter { $0 > now }
-        return ([now] + ends).map { d in EventEntry(date: d, feed: feed, events: feed.events.filter { $0.end > d }) }
+        let marks = feed.events.flatMap { [$0.start, $0.end] }.filter { $0 > now }   // flips "free until" to "now" and on to the next event
+        return ([now] + Set(marks).sorted()).map { d in EventEntry(date: d, feed: feed, events: feed.events.filter { $0.end > d }) }
     }
 }
 
@@ -159,7 +159,11 @@ struct EventWidgetView: View {
     var body: some View {
         Group {
             if let feed = entry.feed, let first = entry.events.first {
-                if family == .systemMedium { medium(feed) } else { small(feed, first) }
+                switch family {
+                case .systemMedium: agenda(feed, limit: 3)
+                case .systemLarge: agenda(feed, limit: 7)
+                default: small(feed, first)
+                }
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "calendar").font(.title)
@@ -203,19 +207,34 @@ struct EventWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func medium(_ feed: EventFeed) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label("Coming up", systemImage: "calendar").font(.system(size: 11, weight: .medium)).opacity(0.8)
-            ForEach(Array(entry.events.prefix(3)), id: \.start) { e in
-                HStack(spacing: 8) {
-                    Capsule().fill(color(e)).frame(width: 3, height: 28)
-                    Text(e.start, format: .dateTime.hour().minute()).font(.system(size: 13, weight: .medium)).monospacedDigit().frame(width: 52, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(e.title).font(.system(size: 13, weight: .semibold, design: .serif)).lineLimit(1)
-                        if let l = e.location { Text(l).font(.system(size: 10)).lineLimit(1).opacity(0.8) }
+    /// Header ("Free until 15:00" when nothing is running), today's all-day events, then the next events; each row opens its day.
+    private func agenda(_ feed: EventFeed, limit: Int) -> some View {
+        let free = entry.events.first.flatMap { $0.start > entry.date ? $0.start : nil }
+        return VStack(alignment: .leading, spacing: 7) {
+            Group {
+                if let free { Label("Free until \(free.formatted(date: .omitted, time: .shortened))", systemImage: "leaf") }
+                else { Label("Coming up", systemImage: "calendar") }
+            }
+            .font(.system(size: 11, weight: .medium)).opacity(0.8)
+            if let a = feed.allDay, !a.isEmpty {
+                Text(a.joined(separator: " · ")).font(.system(size: 11)).lineLimit(1).opacity(0.85)
+            }
+            ForEach(Array(entry.events.prefix(limit)), id: \.start) { e in
+                Link(destination: URL(string: "bunnsuite://planner?day=\(Int(e.start.timeIntervalSince1970))")!) {
+                    HStack(spacing: 8) {
+                        Capsule().fill(color(e)).frame(width: 3, height: 28)
+                        VStack(alignment: .trailing, spacing: 0) {
+                            Text(e.start, format: .dateTime.hour().minute()).font(.system(size: 13, weight: .medium)).monospacedDigit()
+                            if !Calendar.current.isDate(e.start, inSameDayAs: entry.date) { Text(e.start, format: .dateTime.weekday(.abbreviated)).font(.system(size: 10)).opacity(0.7) }
+                        }
+                        .frame(width: 52, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(e.title).font(.system(size: 13, weight: .semibold, design: .serif)).lineLimit(1)
+                            if let l = e.location { Text(l).font(.system(size: 10)).lineLimit(1).opacity(0.8) }
+                        }
+                        Spacer(minLength: 0)
+                        weather(feed, e)
                     }
-                    Spacer(minLength: 0)
-                    weather(feed, e)
                 }
             }
             Spacer(minLength: 0)
@@ -229,10 +248,10 @@ struct NextEventWidget: Widget {
         StaticConfiguration(kind: "app.bunnweather.next", provider: EventProvider()) { EventWidgetView(entry: $0).widgetURL(URL(string: "bunnsuite://planner")) }
             .configurationDisplayName("Next event")
             .description("Your next calendar events, with the forecast at the place.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
 @main struct BunnweatherWidgets: WidgetBundle {
-    var body: some Widget { BunnweatherWidget(); NextEventWidget(); PartnerPhotoWidget() }
+    var body: some Widget { BunnweatherWidget(); NextEventWidget(); PartnerPhotoWidget(); TravelWidget(); ClockWidget() }
 }

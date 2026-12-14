@@ -28,6 +28,10 @@ for s in 16 32 128 256 512; do
   sips -z $((s*2)) $((s*2)) .build/icon.png --out .build/AppIcon.iconset/icon_${s}x${s}@2x.png >/dev/null
 done
 iconutil -c icns .build/AppIcon.iconset -o "$APP/Resources/AppIcon.icns"
+# Bunnclock's notification sounds: the app's own copies, so a notification can use the one picked in the Timer tab.
+for n in Glass Ping Hero Submarine Funk Purr Tink; do cp "/System/Library/Sounds/$n.aiff" "$APP/Resources/"; done
+# Optional Google Calendar client (scripts/google.env, not in git; see scripts/google.env.example). Without it the Google option is hidden.
+if [ -f scripts/google.env ]; then . scripts/google.env; fi
 cat > "$APP/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -41,8 +45,11 @@ cat > "$APP/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>GoogleClientID</key><string>${GOOGLE_CLIENT_ID:-}</string>
+  <key>GoogleClientSecret</key><string>${GOOGLE_CLIENT_SECRET:-}</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Shows the reminders due today next to your day.</string>
   <key>NSCalendarsUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
   <key>NSLocationUsageDescription</key><string>Shows the weather where you are.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are.</string>

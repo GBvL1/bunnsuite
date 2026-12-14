@@ -94,6 +94,92 @@ enum CommuteTests {
         check(trT.count == 1 && trT[0].legs[1].mode == .train && trT[0].legs[1].line == "IC 5" && trT[0].delayMin == 0 && trT[0].end > trT[0].start, "transitous itinerary")
 
         check(CommuteMode.of("rail") == .train && CommuteMode.of("water") == .ferry && CommuteMode.of("???") == .other, "mode mapping")
+
+        // iRail: times in seconds, delay in seconds, vias split a connection into legs.
+        let irD = IRailProvider.parseDepartures(obj("""
+        {"departures":{"number":"1","departure":[
+         {"delay":"360","station":"Brussels-Central","time":"1796961300","vehicle":"BE.NMBS.IC2003","vehicleinfo":{"shortname":"IC 2003"},
+          "platform":"5","canceled":"0","direction":{"name":"Essen"}},
+         {"delay":"0","time":"1796961000","vehicle":"BE.NMBS.S10","platform":"?","canceled":"1","direction":{"name":"Dendermonde"}}]}}
+        """))
+        check(irD.count == 2 && irD[0].cancelled && irD[0].platform == nil && irD[0].line == "S10", "irail sorted, cancelled, unknown platform")
+        check(irD[1].delayMin == 6 && irD[1].line == "IC 2003" && irD[1].to == "Essen" && irD[1].platform == "5", "irail delay in seconds becomes minutes")
+        let irT = IRailProvider.parseTrips(obj("""
+        {"connection":[{"departure":{"station":"A","time":"1000","delay":"60","vehicle":"BE.NMBS.IC1"},
+         "arrival":{"station":"C","time":"4000","delay":"0"},
+         "vias":{"number":"1","via":[{"station":"B","vehicle":"BE.NMBS.S2","arrival":{"time":"2000","delay":"0"},"departure":{"time":"2300","delay":"0"}}]}}]}
+        """))
+        check(irT.count == 1 && irT[0].legs.count == 2 && irT[0].legs[0].line == "IC1" && irT[0].legs[1].line == "S2" && irT[0].legs[1].from == "B", "irail vias become legs")
+        check(irT[0].delayMin == 1 && irT[0].legs[1].minutes == 28, "irail trip delay and leg minutes")
+        let irS = IRailProvider.parseStations(obj("""
+        {"station":[{"id":"BE.NMBS.008813003","name":"Brussels-Central","locationX":"4.35","locationY":"50.84"},{"id":"BE.NMBS.1","name":"Gent-Sint-Pieters"}]}
+        """))
+        check(IRailProvider.filter(irS, "gent").first?.sid == "BE.NMBS.1" && irS[0].lat == 50.84 && irS[0].lon == 4.35, "irail stations: lat is locationY")
+
+        // TfL: predictions only, London local time for journeys.
+        let tfD = TflProvider.parseDepartures([
+            ["id": "1", "lineName": "Bakerloo", "modeName": "tube", "destinationName": "Elephant & Castle Underground Station", "expectedArrival": "2026-12-11T00:22:59Z", "platformName": "Southbound - Platform 4"],
+            ["id": "2", "lineName": "RV1", "modeName": "bus", "towards": "Tower Gateway", "expectedArrival": "2026-12-11T00:20:00Z", "platformName": "null"]])
+        check(tfD.count == 2 && tfD[0].line == "RV1" && tfD[0].platform == nil && tfD[0].mode == .bus, "tfl sorted, null platform")
+        check(tfD[1].to == "Elephant & Castle" && tfD[1].mode == .metro && tfD[1].delayMin == 0, "tfl destination trimmed, tube is metro")
+        let tfT = TflProvider.parseTrips(obj("""
+        {"journeys":[{"startDateTime":"2026-12-11T00:15:00","arrivalDateTime":"2026-12-11T00:33:00","legs":[
+         {"mode":{"id":"walking"},"routeOptions":[{"name":""}],"departurePoint":{"commonName":"A"},"arrivalPoint":{"commonName":"B"},"departureTime":"2026-12-11T00:15:00","arrivalTime":"2026-12-11T00:25:00"},
+         {"mode":{"id":"tube"},"routeOptions":[{"name":"Bakerloo"}],"departurePoint":{"commonName":"B"},"arrivalPoint":{"commonName":"C"},"departureTime":"2026-12-11T00:25:00","arrivalTime":"2026-12-11T00:33:00"}]}]}
+        """))
+        check(tfT.count == 1 && tfT[0].legs[0].mode == .walk && tfT[0].legs[0].line == nil && tfT[0].legs[1].line == "Bakerloo" && tfT[0].legs[1].minutes == 8, "tfl legs")
+        check(tfT[0].start == HTTP.iso.date(from: "2026-12-11T00:15:00Z"), "tfl London winter time is UTC")
+
+        // Nearby: nearest first, one per name; Transitous duplicates hidden where a native provider covers.
+        let near = TransitousProvider.parseNearby([
+            ["stopId": "a", "name": "Far", "lat": 59.340, "lon": 18.070],
+            ["stopId": "b", "name": "Close", "lat": 59.3301, "lon": 18.0601],
+            ["stopId": "c", "name": "Close", "lat": 59.3302, "lon": 18.0602]], lat: 59.33, lon: 18.06, limit: 5)
+        check(near.map(\.name) == ["Close", "Far"] && near[0].sid == "b", "nearby: nearest first, one per name")
+        check(TransitousProvider.isDuplicate(country: "BE", lat: nil, lon: nil) && TransitousProvider.isDuplicate(country: "GB", lat: 51.5, lon: -0.12) && !TransitousProvider.isDuplicate(country: "GB", lat: 53.4, lon: -2.2), "BE and London hidden from Transitous, Manchester kept")
+
+        // Filters, rename, window.
+        let deps = [Departure(id: "1", line: "4", mode: .bus, to: "Central", scheduled: Date(), expected: nil),
+                    Departure(id: "2", line: "17", mode: .bus, to: "Slussen", scheduled: Date(), expected: nil)]
+        check(deps.filter { StopFilter(lines: ["4"], to: nil).allows($0) }.count == 1 && deps.filter { StopFilter(lines: [], to: "Slussen").allows($0) }.first?.line == "17"
+              && deps.filter { StopFilter().allows($0) }.count == 2 && !StopFilter().isOn, "stop filter by line and destination")
+        let a = CommuteStop(provider: .sl, sid: "1", name: "Home"), b = CommuteStop(provider: .sl, sid: "2", name: "Work")
+        check(SavedTrip(from: a, to: b, name: "").title == "Home → Work" && SavedTrip(from: a, to: b, name: "To work").title == "To work", "trip title falls back to the route")
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let d = UserDefaults.standard
+        let saved = [CommuteSettings.fromKey, CommuteSettings.toKey, CommuteSettings.weekdaysKey, CommuteSettings.alwaysKey].map { ($0, d.object(forKey: $0)) }
+        d.set(6, forKey: CommuteSettings.fromKey); d.set(19, forKey: CommuteSettings.toKey); d.set(true, forKey: CommuteSettings.weekdaysKey); d.set(false, forKey: CommuteSettings.alwaysKey)
+        func at(_ s: String) -> Date { HTTP.iso.date(from: s)! }
+        check(CommuteSettings.inWindow(at("2026-12-11T08:00:00Z"), cal: cal) && !CommuteSettings.inWindow(at("2026-12-11T20:00:00Z"), cal: cal)
+              && !CommuteSettings.inWindow(at("2026-12-12T08:00:00Z"), cal: cal), "commute window: hours and weekends")
+        check(CommuteSettings.nextWindowStart(after: at("2026-12-11T20:30:00Z"), cal: cal) == at("2026-12-14T06:00:00Z"), "next window start skips the weekend")
+        d.set(true, forKey: CommuteSettings.alwaysKey)
+        check(CommuteSettings.inWindow(at("2026-12-13T03:00:00Z"), cal: cal), "always on ignores hours")
+        for (k, v) in saved { if let v { d.set(v, forKey: k) } else { d.removeObject(forKey: k) } }
+
+        // SL can list the same journey twice; the model keeps one.
+        let dup = SLProvider.parseDepartures(obj("""
+        {"departures":[{"destination":"C","scheduled":"2026-12-10T22:31:00","journey":{"id":7},"stop_point":{"designation":"G"},"line":{"designation":"193","transport_mode":"BUS"}},
+                       {"destination":"C","scheduled":"2026-12-10T22:31:00","journey":{"id":7},"stop_point":{"designation":"G"},"line":{"designation":"193","transport_mode":"BUS"}}]}
+        """))
+        check(dup.count == 2 && Set(dup.map(\.id)).count == 1, "sl duplicate journeys share an id (the model dedupes by it)")
+
+        // Moment: cancelled first, the walk, and the sleepy cases.
+        let t0 = Date()
+        func row(_ min: Double, delay: Int = 0, cancelled: Bool = false) -> TravelFeed.Row {
+            .init(badge: "4", symbol: "bus.fill", title: "X", when: t0.addingTimeInterval(min * 60 + 5), end: nil, delay: delay, cancelled: cancelled, platform: nil)
+        }
+        let m1 = TravelFeed.Moment(section: .init(title: "T", symbol: "", rows: [row(-5, cancelled: true), row(2), row(9), row(20)]), now: t0, walkMin: 3)
+        check(m1.row?.when == row(2).when && m1.cancelled != nil && m1.bad && m1.go && m1.leaveIn == -1 && m1.later.count == 2 && m1.pose == .leap, "moment: cancelled first, walk makes it time to go")
+        let m2 = TravelFeed.Moment(section: .init(title: "T", symbol: "", rows: [row(12, delay: 1)]), now: t0, walkMin: 5)
+        check(!m2.go && m2.leaveIn == 7 && !m2.bad && m2.pose == .sit && m2.text == "12 min", "moment: plenty of time")
+        let m3 = TravelFeed.Moment(section: .init(title: "T", symbol: "", rows: []), now: t0, walkMin: 5)
+        let m4 = TravelFeed.Moment(section: .init(title: "T", symbol: "", rows: [row(90)]), now: t0, walkMin: 5)
+        check(m3.sleeping && m3.row == nil && m3.text == "Nothing soon" && m3.pose == .sleep && m4.sleeping && !m4.go, "moment: nothing soon, or more than an hour away")
+
+        // Feed: countdown text shared by app and widget.
+        let now = Date()
+        check(TravelFeed.countdown(now.addingTimeInterval(30), now: now) == "Now" && TravelFeed.countdown(now.addingTimeInterval(7 * 60 + 5), now: now) == "7 min", "countdown text")
     }
 
     /// One real request per provider; prints a line each. Call from a dev hook, not from `run()`.
@@ -123,5 +209,20 @@ enum CommuteTests {
             await report("Transitous plan by coordinate (SL stop to Oslo S)") { "\(try await Transit.trips(from: sluss, to: oslo).count) itineraries" }
         }
         await report("Merged search 'Kobenhavn'") { "\(await Transit.search("Kobenhavn").count) hits" }
+        await report("iRail stations+liveboard") {
+            let c = try await IRailProvider().searchStops("Brussels-Central").first!; return "\(try await IRailProvider().departures(c).count) departures at \(c.name)"
+        }
+        await report("iRail connections") {
+            let a = try await IRailProvider().searchStops("Brussels-Central").first!, b = try await IRailProvider().searchStops("Antwerp-Central").first!
+            return "\(try await IRailProvider().trips(from: a, to: b).count) connections"
+        }
+        await report("TfL search+arrivals") {
+            let s = try await TflProvider().searchStops("Oxford Circus").first!; return "\(try await TflProvider().departures(s).count) arrivals at \(s.name)"
+        }
+        await report("TfL journey") {
+            let a = try await TflProvider().searchStops("Oxford Circus").first!, b = try await TflProvider().searchStops("Waterloo").first!
+            return "\(try await TflProvider().trips(from: a, to: b).count) journeys"
+        }
+        await report("Nearby (Stockholm)") { "\(await Transit.nearby(lat: 59.3326, lon: 18.0649).count) stops" }
     }
 }

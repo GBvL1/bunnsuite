@@ -4,3 +4,4 @@ Bunnsuite.app/
 *.dmg
 .buildr/
 .claude/worktrees/
+scripts/google.env

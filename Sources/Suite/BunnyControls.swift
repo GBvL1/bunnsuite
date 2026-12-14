@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Springs shared by the playful controls. Reduce Motion drops the bounce and squish.
-private func bunnySpring(_ reduce: Bool) -> Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.35) }
+func bunnySpring(_ reduce: Bool) -> Animation? { reduce ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.35) }
 
 /// Chunky pill switch. The knob slides with a bounce, squishes while pressed and grows tiny ears when on.
 struct BunnyToggle: View {
@@ -127,6 +127,7 @@ struct BunnyField: View {
     @Binding var text: String
     var mono = false
     var centered = false
+    var autofocus = false
     var onSubmit: () -> Void = {}
     @FocusState private var focused: Bool
 
@@ -140,7 +141,26 @@ struct BunnyField: View {
             .overlay(Capsule().strokeBorder(Palette.gold.opacity(focused ? 0.9 : 0), lineWidth: 1.5))
             .focused($focused)
             .animation(.easeOut(duration: 0.15), value: focused)
+            .onAppear { if autofocus { focused = true } }
             .onSubmit(onSubmit)
+    }
+}
+
+/// Round icon button in the same soft glass and spring as `BunnyButtonStyle`.
+struct BunnyIconStyle: ButtonStyle {
+    var size: CGFloat = 28
+    var prominent = false
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label
+            .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+            .foregroundStyle(prominent ? Palette.navy : Color.white.opacity(0.92))
+            .frame(width: size, height: size)
+            .background(Circle().fill(prominent ? Palette.gold.opacity(c.isPressed ? 0.8 : 1) : Color.white.opacity(c.isPressed ? 0.2 : 0.11)))
+            .contentShape(Circle())
+            .scaleEffect(c.isPressed ? 0.9 : 1)
+            .opacity(enabled ? 1 : 0.4)
+            .animation(.spring(duration: 0.25, bounce: 0.3), value: c.isPressed)
     }
 }
 

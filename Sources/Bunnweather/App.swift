@@ -14,8 +14,15 @@ enum Entry {
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }
+        if let i = args.firstIndex(of: "--planner-parts"), i + 1 < args.count {
+            MainActor.assumeIsolated { PlannerShare.renderParts(to: args[i + 1]) }; return
+        }
         if let i = args.firstIndex(of: "--skylines"), i + 1 < args.count {
             MainActor.assumeIsolated { SkylineSheet.render(to: args[i + 1]) }; return
+        }
+        if args.contains("--live-commute") {
+            Task { await CommuteTests.liveCheck(); exit(0) }
+            dispatchMain()
         }
         if args.contains("--live") {
             Task { await SelfTest.live(); exit(0) }

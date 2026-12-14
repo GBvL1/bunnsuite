@@ -16,19 +16,22 @@ private let menuGlyph: NSImage = {
 struct MenuLabel: View {
     @Environment(PlacesStore.self) private var store
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
+    @AppStorage("clockLabelMark") private var clockMark = false
 
     var body: some View {
         let f = (store.here ?? store.selected).flatMap { store.weather[$0.id]?.forecast }
         HStack(spacing: 4) {
             Image(nsImage: menuGlyph)
-            Text(f.map { deg($0.current.temp.mean) } ?? "–")
+            // The timer minutes go in the same Text: the label is flattened to a picture and plain text is what always survives.
+            Text((f.map { deg($0.current.temp.mean) } ?? "–") + (ClockMark.minutes(on: clockMark).map { " · \($0 >= 60 ? "\($0 / 60)h" : "\($0)m")" } ?? ""))
             if f.flatMap({ Outfit.rainSoon($0) }) != nil {
                 Image(systemName: "umbrella.fill").accessibilityLabel("Rain soon")
             }
+            if CommuteMark.needsAttention { Image(systemName: "tram.fill").accessibilityLabel("Your pinned trip has a problem") }
             if ShareInbox.shared.unread { Image(systemName: "circle.fill").font(.system(size: 5)).accessibilityLabel("New photo from your partner") }
         }
         .id(tempUnit)
-        .task { CalendarStore.shared.startIfAuthorized(); await ShareInbox.shared.refresh() }   // at launch: keeps the widget feed fresh, never prompts
+        .task { CalendarStore.shared.startIfAuthorized(); CommuteBackground.plan(); ClockStore.shared.launch(); await ShareInbox.shared.refresh() }   // at launch: keeps the widget feed fresh, never prompts
     }
 }
 
@@ -37,7 +40,6 @@ struct MenuForecast: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage("menuPlace") private var menuPlaceID = ""
-    @State private var nextLine: String?
 
     var body: some View {
         let place = store.places.first { $0.id == menuPlaceID } ?? store.here ?? store.selected
@@ -76,9 +78,6 @@ struct MenuForecast: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(outfit.verdict).font(.callout)
                     if let sure { Text(sure.line).font(.caption).foregroundStyle(p.inkSoft) }
-                }
-                if let nextLine {
-                    Label("Next: \(nextLine)", systemImage: "calendar").font(.caption).lineLimit(1)
                 }
                 if let d = Outfit.rainSoon(f), !outfit.verdict.contains("Umbrella"), !outfit.verdict.contains("Snow") {
                     HStack(spacing: 5) {
@@ -127,6 +126,9 @@ struct MenuForecast: View {
                 Text("Turn on Location for Bunnsuite to see where you are.")
                     .font(.caption).foregroundStyle(p.inkSoft)
             }
+            PlannerPeekRow(palette: p)
+            ClockPeekRow(palette: p)
+            CommutePeekRow(palette: p)
             SharePeekRow(palette: p)
             Hairline(color: p.ink)
             HStack {
@@ -146,9 +148,10 @@ struct MenuForecast: View {
         .background { if r != nil { Sky(mood: mood) } }
         .environment(\.colorScheme, p.isLight ? .light : .dark)
         .onAppear {
-            nextLine = EventFeed.load()?.nextLine()
+            CalendarStore.shared.refreshIfStale()
             store.followLocation(); Task { await store.refreshStale() }
             Task { await ShareInbox.shared.refresh() }
+            CommutePeekRow.opened()
         }
     }
 
