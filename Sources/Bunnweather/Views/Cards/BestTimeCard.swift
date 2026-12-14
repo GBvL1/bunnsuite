@@ -42,21 +42,24 @@ struct ComfortVote: View {
     var palette: Palette
     @AppStorage(Outfit.comfortVoteKey) private var voted = ""
     @AppStorage(Outfit.comfortKey) private var offset = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
-        HStack(spacing: 6) {
+        Group {
             if Outfit.votedToday() {
-                Text(offset == 0 ? "Thanks, bunny is learning" : "Bunny remembers: you run \(offset < 0 ? "cold" : "warm")").font(.system(size: 11)).foregroundStyle(palette.inkSoft)
+                Text(offset == 0 ? "Thanks, bunny is learning" : "Bunny remembers: you run \(offset < 0 ? "cold" : "warm")")
+                    .font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(palette.inkSoft)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(palette.ink.opacity(0.07), in: Capsule())
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
             } else {
-                Text("Outfit felt").font(.system(size: 11)).foregroundStyle(palette.inkSoft)
-                ForEach([("Too cold", -0.5), ("Just right", 0.0), ("Too warm", 0.5)], id: \.0) { label, step in
-                    Button(label) { Outfit.vote(step) }
-                        .font(.system(size: 11, weight: .medium)).buttonStyle(.plain)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(palette.ink.opacity(0.1), in: Capsule())
+                HStack(spacing: 6) {
+                    ForEach([("Outfit felt too cold", "snowflake", -0.5), ("Outfit felt just right", "checkmark", 0.0), ("Outfit felt too warm", "flame", 0.5)], id: \.0) { label, icon, step in
+                        Button { withAnimation(bunnySpring(reduce)) { Outfit.vote(step) } } label: { Image(systemName: icon) }
+                            .buttonStyle(BunnyIconStyle(size: 30)).help(label).accessibilityLabel(label)
+                    }
                 }
             }
         }
-        .padding(.top, 2)
     }
 }

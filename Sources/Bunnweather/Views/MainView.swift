@@ -116,25 +116,29 @@ struct MainView: View {
                 }
             }
             Text(Outfit.of(f, tz: r.timezone).verdict).font(.serif(16).italic()).padding(.top, 8)
-            ComfortVote(palette: p)
-            ShareLink(item: WeatherShareCard(place: place.name, temp: deg(f.current.temp.mean), label: f.current.condition.label,
+            if let n = r.nowcast { NowcastLine(nowcast: n, palette: p) }
+            // One quiet row of actions under the verdict.
+            HStack(spacing: 10) {
+                if let c = Confidence.of(f) {
+                    HStack(spacing: 5) {
+                        BunnyView(breed: .white, earDroop: c.droop).frame(width: 22, height: 26)
+                        Text(c.line).font(.system(size: 12, weight: .medium, design: .rounded))
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 3)
+                    .background(p.ink.opacity(0.11), in: Capsule())
+                    .accessibilityElement(children: .combine)
+                }
+                ComfortVote(palette: p)
+                ShareLink(item: WeatherShareCard(place: place.name, temp: deg(f.current.temp.mean), label: f.current.condition.label,
                                              symbol: f.current.condition.symbol(isDay: isDaylight(f.current.time, f, r.timezone)),
                                              verdict: Outfit.of(f, tz: r.timezone).verdict, date: Date().formatted(date: .complete, time: .omitted),
                                              wear: Outfit.of(f, tz: r.timezone).wear, breed: .of(place.id), night: !isDaylight(f.current.time, f, r.timezone)),
                       preview: SharePreview("Forecast for \(place.name)")) {
-                Label("Share", systemImage: "square.and.arrow.up").font(.system(size: 11, weight: .medium))
+                Image(systemName: "square.and.arrow.up").accessibilityLabel("Share")
             }
-            .buttonStyle(.plain).foregroundStyle(p.inkSoft).padding(.top, 2)
-            if let n = r.nowcast { NowcastLine(nowcast: n, palette: p) }
-            if let c = Confidence.of(f) {
-                HStack(spacing: 5) {
-                    BunnyView(breed: .white, earDroop: c.droop).frame(width: 22, height: 26)
-                    Text(c.line).font(.system(size: 12, weight: .medium))
-                }
-                .padding(.horizontal, 10).padding(.vertical, 2)
-                .background(p.ink.opacity(0.1), in: Capsule())
-                .accessibilityElement(children: .combine)
+            .buttonStyle(BunnyIconStyle(size: 30)).help("Share this forecast")
             }
+            .padding(.top, 6)
         }
         .foregroundStyle(p.ink)
         .padding(.top, 44)
