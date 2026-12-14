@@ -40,6 +40,8 @@ struct MainView: View {
             dayOverlay(p)
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.12), value: detail == nil)
+        .animation(.easeOut(duration: 0.22), value: store.selectedID)
+        .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1), value: store.weather[store.selectedID ?? ""]?.forecast.current.temp.mean)
         .onChange(of: store.selectedID) { detail = nil }
     }
 
@@ -72,6 +74,8 @@ struct MainView: View {
                         hero(place, r, p)
                         cards(r, p)
                     }
+                    .id(place.id)
+                    .transition(.opacity)
                     .frame(maxWidth: 880)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 130)

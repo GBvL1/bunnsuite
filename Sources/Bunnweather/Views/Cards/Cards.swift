@@ -121,7 +121,7 @@ struct HourlyCard: View {
             case "rain": HoursChart(hours: f.hourly, kind: .rain, tz: tz, palette: p, selected: $picked, band: ensemble)
             default:
                 ScrollView(.horizontal) {
-                    HStack(spacing: 20) {
+                    HStack(spacing: 4) {
                         column("Now", f.current, day: mood.isDay, p)
                         ForEach(f.hourly, id: \.time) { h in
                             column(clock(h.time, tz, "HH"), h, day: isDaylight(h.time, f, tz), p)
@@ -157,8 +157,9 @@ struct HourlyCard: View {
         VStack(spacing: 9) {
             Text(title).font(.system(size: 12, weight: .semibold))
             Image(systemName: h.condition.symbol(isDay: day)).font(.system(size: 17)).frame(height: 20)
-            Text(deg(h.temp.mean)).font(.serif(16, .medium))
+            Text(deg(h.temp.mean)).font(.serif(16, .medium)).contentTransition(.numericText(value: h.temp.mean))
         }
+        .frame(width: 52)
         .foregroundStyle(p.ink)
         .accessibilityElement(children: .combine)
     }
