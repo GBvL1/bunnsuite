@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum BunnyPose { case sit, leap, sleep }
-enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo }
+enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath }
 
 /// Coats, loosely after real rabbit breeds.
 enum Breed: Int, CaseIterable {
@@ -191,6 +191,10 @@ private struct BunnyArt {
             if has(.rainHat) { rainHat(&ctx) }
             if has(.beanie) { beanie(&ctx) }
             if has(.earmuffs) { earmuffs(&ctx) }
+            if has(.santaHat) { santaHat(&ctx) }
+            if has(.candleCrown) { candleCrown(&ctx) }
+            if has(.partyHat) { partyHat(&ctx) }
+            if has(.wreath) { wreath(&ctx) }
         }
         if has(.nightcap) && pose == .sleep { nightcap(&ctx) }
         if pose == .sleep && !plush {
@@ -392,6 +396,39 @@ private struct BunnyArt {
         outlined(&ctx, blob(50, 30, 17, 8, seed: 31, wobble: 0.02), Palette.navy)
         outlined(&ctx, blob(50, 36, 19, 3.2, seed: 32, wobble: 0.03), Palette.creamBase)
         outlined(&ctx, blob(50, 20, 4.5, 4.5, seed: 33, wobble: 0.08, waves: 7), Palette.creamBase)
+    }
+
+    private func santaHat(_ ctx: inout GraphicsContext) {
+        outlined(&ctx, blob(50, 28, 16, 8, seed: 41, wobble: 0.02), Color(hex: 0xD2443A))
+        outlined(&ctx, blob(50, 35, 19, 3.2, seed: 42, wobble: 0.03), Palette.creamBase)
+        outlined(&ctx, blob(50, 19, 4.5, 4.5, seed: 43, wobble: 0.08, waves: 7), Palette.creamBase)
+    }
+
+    /// Lucia: a green wreath with three little candles.
+    private func candleCrown(_ ctx: inout GraphicsContext) {
+        for x: CGFloat in [42, 50, 58] {
+            outlined(&ctx, Path(CGRect(x: x - 1.5, y: 19, width: 3, height: 10)), Palette.creamBase, 1)
+            ctx.fill(blob(x, 16.5, 1.7, 2.6, seed: 44, wobble: 0), with: .color(Palette.gold))
+        }
+        outlined(&ctx, blob(50, 30, 17, 3.6, seed: 45, wobble: 0.03, waves: 9), Color(hex: 0x4E8B5A))
+    }
+
+    private func partyHat(_ ctx: inout GraphicsContext) {
+        var cone = Path()
+        cone.move(to: CGPoint(x: 50, y: 8)); cone.addLine(to: CGPoint(x: 40, y: 31)); cone.addLine(to: CGPoint(x: 60, y: 31)); cone.closeSubpath()
+        outlined(&ctx, cone, Color(hex: 0xE58BB5))
+        for (a, b) in [(44.5, 21.0), (50.0, 24.0), (55.5, 21.0)] { ctx.fill(blob(a, b, 1.6, 1.6, seed: 46, wobble: 0), with: .color(Palette.gold)) }
+        outlined(&ctx, blob(50, 8, 3.2, 3.2, seed: 47, wobble: 0.08, waves: 7), Palette.gold)
+    }
+
+    /// Midsummer: a flower crown.
+    private func wreath(_ ctx: inout GraphicsContext) {
+        outlined(&ctx, blob(50, 31, 18, 3.2, seed: 48, wobble: 0.03, waves: 9), Color(hex: 0x6FAF6A))
+        let cols = [Color(hex: 0xF2C94C), Color(hex: 0xE58BB5), Color.white, Color(hex: 0x7FB2E5), Color(hex: 0xF2C94C)]
+        for (i, c) in cols.enumerated() {
+            let x = 35 + CGFloat(i) * 7.5
+            outlined(&ctx, blob(x, 30.5 + (i % 2 == 0 ? 0 : -1.5), 3.4, 3.4, seed: Double(49 + i), wobble: 0.1, waves: 5), c, 1)
+        }
     }
 
     private func rainHat(_ ctx: inout GraphicsContext) {

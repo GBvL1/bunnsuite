@@ -14,6 +14,7 @@ struct SettingsPage: View {
     @AppStorage("labelSymbol") private var labelSymbol = false
     @AppStorage("menuFirst") private var menuFirst = "weather"
     @AppStorage("widgetPlace") private var widgetPlace = ""
+    @AppStorage(Outfit.comfortKey) private var comfort = 0.0
     @AppStorage(Nudge.eveningKey) private var evening = false
     @AppStorage(Nudge.eveningTimeKey) private var eveningMinutes = 1200
     @Environment(PlacesStore.self) private var places
@@ -88,6 +89,10 @@ struct SettingsPage: View {
                     ForEach(places.places.filter { $0.isCurrent != true }) { Text($0.name).tag($0.id) }
                 }.labelsHidden().fixedSize()
                 .onChange(of: widgetPlace) { places.writeWidget() }
+            }
+            row("Runs \(comfort < 0 ? "cold" : comfort > 0 ? "warm" : "average") (\(String(format: "%+.1f", comfort))°)") {
+                Slider(value: $comfort, in: -5...5, step: 0.5).frame(width: 130)
+                Button("Reset") { comfort = 0 }.disabled(comfort == 0)
             }
             BunnyToggle(isOn: $rainNudges, title: "Rain and weather alerts")
                 .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }

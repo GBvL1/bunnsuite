@@ -115,6 +115,7 @@ struct MainView: View {
                 }
             }
             Text(Outfit.of(f, tz: r.timezone).verdict).font(.serif(16).italic()).padding(.top, 8)
+            ComfortVote(palette: p)
             if let n = r.nowcast { NowcastLine(nowcast: n, palette: p) }
             if let c = Confidence.of(f) {
                 HStack(spacing: 5) {
@@ -140,6 +141,7 @@ struct MainView: View {
         let f = r.forecast
         if !r.warnings.isEmpty { WarningsBanner(warnings: r.warnings, tz: r.timezone, palette: p) }
         HourlyCard(f: f, tz: r.timezone, mood: mood, ensemble: r.ensemble).frame(height: 188)
+        BestTimeCard(f: f, tz: r.timezone, palette: p)
         HStack(alignment: .top, spacing: 14) {
             DailyCard(f: f, tz: r.timezone, palette: p, detail: $detail).fixedSize(horizontal: false, vertical: true)
             SourcesCard(f: f, palette: p, track: r.track).fixedSize(horizontal: false, vertical: true).frame(width: 250)

@@ -86,6 +86,26 @@ enum SelfTest {
         let eve = Nudge.eveningText(bf, tz: stoz, place: "Stockholm", fire: today0.addingTimeInterval(20 * 3600), fahrenheit: false)
         check(eve?.body == "About the same as today · snow, 0° / -4° · boots and a warm scarf" && eve?.title == "Tomorrow · Stockholm", "evening text")
         check(Nudge.eveningText(bf, tz: stoz, place: "x", fire: tomorrow0.addingTimeInterval(20 * 3600), fahrenheit: false) == nil, "evening without a day after")
+        // Personal comfort, holiday hats and the best-time window.
+        let cool = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: 5, condition: .cloudy), hourly: [], daily: [day(today0, 6, 2, .cloudy, prob: 0)])], statuses: [], now: d9)!
+        check(Outfit.of(cool, tz: stoz, offset: 0, now: d9).verdict.hasPrefix("Warm jacket"), "outfit, no offset")
+        check(Outfit.of(cool, tz: stoz, offset: 8, now: d9).verdict.hasPrefix("Light jacket"), "outfit, runs warm")
+        check(Outfit.of(cool, tz: stoz, offset: -4, now: d9).wear == [.scarf], "outfit, runs cold")
+        var gcal = Calendar(identifier: .gregorian); gcal.timeZone = stoz
+        func on(_ y: Int, _ m: Int, _ d: Int) -> Date { gcal.date(from: DateComponents(year: y, month: m, day: d, hour: 12))! }
+        check(Outfit.festive(on(2026, 12, 13), calendar: gcal) == .candleCrown && Outfit.festive(on(2026, 12, 25), calendar: gcal) == .santaHat
+              && Outfit.festive(on(2026, 12, 31), calendar: gcal) == .partyHat && Outfit.festive(on(2027, 1, 1), calendar: gcal) == .partyHat, "festive days")
+        check(Outfit.festive(on(2026, 6, 19), calendar: gcal) == .wreath && Outfit.festive(on(2026, 6, 20), calendar: gcal) == nil && Outfit.festive(on(2026, 12, 9), calendar: gcal) == nil, "midsummer is the Friday, other days plain")
+        check(Outfit.of(cool, tz: stoz, offset: -4, now: on(2026, 12, 25)).wear == [.scarf, .santaHat], "holiday hat on top")
+        func hp(_ h: Int, _ t: Double, wet: Bool = false) -> HourPoint {
+            HourPoint(time: today0.addingTimeInterval(Double(h) * 3600), temp: t, feelsLike: t, condition: wet ? .rain : .clear,
+                      precipProb: wet ? 90 : 0, wind: 2, gust: 4, windDir: 0, humidity: 50)
+        }
+        let dry = Aggregator.combine([SourceForecast(source: "a", current: hp(8, 14), hourly: [hp(9, 14), hp(10, 15, wet: true), hp(11, 15), hp(12, 16), hp(13, 15, wet: true)],
+                                                     daily: [day(today0, 16, 10, .clear, prob: 0)])], statuses: [], now: today0.addingTimeInterval(8 * 3600))!
+        let slot = BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(8 * 3600), offset: 0)
+        check(slot?.start == today0.addingTimeInterval(11 * 3600) && slot?.end == today0.addingTimeInterval(13 * 3600), "best walk window skips the wet hours")
+        check(BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(14 * 3600), offset: 0) == nil, "no window left today")
         let tbl = History.table(times: ["2001-06-10", "2002-06-10", "2001-06-11", "2001-06-12", "2001-12-31", "2002-01-02"],
                                 highs: [10, 20, 30, nil, 0, 4])
         check(tbl["06-10"] == 15 && tbl["06-11"] == 30 && tbl["06-12"] == nil, "normals table")

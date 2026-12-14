@@ -3,7 +3,7 @@ import SwiftUI
 /// `--bunnies out.png` renders every breed × pose for design review.
 enum BunnySheet {
     @MainActor static func render(to path: String) {
-        let poses: [(BunnyPose, [BunnyAccessory])] = [(.sit, []), (.leap, []), (.sleep, [.nightcap]), (.sit, [.umbrella, .boots]), (.sit, [.scarf, .earmuffs, .mittens, .snowball]), (.sit, [.scarf, .beanie, .cocoa]), (.sit, [.rainHat, .boots]), (.sit, [.boater, .sunglasses, .iceCream]), (.sit, [.scarf, .lantern]), (.sit, [.kite])]
+        let poses: [(BunnyPose, [BunnyAccessory])] = [(.sit, []), (.leap, []), (.sleep, [.nightcap]), (.sit, [.umbrella, .boots]), (.sit, [.scarf, .earmuffs, .mittens, .snowball]), (.sit, [.scarf, .beanie, .cocoa]), (.sit, [.rainHat, .boots]), (.sit, [.boater, .sunglasses, .iceCream]), (.sit, [.scarf, .lantern]), (.sit, [.kite]), (.sit, [.santaHat]), (.sit, [.candleCrown]), (.sit, [.partyHat]), (.sit, [.wreath])]
         let view = VStack(spacing: 4) {
             ForEach(Breed.allCases, id: \.self) { b in
                 HStack(spacing: 4) {

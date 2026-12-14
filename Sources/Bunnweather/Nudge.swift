@@ -85,7 +85,7 @@ enum Nudge {
         case .rain, .storm: parts.append("Bring an umbrella.")
         case .snow: parts.append("Boots and a warm scarf.")
         case .fog: parts.append("Foggy, wear something bright.")
-        default: parts.append(d.low.mean < 2 ? "Scarf weather." : d.high.mean >= 22 ? "Light clothes." : "A jacket will do.")
+        default: parts.append(d.low.mean + Outfit.comfort < 2 ? "Scarf weather." : d.high.mean + Outfit.comfort >= 22 ? "Light clothes." : "A jacket will do.")
         }
         return ("Good morning · \(place)", parts.joined(separator: " "))
     }
