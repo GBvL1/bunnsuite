@@ -39,6 +39,9 @@ import UserNotifications
     /// Keys in this app's `Bunn.defaults(for:)` that stay on this Mac and never sync (caches, de-dupe state, "here"). A key ending
     /// in "|" is a prefix. Since 1.3.
     var localKeys: Set<String> { get }
+    /// Sync wrote these keys into this app's `Bunn.defaults(for:)` from another Mac; re-read whatever was loaded once at launch.
+    /// `@AppStorage` views update on their own. Since 1.3.
+    func dataChanged(_ keys: Set<String>)
 }
 
 public extension SuiteModule {
@@ -48,6 +51,7 @@ public extension SuiteModule {
     var followsSystemAppearance: Bool { false }
     func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool { false }
     var localKeys: Set<String> { [] }
+    func dataChanged(_ keys: Set<String>) {}
 }
 
 /// What the core hands an app that draws the whole menu bar pop-up. Since 1.2.

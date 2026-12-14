@@ -8,6 +8,7 @@ import BunnSDK
     let id = "weather", title = "Bunnweather", symbol = "cloud.sun.fill"
     let store = PlacesStore()
     var followsSystemAppearance: Bool { true }
+    func dataChanged(_ keys: Set<String>) { if keys.contains("placesShared") { store.reloadShared() } }
     var localKeys: Set<String> { WeatherData.local }
     init() { Bunn.places = self }
 

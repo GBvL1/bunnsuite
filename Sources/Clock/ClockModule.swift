@@ -5,6 +5,7 @@ import BunnSDK
 @MainActor final class ClockModule: SuiteModule {
     let id = "clock", title = "Bunnclock", symbol = "timer"
     var localKeys: Set<String> { ClockData.local }
+    func dataChanged(_ keys: Set<String>) { ClockStore.shared.reloadFromStore() }
     init() { Bunn.timers = ClockStore.shared }
     func root() -> AnyView { AnyView(ClockRoot()) }
     func peekRow(_ palette: Palette) -> AnyView? { AnyView(ClockPeekRow(palette: palette)) }

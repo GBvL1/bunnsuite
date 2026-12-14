@@ -30,6 +30,11 @@ enum SelfTest {
     md.set("new", forKey: "selftestMigrateA")
     check(Bunn.defaults(for: "selftest", adopting: ["selftestMigrateA"]).string(forKey: "selftestMigrateA") == "new" && UserDefaults.standard.string(forKey: "selftestMigrateA") == "old", "data domain: a second adopt keeps new values and leaves the original")
     UserDefaults.standard.removeObject(forKey: "selftestMigrateA"); UserDefaults.standard.removeObject(forKey: "selftestMigrate|b"); md.removeObject(forKey: "selftestMigrateA"); md.removeObject(forKey: "selftestMigrate|b")
+    if ProcessInfo.processInfo.environment["BUNN_SYNC_TEST"] != nil {
+        var done = false
+        Task { await SyncTests.live(); done = true }
+        while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    }
     print("selftest ok")
     }
 }

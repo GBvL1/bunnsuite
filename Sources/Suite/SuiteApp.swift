@@ -188,6 +188,7 @@ struct SuiteRoot: View {
 
     /// `bunnsuite://<app>`: a built-in or installed app opens; any other name is a downloadable one (a widget tap), so the store opens on it.
     private func open(_ url: URL) {
+        if url.scheme == "bunnsuite", url.host?.lowercased() == "auth" { Task { await SyncEngine.shared.finishGoogle(url) }; return }
         guard let host = Suite.host(url) else { return }
         if host == Suite.storeID { overlay = .store; return }
         if let m = registry.modules.first(where: { $0.id.lowercased() == host }) {

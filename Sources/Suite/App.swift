@@ -28,6 +28,7 @@ struct BunnsuiteApp: App {
         MainActor.assumeIsolated {
             Bunn.host = CoreHost()                 // before any app loads
             NoteRouter.shared.install()
+            SyncEngine.shared.start()              // does nothing until the user signs in
             _ = CoreUpdater.shared                 // starts Sparkle's daily check
             ModuleRegistry.shared.loadInstalled()  // standard and downloaded apps, before the window and the menu bar ask for them
         }

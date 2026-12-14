@@ -30,6 +30,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         places = saved ?? [Self.stockholm]
         selectedID = WeatherData.store.string(forKey: "selected")
         super.init()
+        if WeatherData.store.object(forKey: "placesShared") == nil { save() }
         if selected == nil { selectedID = places.first?.id }
         // The menu bar shows where you are, so this asks for permission on first launch.
         followLocation()
@@ -86,6 +87,16 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
 
     private func save() {
         WeatherData.store.set(try? JSONEncoder().encode(places), forKey: "places")
+        WeatherData.store.set(try? JSONEncoder().encode(places.filter { $0.isCurrent != true }), forKey: "placesShared")   // what sync carries
+    }
+
+    /// Sync brought another Mac's list: take its places, keep this Mac's own current-location entry.
+    func reloadShared() {
+        guard let list = WeatherData.store.data(forKey: "placesShared").flatMap({ try? JSONDecoder().decode([Place].self, from: $0) }) else { return }
+        let mine = places.filter { $0.isCurrent == true }
+        let merged = list.filter { p in !mine.contains { $0.id == p.id } } + mine
+        if merged.map(\.id) != places.map(\.id) { places = merged }
+        if selected == nil { selectedID = places.first?.id }
     }
 
     func add(_ p: Place) {

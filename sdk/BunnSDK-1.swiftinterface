@@ -338,6 +338,7 @@ extension SwiftUICore::Font {
   @_Concurrency::MainActor var followsSystemAppearance: Swift::Bool { get }
   @_Concurrency::MainActor func notificationTapped(_ info: [Swift::AnyHashable : Any], action: Swift::String) -> Swift::Bool
   @_Concurrency::MainActor var localKeys: Swift::Set<Swift::String> { get }
+  @_Concurrency::MainActor func dataChanged(_ keys: Swift::Set<Swift::String>)
 }
 extension BunnSDK::SuiteModule {
   @_Concurrency::MainActor public func menuLabel() -> SwiftUICore::AnyView?
@@ -350,6 +351,7 @@ extension BunnSDK::SuiteModule {
   @_Concurrency::MainActor public var localKeys: Swift::Set<Swift::String> {
     get
   }
+  @_Concurrency::MainActor public func dataChanged(_ keys: Swift::Set<Swift::String>)
 }
 public struct MenuExtras {
   public var peek: @_Concurrency::MainActor (_ app: Swift::String, _ palette: BunnSDK::Palette) -> SwiftUICore::AnyView
