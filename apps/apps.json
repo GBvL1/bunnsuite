@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "apps": [
+  {
+   "id": "commute",
+   "title": "Bunntravel",
+   "subtitle": "Departures and trips, with a bunny that tells you when to leave.",
+   "about": "Pin a stop or a trip and get a live countdown in the menu bar panel, a desktop widget and optional \"leave now\" and delay alerts. Works across Sweden, Norway, Switzerland, Belgium, London and many more places. The bunny dresses for the weather on your walk to the stop.",
+   "symbol": "tram.fill",
+   "tint": [
+    "4FA3A5",
+    "1F4E6B"
+   ],
+   "version": "1.0",
+   "coreBuild": "18206df4d32e6271",
+   "file": "commute-1.0-18206df4d32e6271.zip",
+   "size": 1055434,
+   "sig": "bfwemj3CXd/LWHnsUy3q/nrQgH4WD4t9cLg2Mw+8zmJeq5V1PhAgaQXUjwn3+r6/boLua2sR3oNlm3yea5t5BA=="
+  },
+  {
+   "id": "pictureSwap",
+   "title": "Bunnshare",
+   "subtitle": "Swap one private photo a day with someone you love.",
+   "about": "Pair two Macs with a short code and send each other a photo and a note. Photos are sealed with a key only the two of you have, so the server never sees them. The latest one shows in the menu bar panel and on a desktop widget.",
+   "symbol": "photo.on.rectangle.angled",
+   "tint": [
+    "E7A9A0",
+    "7A2531"
+   ],
+   "version": "1.0",
+   "coreBuild": "18206df4d32e6271",
+   "file": "pictureSwap-1.0-18206df4d32e6271.zip",
+   "size": 437579,
+   "sig": "EIcRGUQ46r+KAnGBUtVR1V2ofFa67XaGSoSV8yPI4s5TXId84MTC9e1kr0xqtnaG1MSF7PAqwAxw3ObEABWMDg=="
+  }
+ ]
+}
