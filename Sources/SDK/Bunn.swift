@@ -66,6 +66,8 @@ public struct BunnWeatherPoint: Equatable, Sendable {
     var appList: [BunnAppInfo] { get }
     /// Adds notification categories (macOS keeps one set, so the core merges every app's). Since 1.2.
     func registerNotificationCategories(_ categories: Set<UNNotificationCategory>)
+    /// What the bunny wears for a short walk at a coordinate, from that place's forecast (cached by the host). Empty when unknown. Since 1.4.
+    func walkWear(lat: Double, lon: Double) async -> [BunnyAccessory]
 }
 
 public extension SuiteHost {
@@ -77,6 +79,7 @@ public extension SuiteHost {
     func calendarChanged() {}
     var appList: [BunnAppInfo] { [] }
     func registerNotificationCategories(_ categories: Set<UNNotificationCategory>) {}
+    func walkWear(lat: Double, lon: Double) async -> [BunnyAccessory] { [] }
 }
 
 /// Offered by Bunnweather once it loads (`Bunn.places`). The core's `SuiteHost` place and forecast calls forward to it. Since 1.2.
@@ -87,6 +90,8 @@ public extension SuiteHost {
     func dayWeather(on day: Date) -> BunnDayWeather?
     func weather(lat: Double, lon: Double, at: Date) async -> BunnWeatherPoint?
     var walkWear: [BunnyAccessory] { get }
+    /// Same as `walkWear` for any coordinate. Since 1.4.
+    func walkWear(lat: Double, lon: Double) async -> [BunnyAccessory]
     /// ⌘R: fetch the selected place again.
     func refresh()
     /// ⌘1 to ⌘9: show the nth saved place. Out of range does nothing.
@@ -114,7 +119,7 @@ public extension SuiteHost {
 
 public enum Bunn {
     /// "major.minor". Same major and an app minor not above this = the app loads. See docs/sdk.md.
-    public static let sdkVersion = "1.3"
+    public static let sdkVersion = "1.4"
     /// `@AppStorage` key of the app selected in the rail.
     public static let appKey = "suiteApp"
     /// Where an app keeps its settings and saved data: `~/Library/Preferences/app.bunnsuite.<app>.plist` ("suite" holds what every
@@ -147,4 +152,8 @@ public enum Bunn {
     public nonisolated(unsafe) static var check: (Bool, String) -> Void = { ok, what in
         if !ok { print("FAIL: \(what)"); exit(1) }
     }
+}
+
+public extension PlacesService {
+    func walkWear(lat: Double, lon: Double) async -> [BunnyAccessory] { [] }
 }

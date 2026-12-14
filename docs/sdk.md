@@ -78,3 +78,7 @@ Additive: `SuiteModule.menuLabel()`, `menuPanel(_: MenuExtras)`, `settingsFooter
 
 ## 1.3 (data domains and sync)
 Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `SuiteModule.localKeys` and `dataChanged(_:)`. An app keeps its settings and saved data in its own defaults domain; keys it lists in `localKeys` never sync; `dataChanged` is called after sync wrote keys (re-read anything loaded once at launch). Old 1.0 to 1.2 apps keep using the standard domain and simply do not sync until rebuilt.
+
+## 1.4 (Bunnsuite 1.2)
+- `SuiteHost.walkWear(lat:lon:) async` and `PlacesService.walkWear(lat:lon:)`: the bunny's walk outfit for any coordinate, from the cached forecast of that place (default: empty). Added with defaults, so older Weather and apps keep working.
+- Cross-app link: `bunnsuite://commute/trip?lat=&lon=&name=&arrive=<unix>&title=` opens Bunntravel's planner filled in (My location to the place, connections that arrive in time, weather at arrival, walk outfit, leave timer). Bunnplanner's "Plan the trip" sends it.

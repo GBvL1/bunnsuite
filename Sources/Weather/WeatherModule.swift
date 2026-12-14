@@ -75,7 +75,7 @@ import BunnSDK
     /// One Open-Meteo request per ~11 km square per hour, shared by every caller there.
     private var cache: [String: (f: Forecast, tz: TimeZone, at: Date)] = [:]
 
-    func weather(lat: Double, lon: Double, at t: Date) async -> BunnWeatherPoint? {
+    private func forecast(lat: Double, lon: Double) async -> (f: Forecast, tz: TimeZone, at: Date)? {
         let key = String(format: "%.1f,%.1f", lat, lon), now = Date()
         var entry = cache[key]
         if entry == nil || now.timeIntervalSince(entry!.at) > 3600 {
@@ -84,7 +84,15 @@ import BunnSDK
                 entry = (f, r.tz, now); cache[key] = entry
             }
         }
-        guard let e = entry,
+        return entry
+    }
+
+    func walkWear(lat: Double, lon: Double) async -> [BunnyAccessory] {
+        await forecast(lat: lat, lon: lon).map { Outfit.walk(Outfit.of($0.f, tz: $0.tz)) } ?? []
+    }
+
+    func weather(lat: Double, lon: Double, at t: Date) async -> BunnWeatherPoint? {
+        guard let e = await forecast(lat: lat, lon: lon),
               let h = e.f.allHours.min(by: { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }),
               abs(h.time.timeIntervalSince(t)) <= 1800 else { return nil }
         return BunnWeatherPoint(symbol: h.condition.symbol(isDay: isDaylight(t, e.f, e.tz)), temp: h.temp.mean)

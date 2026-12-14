@@ -53,12 +53,34 @@ enum CommuteSettings {
     }
 }
 
+/// "Plan the trip" from Bunnplanner: `bunnsuite://commute/trip?lat=&lon=&name=&arrive=<unix>&title=`.
+struct TripRequest: Equatable {
+    var lat: Double, lon: Double, name: String, title: String
+    var arrive: Date?
+    var stop: CommuteStop { CommuteStop(provider: .transitous, sid: "\(lat),\(lon)", name: name, detail: nil, lat: lat, lon: lon) }
+    static func parse(_ url: URL) -> TripRequest? {
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func v(_ k: String) -> String? { q.first { $0.name == k }?.value }
+        guard let lat = v("lat").flatMap(Double.init), let lon = v("lon").flatMap(Double.init), abs(lat) <= 90, abs(lon) <= 180 else { return nil }
+        let name = v("name").flatMap { $0.isEmpty ? nil : String($0.prefix(80)) } ?? "Destination"
+        return TripRequest(lat: lat, lon: lon, name: name, title: v("title").map { String($0.prefix(80)) } ?? name,
+                           arrive: v("arrive").flatMap(Double.init).map { Date(timeIntervalSince1970: $0) })
+    }
+    /// Connections that get there in time, the latest departure first (nobody wants to leave earlier than needed).
+    static func inTime(_ trips: [CommuteTrip], arrive: Date?) -> [CommuteTrip] {
+        trips.filter { arrive == nil || $0.bestEnd <= arrive! }.sorted { $0.bestStart > $1.bestStart }
+    }
+    /// Seconds from `now` until the walk to the stop has to start.
+    static func leaveIn(_ t: CommuteTrip, walkMin: Int, now: Date = Date()) -> TimeInterval { t.bestStart.timeIntervalSince(now) - Double(walkMin) * 60 }
+}
+
 /// Saved stops and trips plus their latest results. Refreshing is driven by the view (only while visible),
 /// by the menu bar panel opening, and by one coalesced background activity for the pinned item (`CommuteBackground`).
 @MainActor @Observable
 final class CommuteModel {
     static let shared = CommuteModel()
 
+    var pendingTrip: TripRequest?
     private(set) var stops: [CommuteStop] = []
     private(set) var trips: [SavedTrip] = []
     private(set) var filters: [String: StopFilter] = [:]

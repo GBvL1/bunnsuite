@@ -299,7 +299,7 @@ final class CalendarStore {
         }
     }
 
-    private func coordinate(_ e: PlannerEvent) async -> [Double]? {
+    func coordinate(_ e: PlannerEvent) async -> [Double]? {
         if let c = e.coord { return c }
         guard let text = e.location?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         if let c = coords[text] { return c.isEmpty ? nil : c }

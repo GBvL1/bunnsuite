@@ -8,6 +8,17 @@ enum CommuteTests {
     static func run() {
         let check = Bunn.check
 
+        // Planner link: parsing, arrive-by filter, leave timer.
+        let link = URL(string: "bunnsuite://commute/trip?lat=59.33&lon=18.06&name=Cafe%20X&arrive=1800000000&title=Lunch")!
+        let req = TripRequest.parse(link)
+        check(req?.name == "Cafe X" && req?.title == "Lunch" && req?.arrive == Date(timeIntervalSince1970: 1_800_000_000) && req?.stop.sid == "59.33,18.06", "trip link parsed")
+        check(TripRequest.parse(URL(string: "bunnsuite://commute/trip?lat=abc&lon=1")!) == nil && TripRequest.parse(URL(string: "bunnsuite://commute/trip?lat=95&lon=1")!) == nil, "bad trip links are ignored")
+        let tb0 = Date(timeIntervalSince1970: 1_800_000_000 - 3600)
+        func trip(_ s: Double, _ e: Double) -> CommuteTrip { CommuteTrip(start: tb0.addingTimeInterval(s * 60), end: tb0.addingTimeInterval(e * 60), legs: []) }
+        let ins = TripRequest.inTime([trip(0, 30), trip(20, 50), trip(40, 70)], arrive: req?.arrive)   // arrive = t0 + 60 min
+        check(ins.count == 2 && ins[0].start == tb0.addingTimeInterval(20 * 60), "only connections in time, latest departure first")
+        check(TripRequest.leaveIn(trip(20, 50), walkMin: 5, now: tb0) == 15 * 60, "leave timer is the departure minus the walk")
+
         // SL: local Stockholm time (CET = UTC+1), delay from expected vs scheduled, cancelled state.
         let sl = SLProvider.parseDepartures(obj("""
         {"departures":[

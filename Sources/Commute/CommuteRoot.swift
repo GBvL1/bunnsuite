@@ -35,7 +35,9 @@ struct CommuteRoot: View {
         .environment(\.colorScheme, .dark)
         .animation(house(reduce), value: isEmpty)
         .sheet(item: $adding) { AddSheet(model: model, trip: $0 == .trip) }
-        .sheet(isPresented: $planning) { PlanSheet(model: model) }
+        .sheet(isPresented: $planning, onDismiss: { model.pendingTrip = nil }) { PlanSheet(model: model, request: model.pendingTrip) }
+        .onChange(of: model.pendingTrip) { _, r in if r != nil { planning = true } }
+        .onAppear { if model.pendingTrip != nil { planning = true } }
         // Id changes with visibility: hidden window cancels the loop, showing it again restarts it.
         .task(id: visibility.visible) { if visibility.visible { await model.loop() } }
     }
@@ -550,6 +552,10 @@ private struct StopPicker: View {
 /// Plan once without saving: pick two places, see the connections, optionally save the pair as a trip.
 private struct PlanSheet: View {
     var model: CommuteModel
+    var request: TripRequest? = nil
+    @State private var weather: BunnWeatherPoint?
+    @State private var wear: [BunnyAccessory] = [.tuxedo]
+    @State private var timerSet = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var from: CommuteStop?
@@ -562,13 +568,15 @@ private struct PlanSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SheetTitle("Plan a trip", symbol: "arrow.triangle.turn.up.right.diamond")
+            SheetTitle(request.map { "To \($0.title)" } ?? "Plan a trip", symbol: "arrow.triangle.turn.up.right.diamond")
+            if let request { destination(request) }
             StopPicker(label: "From", pick: $from, allowHere: true)
             StopPicker(label: "To", pick: $to)
             if busy { ProgressView().controlSize(.small) }
             if let results {
                 if results.isEmpty { Text("No connections found.").font(.callout).foregroundStyle(pal.inkSoft) }
                 ScrollView { VStack(alignment: .leading, spacing: 4) { ForEach(results.prefix(5)) { ConnectionRow(t: $0) } } }.frame(maxHeight: 220)
+                if let request, let t = results.first { leaveTimer(request, t) }
             }
             Spacer(minLength: 0)
             HStack {
@@ -598,7 +606,37 @@ private struct PlanSheet: View {
     private func search() async {
         guard let from, let to else { return }
         busy = true; defer { busy = false }
-        results = (await model.plan(from: from, to: to) ?? []).filter { $0.bestStart > Date().addingTimeInterval(-60) }
+        let all = (await model.plan(from: from, to: to) ?? []).filter { $0.bestStart > Date().addingTimeInterval(-60) }
+        results = request == nil ? all : TripRequest.inTime(all, arrive: request?.arrive)
+    }
+
+    /// Where you are going: the bunny dressed for the walk there and the forecast for when you arrive.
+    private func destination(_ r: TripRequest) -> some View {
+        HStack(spacing: 12) {
+            BunnyView(pose: .sit, wear: wear).frame(width: 44, height: 53).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.name).font(.headline).lineLimit(2)
+                if let a = r.arrive { Text("Be there by \(hhmm(a))").font(.caption).foregroundStyle(pal.inkSoft) }
+                if let w = weather { Label("\(Int(w.temp.rounded()))° when you arrive", systemImage: w.symbol).font(.caption).foregroundStyle(pal.inkSoft) }
+            }
+            Spacer(minLength: 0)
+        }
+        .task {
+            from = from ?? Bunn.host.here.map { CommuteStop(provider: .transitous, sid: "\($0.lat),\($0.lon)", name: "My location", detail: nil, lat: $0.lat, lon: $0.lon) }
+            to = r.stop
+            wear = [.tuxedo] + (await Bunn.host.walkWear(lat: r.lat, lon: r.lon)).filter { $0 != .tuxedo }
+            weather = await Bunn.host.weather(lat: r.lat, lon: r.lon, at: r.arrive ?? Date().addingTimeInterval(1800))
+            if from != nil { await search() }
+        }
+    }
+
+    private func leaveTimer(_ r: TripRequest, _ t: CommuteTrip) -> some View {
+        let secs = TripRequest.leaveIn(t, walkMin: CommuteSettings.walkMin)
+        return Button(timerSet ? "Timer set ✓" : "Remind me to leave (\(hhmm(t.bestStart.addingTimeInterval(-Double(CommuteSettings.walkMin) * 60))))") {
+            Bunn.host.addTimer(secs, label: "Leave for \(r.title)"); timerSet = true
+        }
+        .buttonStyle(BunnyButtonStyle(prominent: true)).disabled(timerSet || secs < 60)
+        .help("A Bunnclock timer that rings when it is time to walk to the stop.")
     }
 }
 
