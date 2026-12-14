@@ -478,10 +478,54 @@ struct FactsGrid: View {
         return out
     }
 
+    @AppStorage("factsOrder") private var orderRaw = ""     // comma-separated fact ids, first = top
+    @AppStorage("factsHidden") private var hiddenRaw = ""
+    @State private var customizing = false
+
+    /// Saved order first, facts the user has not placed yet after them in their usual order.
+    private var ordered: [Fact] {
+        let saved = orderRaw.split(separator: ",").map(String.init)
+        let all = facts
+        return saved.compactMap { id in all.first { $0.id == id } } + all.filter { !saved.contains($0.id) }
+    }
+
+    private func move(_ id: String, by d: Int) {
+        var ids = ordered.map(\.id)
+        guard let i = ids.firstIndex(of: id), ids.indices.contains(i + d) else { return }
+        ids.swapAt(i, i + d)
+        orderRaw = ids.joined(separator: ",")
+    }
+
+    private func toggle(_ id: String) {
+        var hidden = Set(hiddenRaw.split(separator: ",").map(String.init))
+        if hidden.contains(id) { hidden.remove(id) } else { hidden.insert(id) }
+        hiddenRaw = hidden.sorted().joined(separator: ",")
+    }
+
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
-            WindCard(f: f, palette: palette)
-            ForEach(facts) { FactCard(title: $0.title, symbol: $0.symbol, value: $0.value, note: $0.note, palette: palette) }
+        let hidden = Set(hiddenRaw.split(separator: ",").map(String.init))
+        VStack(alignment: .trailing, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
+                WindCard(f: f, palette: palette)
+                ForEach(ordered.filter { !hidden.contains($0.id) }) { FactCard(title: $0.title, symbol: $0.symbol, value: $0.value, note: $0.note, palette: palette) }
+            }
+            Button { customizing.toggle() } label: { Label("Customize facts", systemImage: "slider.horizontal.3").font(.system(size: 11, weight: .medium)) }
+                .buttonStyle(.plain).foregroundStyle(palette.inkSoft)
+                .popover(isPresented: $customizing, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(ordered) { fact in
+                            HStack(spacing: 8) {
+                                Button { toggle(fact.id) } label: { Image(systemName: hidden.contains(fact.id) ? "eye.slash" : "eye") }
+                                    .accessibilityLabel(hidden.contains(fact.id) ? "Show \(fact.title)" : "Hide \(fact.title)")
+                                Text(fact.title).frame(width: 150, alignment: .leading).opacity(hidden.contains(fact.id) ? 0.45 : 1)
+                                Button { move(fact.id, by: -1) } label: { Image(systemName: "chevron.up") }.accessibilityLabel("Move \(fact.title) up")
+                                Button { move(fact.id, by: 1) } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Move \(fact.title) down")
+                            }
+                        }
+                        Button("Reset") { orderRaw = ""; hiddenRaw = "" }.disabled(orderRaw.isEmpty && hiddenRaw.isEmpty)
+                    }
+                    .buttonStyle(.borderless).padding(14)
+                }
         }
     }
 }

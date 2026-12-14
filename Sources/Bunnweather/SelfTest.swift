@@ -106,6 +106,15 @@ enum SelfTest {
         let slot = BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(8 * 3600), offset: 0)
         check(slot?.start == today0.addingTimeInterval(11 * 3600) && slot?.end == today0.addingTimeInterval(13 * 3600), "best walk window skips the wet hours")
         check(BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(14 * 3600), offset: 0) == nil, "no window left today")
+        var diary = DiaryFile()
+        let snowDay = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: -1, condition: .snow), hourly: [], daily: [day(today0, 0, -3, .snow, prob: 90)])], statuses: [], now: d9)!
+        let first = Diary.badges(snowDay, tz: stoz, place: "Stockholm", file: &diary, now: d9)
+        check(Set(first.map(\.id)) == ["firstSnow-2026", "firstFrost-2026"], "diary: first snow and frost")
+        check(Diary.badges(snowDay, tz: stoz, place: "Stockholm", file: &diary, now: d9).isEmpty, "diary: no repeat badge")
+        var rainy = DiaryFile()
+        for back in 1...4 { rainy.log[String(format: "2026-12-%02d", 9 - back)] = "rain" }
+        let wet = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: 5, condition: .rain), hourly: [], daily: [day(today0, 6, 3, .rain, prob: 90)])], statuses: [], now: d9)!
+        check(Diary.badges(wet, tz: stoz, place: "x", file: &rainy, now: d9).contains { $0.id.hasPrefix("rainStreak") }, "diary: five rainy days")
         let tbl = History.table(times: ["2001-06-10", "2002-06-10", "2001-06-11", "2001-06-12", "2001-12-31", "2002-01-02"],
                                 highs: [10, 20, 30, nil, 0, 4])
         check(tbl["06-10"] == 15 && tbl["06-11"] == 30 && tbl["06-12"] == nil, "normals table")

@@ -116,6 +116,14 @@ struct MainView: View {
             }
             Text(Outfit.of(f, tz: r.timezone).verdict).font(.serif(16).italic()).padding(.top, 8)
             ComfortVote(palette: p)
+            ShareLink(item: WeatherShareCard(place: place.name, temp: deg(f.current.temp.mean), label: f.current.condition.label,
+                                             symbol: f.current.condition.symbol(isDay: isDaylight(f.current.time, f, r.timezone)),
+                                             verdict: Outfit.of(f, tz: r.timezone).verdict, date: Date().formatted(date: .complete, time: .omitted),
+                                             wear: Outfit.of(f, tz: r.timezone).wear, breed: .of(place.id), night: !isDaylight(f.current.time, f, r.timezone)),
+                      preview: SharePreview("Forecast for \(place.name)")) {
+                Label("Share", systemImage: "square.and.arrow.up").font(.system(size: 11, weight: .medium))
+            }
+            .buttonStyle(.plain).foregroundStyle(p.inkSoft).padding(.top, 2)
             if let n = r.nowcast { NowcastLine(nowcast: n, palette: p) }
             if let c = Confidence.of(f) {
                 HStack(spacing: 5) {
@@ -148,6 +156,7 @@ struct MainView: View {
         }
         FactsGrid(f: f, tz: r.timezone, palette: p, air: r.air, marine: r.marine)
         if let place = store.selected, Radar.covers(place) { RadarCard(palette: p) }
+        DiaryCard(palette: p, refreshed: r.fetched)
         Text("Updated \(clock(r.fetched, TimeZone.current)). Data from Open-Meteo, MET Norway and SMHI.")
             .font(.system(size: 10.5)).foregroundStyle(p.inkSoft)
     }

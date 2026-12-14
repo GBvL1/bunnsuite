@@ -28,6 +28,7 @@ struct Sidebar: View {
     @State private var justDropped = false      // the mouse-up that ends a drag must not also select the card
 
     @State private var showTrip = false
+    @State private var showCompare = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -35,6 +36,12 @@ struct Sidebar: View {
                 BunnyView().frame(width: 28, height: 34)
                 Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                Button { showCompare.toggle() } label: {
+                    Image(systemName: "rectangle.split.2x1").font(.system(size: 13)).foregroundStyle(palette.inkSoft)
+                        .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())
+                }
+                .buttonStyle(.plain).help("Compare two places").accessibilityLabel("Compare two places")
+                .popover(isPresented: $showCompare, arrowEdge: .bottom) { ComparePanel(palette: palette) }
                 Button { showTrip.toggle() } label: {
                     Image(systemName: "suitcase").font(.system(size: 13)).foregroundStyle(palette.inkSoft)
                         .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())

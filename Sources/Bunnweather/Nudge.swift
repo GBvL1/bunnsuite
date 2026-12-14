@@ -113,6 +113,14 @@ enum Nudge {
         center.add(UNNotificationRequest(identifier: p.id, content: content, trigger: nil))
     }
 
+    /// A new diary badge, only for people who already switched weather alerts on.
+    static func badge(_ e: DiaryEntry) {
+        guard UserDefaults.standard.bool(forKey: key), let center else { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Bunny's diary: \(e.title)"; c.body = e.place; c.sound = .default
+        center.add(UNNotificationRequest(identifier: "diary-\(e.id)", content: c, trigger: nil))
+    }
+
     /// A yellow-or-worse warning that is active or starts within a day, once each.
     private static func warn(_ r: WeatherResult, at p: Place, _ center: UNUserNotificationCenter) {
         let now = Date()
