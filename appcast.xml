@@ -3,6 +3,14 @@
   <channel>
     <title>Bunnsuite</title>
     <item>
+      <title>Bunnsuite 1.1</title>
+      <sparkle:version>1.1</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[Bunnsuite 1.1: optional accounts and sync, each app keeps its data in its own place.]]></description>
+      <enclosure url="https://github.com/GBvL1/bunnsuite/releases/download/v1.1/Bunnsuite-1.1.zip" length="9252863" type="application/octet-stream" sparkle:edSignature="/S5KE5CBjcvJZ4lsav1TJHaFaF7PrL2wpIDY03Nw8uPOfG69Yp/Ey0Fa1JSXFzMcLn8G2yXp5bMChYEyW7h3Bg=="/>
+    </item>
+    <item>
       <title>Bunnsuite 1.0</title>
       <sparkle:version>1.0</sparkle:version>
       <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
