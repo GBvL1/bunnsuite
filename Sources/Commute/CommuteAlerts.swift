@@ -23,6 +23,7 @@ enum CommuteAlerts {
             let c = UNMutableNotificationContent()
             c.title = "Leave now · \(section.title)"
             c.body = body(next) + (CommuteSettings.walkMin > 0 ? " (\(CommuteSettings.walkMin) min walk)" : "")
+                + (WidgetFeed.load().map { wetAround($0, next.when.addingTimeInterval(-walk)) } == true ? " · take an umbrella" : "")
             c.sound = .default
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, next.when.addingTimeInterval(-walk).timeIntervalSince(now)), repeats: false)
             center.add(UNNotificationRequest(identifier: "commute.leave", content: c, trigger: trigger))
@@ -40,6 +41,12 @@ enum CommuteAlerts {
             c.sound = .default
             center.add(UNNotificationRequest(identifier: "commute.delay", content: c, trigger: nil))
         }
+    }
+
+    /// Whether the widget feed's hour at `t` (or the next one) is rain, snow or thunder: the walk to the stop will be wet.
+    nonisolated static func wetAround(_ feed: WidgetFeed, _ t: Date) -> Bool {
+        feed.hours.filter { $0.time > t.addingTimeInterval(-3600) && $0.time <= t.addingTimeInterval(3600) }
+            .contains { h in ["rain", "snow", "bolt", "drizzle"].contains { h.symbol.contains($0) } }
     }
 
     private static func body(_ r: TravelFeed.Row) -> String {

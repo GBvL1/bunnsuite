@@ -9,6 +9,7 @@ struct CommutePeekRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
     @AppStorage(CommuteSettings.pinnedKey) private var pinned = ""
+    @Environment(PlacesStore.self) private var places
     @State private var model = CommuteModel.shared
 
     private func tint(_ delay: Int) -> Color { delay >= 5 ? Color(hex: 0xE87A72) : delay >= 1 ? Color(hex: 0xE8C468) : Color(hex: 0x8FD3A8) }
@@ -25,7 +26,8 @@ struct CommutePeekRow: View {
                 NSWorkspace.shared.open(URL(string: "bunnsuite://commute")!)
             } label: {
                 HStack(spacing: 10) {
-                    BunnyView(pose: m.pose == .sleep ? .sleep : m.pose == .leap ? .leap : .sit, wear: [.tuxedo],
+                    BunnyView(pose: m.pose == .sleep ? .sleep : m.pose == .leap ? .leap : .sit,
+                              wear: Outfit.walk((places.here ?? places.selected).flatMap { places.weather[$0.id] }.map { Outfit.of($0.forecast, tz: $0.timezone) }),
                               earTwitch: loading ? 1 : 0, earDroop: m.bad ? 1 : 0)
                         .frame(width: 34, height: 41)
                     VStack(alignment: .leading, spacing: 3) {

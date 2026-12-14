@@ -106,6 +106,10 @@ enum SelfTest {
         let slot = BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(8 * 3600), offset: 0)
         check(slot?.start == today0.addingTimeInterval(11 * 3600) && slot?.end == today0.addingTimeInterval(13 * 3600), "best walk window skips the wet hours")
         check(BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(14 * 3600), offset: 0) == nil, "no window left today")
+        func hr(_ h: Int, _ sym: String) -> WidgetFeed.Hour { .init(time: today0.addingTimeInterval(Double(h) * 3600), temp: 5, symbol: sym, label: "", isDay: true, high: 6, low: 2) }
+        let wetFeed = WidgetFeed(place: "x", fahrenheit: false, updated: d9, verdict: "", hours: [hr(7, "sun.max.fill"), hr(8, "cloud.rain.fill"), hr(11, "sun.max.fill")])
+        check(CommuteAlerts.wetAround(wetFeed, today0.addingTimeInterval(8 * 3600)) && !CommuteAlerts.wetAround(wetFeed, today0.addingTimeInterval(11 * 3600)), "commute: wet walk detected from the feed")
+        check(Outfit.walk(Outfit(wear: [.umbrella, .scarf, .boots], verdict: "")) == [.tuxedo, .umbrella, .boots] && Outfit.walk(nil) == [.tuxedo], "commute bunny gear")
         var diary = DiaryFile()
         let snowDay = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: -1, condition: .snow), hourly: [], daily: [day(today0, 0, -3, .snow, prob: 90)])], statuses: [], now: d9)!
         let first = Diary.badges(snowDay, tz: stoz, place: "Stockholm", file: &diary, now: d9)

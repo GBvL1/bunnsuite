@@ -89,6 +89,11 @@ struct Outfit {
         return Outfit(wear: [], verdict: "\(layer) · down to \(deg(coldest))")
     }
 
+    /// The commute bunny: the tuxedo plus whatever of today's weather gear suits a walk to the stop.
+    static func walk(_ o: Outfit?) -> [BunnyAccessory] {
+        [.tuxedo] + (o?.wear.filter { [.umbrella, .rainHat, .beanie, .earmuffs, .mittens, .boots].contains($0) } ?? [])
+    }
+
     /// Rough outfit for a day's condition (day cards, no hourly data).
     static func typical(_ c: Condition) -> [BunnyAccessory] {
         switch c {
