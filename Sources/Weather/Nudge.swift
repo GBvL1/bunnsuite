@@ -34,8 +34,8 @@ enum Nudge {
         guard let center else { return }
         center.removePendingNotificationRequests(withIdentifiers: ["briefing", "evening"])
         scheduleEvening(center)
-        guard UserDefaults.standard.bool(forKey: briefingKey), let l = last else { return }
-        let minutes = UserDefaults.standard.object(forKey: briefingTimeKey) as? Int ?? 420
+        guard WeatherData.store.bool(forKey: briefingKey), let l = last else { return }
+        let minutes = WeatherData.store.object(forKey: briefingTimeKey) as? Int ?? 420
         let cal = Calendar.current
         guard let fire = cal.nextDate(after: Date(), matching: DateComponents(hour: minutes / 60, minute: minutes % 60), matchingPolicy: .nextTime),
               let text = briefingText(l.r.forecast, tz: l.r.timezone, place: l.place.name, fire: fire) else { return }
@@ -48,8 +48,8 @@ enum Nudge {
     }
 
     private static func scheduleEvening(_ center: UNUserNotificationCenter) {
-        guard UserDefaults.standard.bool(forKey: eveningKey), let l = last else { return }
-        let minutes = UserDefaults.standard.object(forKey: eveningTimeKey) as? Int ?? 1200
+        guard WeatherData.store.bool(forKey: eveningKey), let l = last else { return }
+        let minutes = WeatherData.store.object(forKey: eveningTimeKey) as? Int ?? 1200
         let cal = Calendar.current
         guard let fire = cal.nextDate(after: Date(), matching: DateComponents(hour: minutes / 60, minute: minutes % 60), matchingPolicy: .nextTime),
               let text = eveningText(l.r.forecast, tz: l.r.timezone, place: l.place.name, fire: fire, fahrenheit: Units.fahrenheit) else { return }
@@ -96,16 +96,16 @@ enum Nudge {
     }
 
     static func rain(_ r: WeatherResult, at p: Place) {
-        guard UserDefaults.standard.bool(forKey: key), let center else { return }
+        guard WeatherData.store.bool(forKey: key), let center else { return }
         stopsSoon(r, at: p, center)
         warn(r, at: p, center)
         // The radar nowcast knows better than the hourly forecast when it is there.
         guard let when = r.nowcast.map({ $0.rainStart(Date()) }) ?? Outfit.rainSoon(r.forecast) else { return }
         // Once per rain: a forecast that slides by an hour or two must not nag again.
-        var sent = UserDefaults.standard.dictionary(forKey: "nudged") as? [String: Double] ?? [:]
+        var sent = WeatherData.store.dictionary(forKey: "nudged") as? [String: Double] ?? [:]
         if let last = sent[p.id], abs(when.timeIntervalSince1970 - last) < 3 * 3600 { return }
         sent[p.id] = when.timeIntervalSince1970
-        UserDefaults.standard.set(sent, forKey: "nudged")
+        WeatherData.store.set(sent, forKey: "nudged")
         let content = UNMutableNotificationContent()
         content.title = "Rain around \(clock(when, r.timezone)) in \(p.name)"
         content.body = "Bunny says take the umbrella ☂️"
@@ -116,7 +116,7 @@ enum Nudge {
 
     /// A new diary badge, only for people who already switched weather alerts on.
     static func badge(_ e: DiaryEntry) {
-        guard UserDefaults.standard.bool(forKey: key), let center else { return }
+        guard WeatherData.store.bool(forKey: key), let center else { return }
         let c = UNMutableNotificationContent()
         c.title = "Bunny's diary: \(e.title)"; c.body = e.place; c.sound = .default
         center.add(UNNotificationRequest(identifier: "diary-\(e.id)", content: c, trigger: nil))
@@ -125,7 +125,7 @@ enum Nudge {
     /// A yellow-or-worse warning that is active or starts within a day, once each.
     private static func warn(_ r: WeatherResult, at p: Place, _ center: UNUserNotificationCenter) {
         let now = Date()
-        var seen = UserDefaults.standard.stringArray(forKey: "nudgedWarnings") ?? []
+        var seen = WeatherData.store.stringArray(forKey: "nudgedWarnings") ?? []
         for w in r.warnings where w.level >= .yellow && !seen.contains(w.id) && (w.start ?? now) <= now.addingTimeInterval(24 * 3600) {
             seen.append(w.id)
             let content = UNMutableNotificationContent()
@@ -135,18 +135,18 @@ enum Nudge {
             tag(content, p)
             center.add(UNNotificationRequest(identifier: w.id, content: content, trigger: nil))
         }
-        UserDefaults.standard.set(Array(seen.suffix(200)), forKey: "nudgedWarnings")
+        WeatherData.store.set(Array(seen.suffix(200)), forKey: "nudgedWarnings")
     }
 
     /// "Rain stops" within the hour, once per rain.
     private static func stopsSoon(_ r: WeatherResult, at p: Place, _ center: UNUserNotificationCenter) {
         let now = Date()
         guard let stop = r.nowcast?.rainStop(now), stop.timeIntervalSince(now) <= 3600 else { return }
-        var sent = UserDefaults.standard.dictionary(forKey: "nudged") as? [String: Double] ?? [:]
+        var sent = WeatherData.store.dictionary(forKey: "nudged") as? [String: Double] ?? [:]
         let k = p.id + "|stop"
         if let last = sent[k], abs(stop.timeIntervalSince1970 - last) < 3 * 3600 { return }
         sent[k] = stop.timeIntervalSince1970
-        UserDefaults.standard.set(sent, forKey: "nudged")
+        WeatherData.store.set(sent, forKey: "nudged")
         let content = UNMutableNotificationContent()
         content.title = "Rain stops around \(clock(stop, r.timezone)) in \(p.name)"
         content.body = "Bunny is waiting by the door 🐰"

@@ -114,9 +114,25 @@ public extension SuiteHost {
 
 public enum Bunn {
     /// "major.minor". Same major and an app minor not above this = the app loads. See docs/sdk.md.
-    public static let sdkVersion = "1.2"
+    public static let sdkVersion = "1.3"
     /// `@AppStorage` key of the app selected in the rail.
     public static let appKey = "suiteApp"
+    /// Where an app keeps its settings and saved data: `~/Library/Preferences/app.bunnsuite.<app>.plist` ("suite" holds what every
+    /// app shares: units, the selected app, rail order, installed apps). `adopting` lists keys (a trailing "|" means a prefix) that older
+    /// versions kept in the shared standard domain; each is copied over once, the original is left alone so a downgrade still works.
+    /// Create the store once (a `static let` per app) so the copy happens before the first read. Since 1.3.
+    public static func defaults(for app: String, adopting keys: [String] = []) -> UserDefaults {
+        // The bare dev binary (no bundle) keeps its own domains so self-tests never touch the installed app's data.
+        let store = UserDefaults(suiteName: (Bundle.main.bundleIdentifier == nil ? "app.bunnsuite.dev." : "app.bunnsuite.") + app) ?? .standard
+        guard store !== UserDefaults.standard else { return store }
+        let old = UserDefaults.standard.dictionaryRepresentation()
+        for (k, v) in old where store.object(forKey: k) == nil && keys.contains(where: { $0.hasSuffix("|") ? k.hasPrefix($0) : k == $0 }) {
+            store.set(v, forKey: k)
+        }
+        return store
+    }
+    /// Shared across apps: units, the selected app and the rail order. Since 1.3.
+    public static let shared = defaults(for: "suite", adopting: ["tempUnit", "windUnit", "suiteApp", "suiteOrder", "installedApps", "storeChosen", "autoUpdateApps", "upgradedFromOldApps"])
     @MainActor public static var host: (any SuiteHost)!
     /// Set by the app that provides them; nil while it is missing or not loaded yet. Since 1.1.
     @MainActor public static var places: (any PlacesService)?

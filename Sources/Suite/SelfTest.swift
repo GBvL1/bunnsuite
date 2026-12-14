@@ -22,6 +22,14 @@ enum SelfTest {
         StoreTests.run()
         // Downloaded apps run their own checks when one is installed or listed in BUNN_PLUGINS (a folder of unpacked apps).
         MainActor.assumeIsolated { ModuleRegistry.shared.runAllTests() }
-        print("selftest ok")
+        // Per-app data domains: old shared keys are copied once, the originals stay, new values are not overwritten.
+    do { let d = Bunn.defaults(for: "selftest"); d.removeObject(forKey: "selftestMigrateA"); d.removeObject(forKey: "selftestMigrate|b") }
+    UserDefaults.standard.set("old", forKey: "selftestMigrateA"); UserDefaults.standard.set("old", forKey: "selftestMigrate|b")
+    let md = Bunn.defaults(for: "selftest", adopting: ["selftestMigrateA", "selftestMigrate|"])
+    check(md.string(forKey: "selftestMigrateA") == "old" && md.string(forKey: "selftestMigrate|b") == "old", "data domain: adopted keys (exact and prefix) are copied")
+    md.set("new", forKey: "selftestMigrateA")
+    check(Bunn.defaults(for: "selftest", adopting: ["selftestMigrateA"]).string(forKey: "selftestMigrateA") == "new" && UserDefaults.standard.string(forKey: "selftestMigrateA") == "old", "data domain: a second adopt keeps new values and leaves the original")
+    UserDefaults.standard.removeObject(forKey: "selftestMigrateA"); UserDefaults.standard.removeObject(forKey: "selftestMigrate|b"); md.removeObject(forKey: "selftestMigrateA"); md.removeObject(forKey: "selftestMigrate|b")
+    print("selftest ok")
     }
 }

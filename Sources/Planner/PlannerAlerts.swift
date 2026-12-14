@@ -14,7 +14,7 @@ enum PlannerAlerts {
 
     static func plan(_ events: [PlannerEvent], weather: [String: EventWeather], now: Date = Date()) {
         guard let center else { return }
-        let on = UserDefaults.standard.bool(forKey: PlannerSettings.leaveKey)
+        let on = PlannerData.store.bool(forKey: PlannerSettings.leaveKey)
         let alerts = on ? Planner.leaveAlerts(events, now: now, lead: PlannerSettings.lead) : []
         let ids = Set(alerts.map { "planner.leave.\($0.id)" })
         center.removePendingNotificationRequests(withIdentifiers: Array(planned.subtracting(ids)))

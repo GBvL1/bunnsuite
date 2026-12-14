@@ -9,7 +9,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     var places: [Place] { didSet { save() } }
     var selectedID: String? {
         didSet {
-            UserDefaults.standard.set(selectedID, forKey: "selected")
+            WeatherData.store.set(selectedID, forKey: "selected")
             Task { @MainActor in writeWidget() }
         }
     }
@@ -26,9 +26,9 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private var quietUpdate = false   // launch refresh: no messages, keep selection
 
     override init() {
-        let saved = UserDefaults.standard.data(forKey: "places").flatMap { try? JSONDecoder().decode([Place].self, from: $0) }
+        let saved = WeatherData.store.data(forKey: "places").flatMap { try? JSONDecoder().decode([Place].self, from: $0) }
         places = saved ?? [Self.stockholm]
-        selectedID = UserDefaults.standard.string(forKey: "selected")
+        selectedID = WeatherData.store.string(forKey: "selected")
         super.init()
         if selected == nil { selectedID = places.first?.id }
         // The menu bar shows where you are, so this asks for permission on first launch.
@@ -62,7 +62,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     var selected: Place? { places.first { $0.id == selectedID } }
     /// "Widget shows" setting: "" = the selected place, "here" = where I am, otherwise a place id.
     var widgetPlace: Place? {
-        switch UserDefaults.standard.string(forKey: "widgetPlace") ?? "" {
+        switch WeatherData.store.string(forKey: "widgetPlace") ?? "" {
         case "": selected
         case "here": here ?? selected
         case let id: places.first { $0.id == id } ?? selected
@@ -85,7 +85,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     }
 
     private func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: "places")
+        WeatherData.store.set(try? JSONEncoder().encode(places), forKey: "places")
     }
 
     func add(_ p: Place) {

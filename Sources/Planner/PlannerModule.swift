@@ -11,6 +11,7 @@ import BunnSDK
     func settingsCard(_ palette: Palette) -> AnyView? { AnyView(PlannerSettingsCard(pal: palette)) }
     func launch() async { CalendarStore.shared.startIfAuthorized() }   // keeps the widget feed fresh, never prompts
     func menuOpened() { CalendarStore.shared.refreshIfStale() }
+    var localKeys: Set<String> { PlannerData.local }
     func stop() {}
     func handle(url: URL) { CalendarStore.shared.open(url: url) }
     func runTests(_ check: (Bool, String) -> Void) { PlannerTests.run(); GoogleCalendarTests.run() }
@@ -31,12 +32,12 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 /// The Bunnplanner card in Settings.
 struct PlannerSettingsCard: View {
     var pal: Palette
-    @AppStorage(PlannerSettings.sourceKey) private var plannerSource = "apple"
+    @AppStorage(PlannerSettings.sourceKey, store: PlannerData.store) private var plannerSource = "apple"
     @State private var googleBusy = false
-    @AppStorage(PlannerSettings.peekKey) private var plannerPeek = true
-    @AppStorage(PlannerSettings.remindersKey) private var plannerReminders = false
-    @AppStorage(PlannerSettings.leaveKey) private var plannerLeave = false
-    @AppStorage(PlannerSettings.leadKey) private var plannerLead = 20
+    @AppStorage(PlannerSettings.peekKey, store: PlannerData.store) private var plannerPeek = true
+    @AppStorage(PlannerSettings.remindersKey, store: PlannerData.store) private var plannerReminders = false
+    @AppStorage(PlannerSettings.leaveKey, store: PlannerData.store) private var plannerLeave = false
+    @AppStorage(PlannerSettings.leadKey, store: PlannerData.store) private var plannerLead = 20
 
     var body: some View {
         let store = CalendarStore.shared

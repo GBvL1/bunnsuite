@@ -155,7 +155,7 @@ private struct Column<Content: View>: View {
 // MARK: - Root
 
 struct ClockRoot: View {
-    @AppStorage("clockTab") private var tabRaw = ClockTab.clock.rawValue
+    @AppStorage("clockTab", store: ClockData.store) private var tabRaw = ClockTab.clock.rawValue
     @State private var store = ClockStore.shared
 
     var body: some View {
@@ -266,9 +266,9 @@ private struct SunBar: View {
 private struct ClockFace: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var store = ClockStore.shared
-    @AppStorage("clockZones") private var zonesRaw = ""
-    @AppStorage("clockBedtime") private var bed = -1
-    @AppStorage("clockWake") private var wake = 7 * 60
+    @AppStorage("clockZones", store: ClockData.store) private var zonesRaw = ""
+    @AppStorage("clockBedtime", store: ClockData.store) private var bed = -1
+    @AppStorage("clockWake", store: ClockData.store) private var wake = 7 * 60
     @State private var picking = false
     @State private var filter = ""
     @State private var zoneName = ""
@@ -515,7 +515,7 @@ private struct ClockFace: View {
 
 private struct TimersView: View {
     @State private var store = ClockStore.shared
-    @AppStorage("clockSound") private var sound = "Glass"
+    @AppStorage("clockSound", store: ClockData.store) private var sound = "Glass"
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var h = 0
     @State private var m = 5

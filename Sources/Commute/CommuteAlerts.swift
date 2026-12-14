@@ -17,7 +17,7 @@ enum CommuteAlerts {
 
     static func evaluate(_ model: CommuteModel, now: Date = Date()) {
         guard let center else { return }
-        let d = UserDefaults.standard
+        let d = CommuteData.store
         center.removePendingNotificationRequests(withIdentifiers: ["commute.leave"])
         guard CommuteSettings.inWindow(now), let section = model.sections(limit: 3, now: now).first else { return }
         let walk = Double(CommuteSettings.walkMin) * 60

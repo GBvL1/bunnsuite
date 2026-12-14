@@ -36,6 +36,9 @@ import UserNotifications
     var followsSystemAppearance: Bool { get }
     /// A notification was tapped or one of its buttons pressed. Return true when this app handled it.
     func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool
+    /// Keys in this app's `Bunn.defaults(for:)` that stay on this Mac and never sync (caches, de-dupe state, "here"). A key ending
+    /// in "|" is a prefix. Since 1.3.
+    var localKeys: Set<String> { get }
 }
 
 public extension SuiteModule {
@@ -44,6 +47,7 @@ public extension SuiteModule {
     func settingsFooter(_ palette: Palette) -> AnyView? { nil }
     var followsSystemAppearance: Bool { false }
     func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool { false }
+    var localKeys: Set<String> { [] }
 }
 
 /// What the core hands an app that draws the whole menu bar pop-up. Since 1.2.

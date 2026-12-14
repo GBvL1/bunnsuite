@@ -22,13 +22,13 @@ enum SourceID: String, CaseIterable {
 
 enum SourcePrefs {
     static let key = "disabledSources"
-    static func disabled() -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+    static func disabled() -> Set<String> { Set(WeatherData.store.stringArray(forKey: key) ?? []) }
     static func isOn(_ id: SourceID, in off: Set<String> = disabled()) -> Bool { !off.contains(id.rawValue) }
 
     static func set(_ id: SourceID, on: Bool) {
         var off = disabled()
         if on { off.remove(id.rawValue) } else { guard canSwitchOff(id, off) else { return }; off.insert(id.rawValue) }
-        UserDefaults.standard.set(off.sorted(), forKey: key)
+        WeatherData.store.set(off.sorted(), forKey: key)
     }
 
     /// At least one forecast source has to stay on, or there is nothing to show.

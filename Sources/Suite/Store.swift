@@ -132,7 +132,7 @@ final class AppStore {
     /// background and take effect at the next launch. Off in Settings = nothing is scheduled; the Store still shows Update buttons.
     func scheduleAutoUpdates() {
         scheduler?.invalidate(); scheduler = nil
-        guard Bundle.main.bundleIdentifier != nil, UserDefaults.standard.object(forKey: Self.autoKey) as? Bool ?? true else { return }
+        guard Bundle.main.bundleIdentifier != nil, Bunn.shared.object(forKey: Self.autoKey) as? Bool ?? true else { return }
         let s = NSBackgroundActivityScheduler(identifier: "app.bunnsuite.appupdates")
         s.repeats = true; s.interval = 24 * 3600; s.tolerance = 2 * 3600; s.qualityOfService = .utility
         s.schedule { done in

@@ -6,7 +6,7 @@ import BunnSDK
 struct SettingsPage: View {
     private let pal = Palette.make(.night, .clear)
     @State private var registry = ModuleRegistry.shared
-    @AppStorage(AppStore.autoKey) private var autoUpdate = true
+    @AppStorage(AppStore.autoKey, store: Bunn.shared) private var autoUpdate = true
     @State private var coreAuto = CoreUpdater.shared.automatic
     @State private var confirmUninstall = false
 

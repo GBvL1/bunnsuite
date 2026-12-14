@@ -49,7 +49,7 @@ private struct AnimatedImage: NSViewRepresentable {
 /// Nordic rain radar. Closed until asked for, so nothing is downloaded for people who never look.
 struct RadarCard: View {
     var palette: Palette
-    @AppStorage("radarOpen") private var open = false
+    @AppStorage("radarOpen", store: WeatherData.store) private var open = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: NSImage?
     @State private var failed = false

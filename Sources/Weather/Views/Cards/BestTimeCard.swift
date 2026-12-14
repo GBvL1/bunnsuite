@@ -6,7 +6,7 @@ struct BestTimeCard: View {
     var f: Forecast
     var tz: TimeZone
     var palette: Palette
-    @AppStorage("bestActivity") private var activity = Activity.walk.rawValue
+    @AppStorage("bestActivity", store: WeatherData.store) private var activity = Activity.walk.rawValue
 
     var body: some View {
         let a = Activity(rawValue: activity) ?? .walk
@@ -41,8 +41,8 @@ struct BestTimeCard: View {
 /// "How did the bunny's outfit feel?" One answer a day nudges your comfort offset by half a degree.
 struct ComfortVote: View {
     var palette: Palette
-    @AppStorage(Outfit.comfortVoteKey) private var voted = ""
-    @AppStorage(Outfit.comfortKey) private var offset = 0.0
+    @AppStorage(Outfit.comfortVoteKey, store: WeatherData.store) private var voted = ""
+    @AppStorage(Outfit.comfortKey, store: WeatherData.store) private var offset = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {

@@ -4,6 +4,7 @@ import BunnSDK
 /// Bunnclock as a standard app: preinstalled, never removed, updated on its own from the store.
 @MainActor final class ClockModule: SuiteModule {
     let id = "clock", title = "Bunnclock", symbol = "timer"
+    var localKeys: Set<String> { ClockData.local }
     init() { Bunn.timers = ClockStore.shared }
     func root() -> AnyView { AnyView(ClockRoot()) }
     func peekRow(_ palette: Palette) -> AnyView? { AnyView(ClockPeekRow(palette: palette)) }
@@ -35,8 +36,8 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 /// The Bunnclock card in Settings.
 struct ClockSettingsCard: View {
     var pal: Palette
-    @AppStorage("clockZones") private var clockZones = ""
-    @AppStorage("clockLabelMark") private var clockMark = false
+    @AppStorage("clockZones", store: ClockData.store) private var clockZones = ""
+    @AppStorage("clockLabelMark", store: ClockData.store) private var clockMark = false
 
     var body: some View {
         Card(title: "Bunnclock", symbol: "timer", palette: pal) {

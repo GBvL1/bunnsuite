@@ -84,7 +84,7 @@ final class ModuleRegistry {
     func isStandard(_ id: String) -> Bool { standard.contains(id) }
 
     /// Downloaded ids, in install order. Empty for everyone after the store arrives: they pick their extras.
-    private(set) var downloaded: [String] = UserDefaults.standard.string(forKey: installedKey)?.split(separator: ",").map(String.init) ?? []
+    private(set) var downloaded: [String] = Bunn.shared.string(forKey: installedKey)?.split(separator: ",").map(String.init) ?? []
     /// Standard apps, then downloads.
     var installed: [String] { standard + downloaded.filter { !standard.contains($0) } }
 
@@ -162,7 +162,7 @@ final class ModuleRegistry {
         print("module tests: \(mods.map(\.id).sorted().joined(separator: ", ").nilIfEmpty ?? "none installed")")
     }
 
-    private func save() { UserDefaults.standard.set(downloaded.joined(separator: ","), forKey: Self.installedKey) }
+    private func save() { Bunn.shared.set(downloaded.joined(separator: ","), forKey: Self.installedKey) }
 }
 
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }

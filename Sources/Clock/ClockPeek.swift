@@ -6,7 +6,7 @@ import BunnSDK
 struct ClockPeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(Bunn.appKey) private var app = "weather"
+    @AppStorage(Bunn.appKey, store: Bunn.shared) private var app = "weather"
     @State private var store = ClockStore.shared
 
     private struct Line {

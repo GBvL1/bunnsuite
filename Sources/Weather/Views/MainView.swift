@@ -4,8 +4,8 @@ import BunnSDK
 struct WeatherRoot: View {
     @Environment(PlacesStore.self) private var store
     // Reading these here redraws everything when units change.
-    @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
-    @AppStorage(Units.windKey) private var windUnit = Units.defaultWind
+    @AppStorage(Units.tempKey, store: Bunn.shared) private var tempUnit = Units.defaultTemp
+    @AppStorage(Units.windKey, store: Bunn.shared) private var windUnit = Units.defaultWind
 
     var body: some View {
         let result = store.selected.flatMap { store.weather[$0.id] }

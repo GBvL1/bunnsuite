@@ -92,7 +92,7 @@ final class ClockStore {
                                  Preset(label: "10 min", seconds: 600), Preset(label: "25 min", seconds: 1500)]
 
     private init() {
-        func load<T: Decodable>(_ key: String) -> T? { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+        func load<T: Decodable>(_ key: String) -> T? { ClockData.store.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
         timers = load("clockTimers") ?? []
         watch = load("clockWatch") ?? StopwatchState()
         presets = load("clockPresets") ?? Self.defaultPresets
@@ -101,8 +101,18 @@ final class ClockStore {
         carrots = load("clockCarrots") ?? [:]
     }
 
+    /// Re-reads the synced arrays (a change arrived from another Mac) and re-arms alarms, wake-up and notifications. Does not save, so nothing echoes back.
+    func reloadFromStore() {
+        func load<T: Decodable>(_ key: String) -> T? { ClockData.store.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+        timers = load("clockTimers") ?? []
+        presets = load("clockPresets") ?? Self.defaultPresets
+        alarms = load("clockAlarms") ?? []
+        carrots = load("clockCarrots") ?? [:]
+        settleAlarms(); armNext(); publish(); rebook()
+    }
+
     private func save() {
-        func put<T: Encodable>(_ v: T, _ key: String) { UserDefaults.standard.set(try? JSONEncoder().encode(v), forKey: key) }
+        func put<T: Encodable>(_ v: T, _ key: String) { ClockData.store.set(try? JSONEncoder().encode(v), forKey: key) }
         put(timers, "clockTimers"); put(watch, "clockWatch"); put(presets, "clockPresets")
         put(alarms, "clockAlarms"); put(focus, "clockFocus"); put(carrots, "clockCarrots")
     }
@@ -260,7 +270,7 @@ final class ClockStore {
 
     private func armMinute() {
         minuteTimer?.invalidate(); minuteTimer = nil
-        guard UserDefaults.standard.bool(forKey: "clockLabelMark"), hasActivity else { return }
+        guard ClockData.store.bool(forKey: "clockLabelMark"), hasActivity else { return }
         let next = Date(timeIntervalSinceReferenceDate: (Date().timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + 60)
         let t = Foundation.Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.minuteTick += 1; self?.armMinute() }
@@ -275,7 +285,7 @@ final class ClockStore {
         var any = false
         for t in timers where t.isFinished(now: now) && !rang.contains(t.id) { rang.insert(t.id); any = true }
         if let f = focus, f.isDue(now: now) { endFocusPhase(); any = true }
-        if any, NSApp.isActive { NSSound(named: NSSound.Name(UserDefaults.standard.string(forKey: "clockSound") ?? "Glass"))?.play() }
+        if any, NSApp.isActive { NSSound(named: NSSound.Name(ClockData.store.string(forKey: "clockSound") ?? "Glass"))?.play() }
         ringed += 1
         changed()
     }
@@ -304,8 +314,8 @@ final class ClockStore {
 
     // MARK: Widget feed
 
-    private var bedtime: Int? { UserDefaults.standard.object(forKey: "clockBedtime").flatMap { $0 as? Int }.flatMap { $0 >= 0 ? $0 : nil } }
-    private var wake: Int { UserDefaults.standard.object(forKey: "clockWake") as? Int ?? 7 * 60 }
+    private var bedtime: Int? { ClockData.store.object(forKey: "clockBedtime").flatMap { $0 as? Int }.flatMap { $0 >= 0 ? $0 : nil } }
+    private var wake: Int { ClockData.store.object(forKey: "clockWake") as? Int ?? 7 * 60 }
 
     func publish() {
         let now = Date()
@@ -318,7 +328,7 @@ final class ClockStore {
             items.append(.init(kind: "alarm", label: a.alarm.label, endsAt: a.at, left: 0))
         }
         items.sort { ($0.endsAt != nil ? 0 : 1, $0.endsAt ?? .distantFuture) < ($1.endsAt != nil ? 0 : 1, $1.endsAt ?? .distantFuture) }
-        let zones = ClockZones.withPartner(ClockZones.parse(UserDefaults.standard.string(forKey: "clockZones") ?? ""))
+        let zones = ClockZones.withPartner(ClockZones.parse(ClockData.store.string(forKey: "clockZones") ?? ""))
             .map { ClockFeed.Zone(id: $0.id, name: $0.label.isEmpty ? ClockStore.cityName($0.id) : $0.label) }
         var feed = ClockFeed(updated: now, items: items, zones: zones, bedtime: bedtime, wake: wake,
                          presets: presets.prefix(3).map { .init(label: $0.label, seconds: $0.seconds) })
@@ -379,7 +389,7 @@ enum ClockNote {
 
     /// The sound picked in the Timer tab, from the copies bundled into the app; the default sound if one is missing.
     private static var sound: UNNotificationSound {
-        let name = UserDefaults.standard.string(forKey: "clockSound") ?? "Glass"
+        let name = ClockData.store.string(forKey: "clockSound") ?? "Glass"
         return Bundle.main.url(forResource: name, withExtension: "aiff") == nil ? .default : UNNotificationSound(named: UNNotificationSoundName("\(name).aiff"))
     }
 
@@ -454,7 +464,7 @@ enum ClockNote {
     static func bedtimeReminder() {
         guard let center else { return }
         center.removePendingNotificationRequests(withIdentifiers: ["bunnclock.bedtime"])
-        guard let bed = UserDefaults.standard.object(forKey: "clockBedtime") as? Int, bed >= 0 else { return }
+        guard let bed = ClockData.store.object(forKey: "clockBedtime") as? Int, bed >= 0 else { return }
         ask()
         let m = (bed - 30 + 1440) % 1440
         center.add(UNNotificationRequest(identifier: "bunnclock.bedtime", content: content("Wind down", "Your bunny is getting sleepy."),
