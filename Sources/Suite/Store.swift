@@ -15,7 +15,8 @@ struct CatalogApp: Codable, Identifiable, Hashable {
     var sig: String         // base64 Ed25519 over `StoreCrypto.message`
     var tint: [String]?     // two hex colours for the card art
 }
-struct Catalog: Codable { var apps: [CatalogApp] }
+/// `schema` 1 = this format. The published catalog keeps every older entry, so Macs on an older core keep their matching apps.
+struct Catalog: Codable { var schema: Int?; var apps: [CatalogApp] }
 
 enum StoreCrypto {
     /// What the signature covers: the app's identity and the exact zip bytes, so a valid zip can't be passed off as another app or version.
@@ -59,11 +60,29 @@ final class AppStore {
     @ObservationIgnored private var fetched = Date.distantPast
 
     /// What this core can install: for each app, the entry built for it.
-    var apps: [CatalogApp] { all.filter { $0.coreBuild == CoreBuild.id }.sorted { $0.title < $1.title } }
+    var apps: [CatalogApp] { Self.newest(all, core: CoreBuild.id) }
+
+    /// For each app, its newest version built for `core`.
+    nonisolated static func newest(_ list: [CatalogApp], core: String) -> [CatalogApp] {
+        Dictionary(grouping: list.filter { $0.coreBuild == core }, by: \.id).values
+            .compactMap { $0.max { $0.version.compare($1.version, options: .numeric) == .orderedAscending } }
+            .sorted { $0.title < $1.title }
+    }
     /// Apps listed only for other core builds (a newer or older Bunnsuite).
     var unavailable: [CatalogApp] { Dictionary(grouping: all.filter { $0.coreBuild != CoreBuild.id }, by: \.id).values.compactMap(\.first).filter { a in !apps.contains { $0.id == a.id } } }
     var updates: [CatalogApp] {
-        apps.filter { a in ModuleRegistry.shared.isInstalled(a.id) && (ModuleLoader.manifest(in: ModuleRegistry.dir(a.id))?.version).map { $0 != a.version } == true }
+        apps.filter { a in
+            guard ModuleRegistry.shared.isInstalled(a.id) else { return false }
+            let m = ModuleLoader.manifest(in: ModuleRegistry.dir(a.id))
+            return m?.version != a.version || m?.coreBuild != a.coreBuild
+        }
+    }
+
+    /// After Bunnsuite itself was updated, installed apps built for the old core can't load: fetch the matching ones quietly.
+    private func repairForNewCore() {
+        for a in apps where ModuleRegistry.shared.isInstalled(a.id) && ModuleLoader.manifest(in: ModuleRegistry.dir(a.id))?.coreBuild != CoreBuild.id {
+            Task { await get(a) }
+        }
     }
 
     func refreshIfStale(force: Bool = false) {
@@ -78,6 +97,7 @@ final class AppStore {
             all = try JSONDecoder().decode(Catalog.self, from: data).apps
             offline = false; fetched = Date()
             try? data.write(to: Self.cacheFile)
+            repairForNewCore()
         } catch {
             if all.isEmpty, let d = try? Data(contentsOf: Self.cacheFile), let c = try? JSONDecoder().decode(Catalog.self, from: d) { all = c.apps }
             offline = true
@@ -197,6 +217,10 @@ enum StoreTests {
         c(AppStore.url("a.zip", relativeTo: "/tmp/x/apps.json").path == "/tmp/x/a.zip" && AppStore.url("a.zip", relativeTo: "https://h.io/p/apps.json").absoluteString == "https://h.io/p/a.zip", "store: file paths resolve next to the catalog")
         c(ModuleLoader.manifest(in: URL(fileURLWithPath: "/nonexistent")) == nil, "store: no manifest, no module")
         c(Suite.builtIn == ["weather", "planner", "clock"], "store: built-in apps")
+        var v9 = a; v9.version = "0.9"; var v10 = a; v10.version = "0.10"; var oldCore = a; oldCore.version = "9.0"; oldCore.coreBuild = "old"
+        let picked = AppStore.newest([v9, v10, oldCore], core: "abc")
+        c(picked.count == 1 && picked.first?.version == "0.10", "store: newest version per app for this core (0.10 > 0.9, other cores ignored)")
+        c((try? JSONDecoder().decode(Catalog.self, from: Data(#"{"schema":2,"future":true,"apps":[]}"#.utf8)))?.schema == 2, "store: a newer catalog with unknown fields still reads")
         let env = ProcessInfo.processInfo.environment
         if env["BUNN_APPS_DIR"] != nil, env["BUNN_CATALOG"] != nil { MainActor.assumeIsolated { endToEnd() } }
     }

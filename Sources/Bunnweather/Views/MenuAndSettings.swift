@@ -40,7 +40,8 @@ struct MenuLabel: View {
             ForEach(ModuleRegistry.shared.modules, id: \.id) { $0.labelMark() }
         }
         .id(tempUnit)
-        .task { CalendarStore.shared.startIfAuthorized(); ClockStore.shared.launch(); ModuleRegistry.shared.loadInstalled() }   // at launch: keeps the widget feed fresh, never prompts
+        .task { CalendarStore.shared.startIfAuthorized(); ClockStore.shared.launch(); ModuleRegistry.shared.loadInstalled()
+            if !ModuleRegistry.shared.broken.isEmpty { AppStore.shared.refreshIfStale() } }   // an installed app needs the build for this core   // at launch: keeps the widget feed fresh, never prompts
     }
 }
 
