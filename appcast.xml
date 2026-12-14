@@ -3,6 +3,14 @@
   <channel>
     <title>Bunnsuite</title>
     <item>
+      <title>Bunnsuite 1.2.1</title>
+      <sparkle:version>1.2.1</sparkle:version>
+      <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[Bunnsuite 1.2.1: Remind me to leave on saved trips.]]></description>
+      <enclosure url="https://github.com/GBvL1/bunnsuite/releases/download/v1.2.1/Bunnsuite-1.2.1.zip" length="9294581" type="application/octet-stream" sparkle:edSignature="JEc8XOAWVewLKx3PTyzXuKVJQpk3jA5r2OhjxHdTa7TdAwnC1FO+xXgp5PJe8bHD+j4gCr0YYlZnsJ5hWF39Cg=="/>
+    </item>
+    <item>
       <title>Bunnsuite 1.2</title>
       <sparkle:version>1.2</sparkle:version>
       <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
