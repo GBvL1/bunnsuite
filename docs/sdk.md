@@ -45,7 +45,7 @@ Apps never touch another app's classes. The core sets `Bunn.host` at launch to a
 }
 public struct BunnPlace: Equatable, Sendable { public var id: String; public var name: String; public var lat: Double; public var lon: Double }
 public enum Bunn {
-    public static let sdkVersion = "1.0"
+    public static let sdkVersion = "1.1"
     public static let appKey = "suiteApp"            // @AppStorage key of the selected rail app
     @MainActor public static var host: (any SuiteHost)!
     public static var check: (Bool, String) -> Void  // self-test assert, set by the core
@@ -53,6 +53,17 @@ public enum Bunn {
 ```
 
 New needs = a new `SuiteHost` member **with a default implementation** in a `public extension SuiteHost` (minor bump).
+
+## 1.1 additions (0.9)
+
+- `Units`, `deg()`, `windText()`, `Sun`, `Moon` and `FlowLayout` moved into the SDK.
+- `BunnPlace.timezone`; `BunnDayWeather`, `BunnWeatherPoint`.
+- `SuiteHost`: `currentPlace` (here or the picked place), `placeZones`, `dayWeather(on:)`, `weather(lat:lon:at:)` (cached by the host), `isInstalled(_:)`, `calendarChanged()`. All have default implementations, as the rules above require.
+- Services offered by one app to the others: `Bunn.timers` (`TimerService`, set by Bunnclock) and `Bunn.calendar` (`CalendarService`, set by Bunnplanner). Nil while the app is missing.
+
+## Standard apps
+
+Bunnclock and Bunnplanner are plugins like any other, but ship inside the app (`Contents/Resources/Apps/<id>`, from `"standard": true` in `scripts/store/<id>.json`). They are always installed and can't be removed. A store copy in `~/Library/Application Support/Bunnsuite/Apps/<id>` loads instead when this SDK runs it and its version is not lower; if it fails to load, the bundled copy does (`ModuleRegistry.copies`). Weather follows in 0.10.
 
 ## Writing an app
 

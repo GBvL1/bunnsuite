@@ -35,3 +35,8 @@ Bunnsuite is a suite of bunny-themed everyday Mac apps in one app. Bunnweather (
 - `scripts/abi-guard.sh` (run by `bundle.sh`) fails if `sdk/BunnSDK-1.swiftinterface` loses or changes a declaration; `--update` after intended additions (and bump the minor in `Sources/SDK/Bunn.swift`). `scripts/abi-check.sh` (about 4 min) proves old plugins still load after the core and SDK internals change.
 - Automatic app updates: daily `NSBackgroundActivityScheduler` (`AppStore.scheduleAutoUpdates`), Settings switch "Update apps automatically", on by default.
 - Publishing 0.8 apps: bump nothing extra; `scripts/apps.sh` already wrote commute/pictureSwap 1.1 for SDK 1.0. Run `publish-apps.sh` and push gh-pages only when the user says release. Phases 2 (standard apps as plugins) and 3 (Sparkle) still need their own plans.
+
+## Decouple, phase 2a (0.9, built 2026-12-14, not released yet)
+- Bunnclock (`Sources/Clock`, `ClockModule.swift`) and Bunnplanner (`Sources/Planner`, `PlannerModule.swift`) are now standard plugins on SDK 1.1: built by `apps.sh`, copied by `bundle.sh` into `Bunnsuite.app/Contents/Resources/Apps/` and `.build/standard/` (dev). Never removable; a newer store copy wins, a broken one falls back to the bundled copy. Core code must not reference Clock or Planner types: use `Bunn.timers`, `Bunn.calendar` or the module.
+- Only Weather is still built in (`SuiteApp.weather`). 0.10 = Weather as a standard plugin; needs its own plan (menu bar label hook, notification delegate now living in Bunnclock, places service).
+- Dropped: the `--planner-parts` dev render flag (PlannerShare lives in the plugin now).

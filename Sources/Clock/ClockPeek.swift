@@ -6,7 +6,7 @@ import BunnSDK
 struct ClockPeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
     @State private var store = ClockStore.shared
 
     private struct Line {
@@ -35,7 +35,7 @@ struct ClockPeekRow: View {
         if let l = line(now) {
             HStack(spacing: 8) {
                 Button {
-                    store.requestedTab = l.tab; app = SuiteApp.clock.rawValue
+                    store.requestedTab = l.tab; app = "clock"
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                     NSWorkspace.shared.open(URL(string: "bunnsuite://clock")!)

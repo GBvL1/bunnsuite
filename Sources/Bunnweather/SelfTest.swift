@@ -20,10 +20,10 @@ enum SelfTest {
         check(covers("transitous", "japan") && !covers("entur", "japan") && covers("ecmwf", "japan"), "coverage search: Japan, worldwide sources always match")
         check(covers("smhi", "tromso") && covers("opendata", "zurich"), "coverage search ignores accents")
         check(!covers("smhi", "edinburgh") && !covers("warnings", "london"), "coverage search: outside the area")
-        let all = Suite.builtIn + ["commute", "pictureSwap"]
+        let builtIn = ["weather", "planner", "clock"], all = builtIn + ["commute", "pictureSwap"]   // the rail logic is pure; fixed ids keep it independent of what loaded
         check(RailOrder.resolve("", available: all) == all, "default rail order")
         check(RailOrder.resolve("clock,weather,clock,nope", available: all).prefix(2) == ["clock", "weather"] && Set(RailOrder.resolve("clock,weather", available: all)) == Set(all) && RailOrder.resolve("clock,weather,clock", available: all).count == all.count, "saved rail order: no dupes, none lost")
-        check(RailOrder.resolve("commute,clock", available: Suite.builtIn) == ["clock", "weather", "planner"], "rail drops an app that is no longer installed")
+        check(RailOrder.resolve("commute,clock", available: builtIn) == ["clock", "weather", "planner"], "rail drops an app that is no longer installed")
         check(RailOrder.move(all, from: 0, to: 2) == ["planner", "clock", "weather", "commute", "pictureSwap"], "rail move down")
         check(RailOrder.move(all, from: 3, to: 1)[1] == "commute" && RailOrder.move(all, from: 3, to: 1).first == "weather", "rail move up")
         check(SuiteApp.allCases.allSatisfy { SuiteApp.from(url: URL(string: "bunnsuite://\($0.rawValue)")!) == $0 }, "suite links open every built-in app")
@@ -31,7 +31,6 @@ enum SelfTest {
         StoreTests.run()
         // Downloaded apps run their own checks when one is installed or listed in BUNN_PLUGINS (a folder of unpacked apps).
         MainActor.assumeIsolated { ModuleRegistry.shared.runAllTests() }
-        PlannerTests.run(); GoogleCalendarTests.run(); ClockTests.run()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func src(_ name: String, _ temp: Double, _ c: Condition, dir: Double) -> SourceForecast {
             let p = HourPoint(time: now.addingTimeInterval(3600), temp: temp, feelsLike: nil, condition: c,

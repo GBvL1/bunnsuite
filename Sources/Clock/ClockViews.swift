@@ -194,7 +194,7 @@ struct ClockRoot: View {
     private func header(_ tab: ClockTab) -> some View {
         HStack(spacing: 12) {
             BunnyView().frame(width: 28, height: 34)
-            Text(SuiteApp.clock.title).font(.serif(26, .semibold))
+            Text("Bunnclock").font(.serif(26, .semibold))
             Spacer()
             BunnyChips(options: ClockTab.allCases.map { (id: $0.rawValue, label: $0.rawValue) },
                        selection: Binding(get: { tab.rawValue }, set: { tabRaw = $0 }))
@@ -264,7 +264,6 @@ private struct SunBar: View {
 }
 
 private struct ClockFace: View {
-    @Environment(PlacesStore.self) private var places
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var store = ClockStore.shared
     @AppStorage("clockZones") private var zonesRaw = ""
@@ -329,7 +328,7 @@ private struct ClockFace: View {
 
     // Sunrise, sunset and golden hour for the place you are in.
     @ViewBuilder private func sun(_ now: Date) -> some View {
-        if let p = places.here ?? places.selected,
+        if let p = Bunn.host.currentPlace,
            let t = Sun.times(day: now, tz: TimeZone(identifier: p.timezone ?? "") ?? .current, lat: p.lat, lon: p.lon) {
             VStack(spacing: 6) {
                 SunBar(now: now, rise: t.rise, set: t.set).frame(width: 220)
@@ -465,8 +464,7 @@ private struct ClockFace: View {
                     .buttonStyle(BunnyButtonStyle())
                 Button(added == true ? "Added" : "Add to calendar") {
                     Task {
-                        if CalendarStore.shared.access != .granted { await CalendarStore.shared.requestAccess() }
-                        added = await CalendarStore.shared.add(title: "Meeting", start: at, minutes: 60, notes: text)
+                        added = await Bunn.calendar?.saveEvent(title: "Meeting", start: at, minutes: 60, notes: text) ?? false
                     }
                 }
                 .buttonStyle(BunnyButtonStyle(prominent: true)).disabled(added == true)
@@ -483,7 +481,7 @@ private struct ClockFace: View {
             !zones.contains { $0.id == id } && (q.isEmpty || id.localizedCaseInsensitiveContains(q)
                 || (TimeZone(identifier: id)?.localizedName(for: .generic, locale: .current) ?? "").localizedCaseInsensitiveContains(filter))
         }
-        let mine = Set(places.places.compactMap(\.timezone)).filter { id in !zones.contains { $0.id == id } }.sorted()
+        let mine = Set(Bunn.host.placeZones).filter { id in !zones.contains { $0.id == id } }.sorted()
         func add(_ id: String) { zonesRaw = ClockZones.encode(zones + [(id, zoneName)]); picking = false; filter = ""; zoneName = "" }
         func row(_ id: String, _ text: String) -> some View {
             Button { add(id) } label: {

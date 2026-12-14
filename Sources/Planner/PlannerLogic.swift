@@ -126,27 +126,27 @@ enum PlannerTests {
         }
         let all = [ev("later", 7200, 10800), ev("ended", -7200, -3600), ev("day", -3600, 80000, allDay: true),
                    ev("running", -600, 600), ev("soon", 600, 1200)]
-        SelfTest.check(Planner.nextEvents(from: all, now: now).map(\.id) == ["running", "soon", "later"], "planner next events skip ended and all-day, sorted")
-        SelfTest.check(Planner.nextEvents(from: all, now: now, limit: 1).count == 1, "planner next events limit")
-        SelfTest.check(Planner.nextEvents(from: [], now: now).isEmpty, "planner no events")
-        SelfTest.check(Planner.shortLocation("Cafe X\nMain St 1") == "Cafe X" && Planner.shortLocation("  ") == nil && Planner.shortLocation(nil) == nil, "planner short location")
+        Bunn.check(Planner.nextEvents(from: all, now: now).map(\.id) == ["running", "soon", "later"], "planner next events skip ended and all-day, sorted")
+        Bunn.check(Planner.nextEvents(from: all, now: now, limit: 1).count == 1, "planner next events limit")
+        Bunn.check(Planner.nextEvents(from: [], now: now).isEmpty, "planner no events")
+        Bunn.check(Planner.shortLocation("Cafe X\nMain St 1") == "Cafe X" && Planner.shortLocation("  ") == nil && Planner.shortLocation(nil) == nil, "planner short location")
         let a = ev("a", 0, 3600), b = ev("b", 1800, 5400), c = ev("c", 7200, 9000)
-        SelfTest.check(Planner.overlapping([a, b, c]) == ["a", "b"], "planner overlaps")
-        SelfTest.check(Planner.freeUntil([c], now: now) == c.start && Planner.freeUntil([a], now: now) == nil && Planner.freeUntil([], now: now) == nil, "planner free until")
+        Bunn.check(Planner.overlapping([a, b, c]) == ["a", "b"], "planner overlaps")
+        Bunn.check(Planner.freeUntil([c], now: now) == c.start && Planner.freeUntil([a], now: now) == nil && Planner.freeUntil([], now: now) == nil, "planner free until")
         let day = Calendar.current.startOfDay(for: now), nine = day.addingTimeInterval(9 * 3600)
         let g = Planner.gaps([PlannerEvent(id: "x", title: "x", start: nine.addingTimeInterval(1800), end: nine.addingTimeInterval(7200), allDay: false, calendar: "", hex: 0, location: nil)], day: day, now: day)
-        SelfTest.check(g.count == 1 && g[0].start == nine.addingTimeInterval(7200), "planner gaps skip short and busy stretches")
+        Bunn.check(g.count == 1 && g[0].start == nine.addingTimeInterval(7200), "planner gaps skip short and busy stretches")
         let join = PlannerEvent(id: "j", title: "j", start: now, end: now, allDay: false, calendar: "", hex: 0, location: nil, notes: "Join https://us02web.zoom.us/j/123 now")
-        SelfTest.check(Planner.joinURL(join)?.host == "us02web.zoom.us" && Planner.joinURL(a) == nil, "planner join link")
+        Bunn.check(Planner.joinURL(join)?.host == "us02web.zoom.us" && Planner.joinURL(a) == nil, "planner join link")
         let q = Planner.parseQuick("Lunch Maja tomorrow at 3pm")
-        SelfTest.check(q?.title == "Lunch Maja" && (q?.start ?? .distantPast) > Date() && Planner.parseQuick("  ") == nil && Planner.parseQuick("Lunch Maja fri 12").map { Calendar.current.component(.hour, from: $0.start) == 12 && Calendar.current.component(.weekday, from: $0.start) == 6 && $0.title == "Lunch Maja" } == true && Planner.parseQuick("Dentist")?.title == "Dentist", "planner quick add parse")
-        SelfTest.check(Planner.briefLine([a, c]) == "2 events, first a \(a.start.formatted(date: .omitted, time: .shortened))." && Planner.briefLine([]) == nil, "planner brief line")
+        Bunn.check(q?.title == "Lunch Maja" && (q?.start ?? .distantPast) > Date() && Planner.parseQuick("  ") == nil && Planner.parseQuick("Lunch Maja fri 12").map { Calendar.current.component(.hour, from: $0.start) == 12 && Calendar.current.component(.weekday, from: $0.start) == 6 && $0.title == "Lunch Maja" } == true && Planner.parseQuick("Dentist")?.title == "Dentist", "planner quick add parse")
+        Bunn.check(Planner.briefLine([a, c]) == "2 events, first a \(a.start.formatted(date: .omitted, time: .shortened))." && Planner.briefLine([]) == nil, "planner brief line")
         let placed = PlannerEvent(id: "p", title: "P", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(7200), allDay: false, calendar: "", hex: 0, location: "Cafe X\nSt")
-        SelfTest.check(Planner.leaveAlerts([placed, a], now: now, lead: 20).map(\.id) == ["p"] && Planner.leaveAlerts([placed], now: now, lead: 90).isEmpty, "planner leave alerts")
-        SelfTest.check(Planner.wear(symbol: "cloud.rain.fill", temp: 10) == [.umbrella, .boots] && Planner.wear(symbol: "sun.max.fill", temp: 25) == [.boater] && Planner.wear(symbol: "cloud.fill", temp: 12).isEmpty, "planner event outfit")
+        Bunn.check(Planner.leaveAlerts([placed, a], now: now, lead: 20).map(\.id) == ["p"] && Planner.leaveAlerts([placed], now: now, lead: 90).isEmpty, "planner leave alerts")
+        Bunn.check(Planner.wear(symbol: "cloud.rain.fill", temp: 10) == [.umbrella, .boots] && Planner.wear(symbol: "sun.max.fill", temp: 25) == [.boater] && Planner.wear(symbol: "cloud.fill", temp: 12).isEmpty, "planner event outfit")
         let feed = EventFeed(fahrenheit: false, updated: now, events: [
             .init(title: "A", start: now.addingTimeInterval(-900), end: now.addingTimeInterval(-60), hex: 0),
             .init(title: "B", start: now.addingTimeInterval(60), end: now.addingTimeInterval(900), hex: 0)])
-        SelfTest.check(feed.nextLine(now: now)?.hasPrefix("B ") == true, "event feed next line skips ended")
+        Bunn.check(feed.nextLine(now: now)?.hasPrefix("B ") == true, "event feed next line skips ended")
     }
 }

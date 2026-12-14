@@ -75,14 +75,14 @@ final class AppStore {
     var updates: [CatalogApp] {
         apps.filter { a in
             guard ModuleRegistry.shared.isInstalled(a.id) else { return false }
-            let m = ModuleLoader.manifest(in: ModuleRegistry.dir(a.id))
-            return m?.version != a.version || !SDKVersion.accepts(m?.sdk)
+            let m = ModuleRegistry.current(a.id)
+            return m.map { a.version.compare($0.version, options: .numeric) == .orderedDescending || !SDKVersion.accepts($0.sdk) } ?? true
         }
     }
 
     /// Installed apps from the 0.7 era (built for one exact core) can't load on the SDK: fetch their SDK builds quietly.
     private func repairForNewCore() {
-        for a in apps where ModuleRegistry.shared.isInstalled(a.id) && !SDKVersion.accepts(ModuleLoader.manifest(in: ModuleRegistry.dir(a.id))?.sdk) {
+        for a in apps where ModuleRegistry.shared.isInstalled(a.id) && !SDKVersion.accepts(ModuleRegistry.current(a.id)?.sdk) {
             Task { await get(a) }
         }
     }
@@ -242,7 +242,22 @@ enum StoreTests {
         c(!StoreCrypto.verify(a, zip: zip, key: "not base64"), "store: a broken key is refused")
         c(AppStore.url("a.zip", relativeTo: "/tmp/x/apps.json").path == "/tmp/x/a.zip" && AppStore.url("a.zip", relativeTo: "https://h.io/p/apps.json").absoluteString == "https://h.io/p/a.zip", "store: file paths resolve next to the catalog")
         c(ModuleLoader.manifest(in: URL(fileURLWithPath: "/nonexistent")) == nil, "store: no manifest, no module")
-        c(Suite.builtIn == ["weather", "planner", "clock"], "store: built-in apps")
+        // Which copy of a standard app loads.
+        let fm = FileManager.default, t = fm.temporaryDirectory.appending(path: "bunn-std-\(UUID().uuidString)")
+        let dl = t.appending(path: "dl"), b = t.appending(path: "b")
+        func put(_ d: URL, _ v: String, _ sdk: String) {
+            try? fm.createDirectory(at: d, withIntermediateDirectories: true)
+            try? JSONEncoder().encode(ModuleManifest(id: "clock", version: v, coreBuild: "sdk1", sdk: sdk)).write(to: d.appending(path: ModuleLoader.manifest))
+        }
+        put(b, "1.2", "1.0")
+        c(ModuleRegistry.copies(download: dl, bundled: b) == [b], "standard: no download, the bundled copy loads")
+        put(dl, "1.10", "1.0")
+        c(ModuleRegistry.copies(download: dl, bundled: b) == [dl, b], "standard: a newer download loads first, bundled as fallback")
+        put(dl, "1.1", "1.0")
+        c(ModuleRegistry.copies(download: dl, bundled: b) == [b], "standard: an older download is ignored")
+        put(dl, "2.0", "9.0")
+        c(ModuleRegistry.copies(download: dl, bundled: b) == [b], "standard: a download for a newer SDK is ignored")
+        try? fm.removeItem(at: t)
         var v9 = a; v9.version = "0.9"; var v10 = a; v10.version = "0.10"; var newer = a; newer.version = "9.0"; newer.sdk = "2.0"; var minor = a; minor.version = "0.11"; minor.sdk = "1.1"; var old = a; old.version = "0.1"; old.sdk = nil
         let picked = AppStore.newest([v9, v10, newer, minor, old], running: "1.0")
         c(picked.count == 1 && picked.first?.version == "0.10", "store: newest version the running SDK accepts (0.10 > 0.9; a newer major, a newer minor and a 0.7-era entry are ignored)")
@@ -281,6 +296,16 @@ enum StoreTests {
         store.remove("commute")
         c(!reg.isInstalled("commute") && Suite.available == Suite.builtIn, "store e2e: remove takes it off the rail")
         try? fm.removeItem(at: bad)
+        // A standard app: the store copy goes next to the bundled one, a broken one falls back, and it can't be removed.
+        if let ck = store.apps.first(where: { $0.id == "clock" }), reg.isStandard("clock") {
+            c(!store.updates.contains { $0.id == "clock" }, "standard e2e: the same version as the bundled copy is no update")
+            wait { await store.get(ck) }
+            c(ModuleRegistry.copies("clock") == [ModuleRegistry.dir("clock"), ModuleRegistry.bundled("clock")], "standard e2e: the store copy loads first")
+            try? Data("not a dylib".utf8).write(to: ModuleRegistry.dir("clock").appending(path: ModuleLoader.dylib))
+            c(ModuleRegistry.copies("clock").lazy.compactMap { try? ModuleLoader.load(dir: $0) }.first?.id == "clock", "standard e2e: a broken store copy falls back to the bundled one")
+            store.remove("clock")
+            c(reg.isInstalled("clock") && Suite.builtIn.contains("clock"), "standard e2e: it can't be removed")
+        } else { c(false, "standard e2e: catalog lists clock and the bundle has it") }
         print("store e2e ok")
     }
 }

@@ -61,7 +61,7 @@ struct StorePage: View {
             VStack(alignment: .leading, spacing: 26) {
                 header
                 if store.needsRestart { restartBanner }
-                if let hero = store.apps.first(where: { !registry.isInstalled($0.id) }) ?? store.apps.first { featured(hero) }
+                if let hero = store.apps.first(where: { !registry.isInstalled($0.id) }) ?? store.apps.first(where: { !registry.isStandard($0.id) }) { featured(hero) }
                 if !store.updates.isEmpty { updates }
                 includedRow
                 more
@@ -143,10 +143,13 @@ struct StorePage: View {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle("Included with Bunnsuite")
             HStack(spacing: 12) {
-                ForEach(SuiteApp.allCases) { a in
+                ForEach(Suite.builtIn, id: \.self) { id in
                     HStack(spacing: 12) {
-                        AppTile(symbol: a.symbol, colors: [Color(hex: 0x3C5A9A), Color(hex: 0x1F2D52)], size: 44)
-                        VStack(alignment: .leading, spacing: 1) { Text(a.title).font(.headline); Text("Built in").font(.caption).foregroundStyle(pal.inkSoft) }
+                        AppTile(symbol: Suite.symbol(id), colors: [Color(hex: 0x3C5A9A), Color(hex: 0x1F2D52)], size: 44)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(Suite.title(id)).font(.headline)
+                            Text(registry.loadedVersion[id].map { "Included · version \($0)" } ?? "Included").font(.caption).foregroundStyle(pal.inkSoft)
+                        }
                         Spacer(minLength: 0)
                     }
                     .padding(12).frame(maxWidth: .infinity)
@@ -169,7 +172,7 @@ struct StorePage: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 40)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
-                    ForEach(store.apps) { a in
+                    ForEach(store.apps.filter { !registry.isStandard($0.id) }) { a in
                         HStack(spacing: 14) {
                             AppTile(symbol: a.symbol, colors: a.colors)
                             VStack(alignment: .leading, spacing: 2) {
@@ -224,11 +227,11 @@ private struct DetailSheet: View {
             }
             if case .failed(let why) = store.state[app.id] { Text(why).font(.callout).foregroundStyle(Color(hex: 0xFF9C94)) }
             HStack {
-                if registry.isInstalled(app.id) { Button("Remove") { store.remove(app.id) }.buttonStyle(BunnyButtonStyle(destructive: true)) }
+                if registry.isInstalled(app.id) && !registry.isStandard(app.id) { Button("Remove") { store.remove(app.id) }.buttonStyle(BunnyButtonStyle(destructive: true)) }
                 Spacer()
                 Button("Done") { dismiss() }.buttonStyle(BunnyButtonStyle()).keyboardShortcut(.defaultAction)
             }
-            if registry.isInstalled(app.id) { Text("Removing keeps your data, so getting it again brings everything back.").font(.caption).foregroundStyle(pal.inkSoft) }
+            if registry.isInstalled(app.id) && !registry.isStandard(app.id) { Text("Removing keeps your data, so getting it again brings everything back.").font(.caption).foregroundStyle(pal.inkSoft) }
         }
         .padding(26).frame(width: 520)
         .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
@@ -254,8 +257,8 @@ struct FirstRunChooser: View {
                 Text("Weather, Planner and Clock come with it. Pick any extras you'd like; you can change this any time in the Store.").foregroundStyle(pal.inkSoft)
             }
             VStack(spacing: 8) {
-                ForEach(SuiteApp.allCases) { a in row(symbol: a.symbol, title: a.title, sub: "Included", colors: [Color(hex: 0x3C5A9A), Color(hex: 0x1F2D52)], on: .constant(true), locked: true) }
-                ForEach(store.apps) { a in
+                ForEach(Suite.builtIn, id: \.self) { id in row(symbol: Suite.symbol(id), title: Suite.title(id), sub: "Included", colors: [Color(hex: 0x3C5A9A), Color(hex: 0x1F2D52)], on: .constant(true), locked: true) }
+                ForEach(store.apps.filter { !ModuleRegistry.shared.isStandard($0.id) }) { a in
                     row(symbol: a.symbol, title: a.title, sub: a.subtitle, colors: a.colors,
                         on: Binding(get: { picks.contains(a.id) }, set: { if $0 { picks.insert(a.id) } else { picks.remove(a.id) } }), locked: false)
                 }

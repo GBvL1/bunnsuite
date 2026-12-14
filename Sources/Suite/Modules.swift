@@ -56,7 +56,7 @@ enum ModuleLoader {
     }
 }
 
-/// The downloaded apps that are installed and loaded. Built-ins (weather, planner, clock) are not here.
+/// Installed and loaded apps: standard ones (shipped inside Bunnsuite, never removed) and downloaded ones. Weather is still built in.
 @MainActor @Observable
 final class ModuleRegistry {
     static let shared = ModuleRegistry()
@@ -68,8 +68,37 @@ final class ModuleRegistry {
     }
     nonisolated static func dir(_ id: String) -> URL { appsDir.appending(path: id) }
 
-    /// Installed ids, in install order. Empty for everyone after the store arrives: they pick their extras.
-    private(set) var installed: [String] = UserDefaults.standard.string(forKey: installedKey)?.split(separator: ",").map(String.init) ?? []
+    /// Where the standard apps ship: Contents/Resources/Apps in the app, `standard/` next to a dev build (.build/Bunnsuite).
+    nonisolated static var bundledDir: URL {
+        if let d = ProcessInfo.processInfo.environment["BUNN_STANDARD_DIR"] { return URL(fileURLWithPath: d) }
+        if Bundle.main.bundleURL.pathExtension == "app", let r = Bundle.main.resourceURL { return r.appending(path: "Apps") }
+        return Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "standard")
+    }
+    nonisolated static func bundled(_ id: String) -> URL { bundledDir.appending(path: id) }
+    private static let order = ["planner", "clock"]
+
+    /// Standard apps found in the bundle, in rail order.
+    let standard: [String] = ((try? FileManager.default.contentsOfDirectory(atPath: ModuleRegistry.bundledDir.path)) ?? [])
+        .filter { ModuleLoader.manifest(in: ModuleRegistry.bundled($0)) != nil }
+        .sorted { (order.firstIndex(of: $0) ?? 99, $0) < (order.firstIndex(of: $1) ?? 99, $1) }
+    func isStandard(_ id: String) -> Bool { standard.contains(id) }
+
+    /// Downloaded ids, in install order. Empty for everyone after the store arrives: they pick their extras.
+    private(set) var downloaded: [String] = UserDefaults.standard.string(forKey: installedKey)?.split(separator: ",").map(String.init) ?? []
+    /// Standard apps, then downloads.
+    var installed: [String] { standard + downloaded.filter { !standard.contains($0) } }
+
+    /// The copy of `id` to load: a downloaded one when this SDK runs it and it is not older than the bundled one, else the bundled one.
+    nonisolated static func copies(_ id: String) -> [URL] { copies(download: dir(id), bundled: bundled(id)) }
+    nonisolated static func copies(download dl: URL, bundled b: URL) -> [URL] {
+        guard let bm = ModuleLoader.manifest(in: b) else { return [dl] }
+        if let dm = ModuleLoader.manifest(in: dl), SDKVersion.accepts(dm.sdk), dm.version.compare(bm.version, options: .numeric) != .orderedAscending {
+            return [dl, b]
+        }
+        return [b]
+    }
+    /// The manifest of the copy that loads (or would load) for `id`.
+    nonisolated static func current(_ id: String) -> ModuleManifest? { copies(id).lazy.compactMap { ModuleLoader.manifest(in: $0) }.first }
     private var loaded: [String: any SuiteModule] = [:]
     /// Installed but not loadable (wrong core build, damaged). The store offers to fetch them again.
     private(set) var broken: [String: String] = [:]
@@ -81,7 +110,8 @@ final class ModuleRegistry {
     /// At launch: delete what was removed last session, then load and start the rest.
     func loadInstalled() {
         let fm = FileManager.default
-        for dir in (try? fm.contentsOfDirectory(at: Self.appsDir, includingPropertiesForKeys: nil)) ?? [] where !installed.contains(dir.lastPathComponent) {
+        let keep = installed
+        for dir in (try? fm.contentsOfDirectory(at: Self.appsDir, includingPropertiesForKeys: nil)) ?? [] where !keep.contains(dir.lastPathComponent) {
             try? fm.removeItem(at: dir)
         }
         for id in installed { start(id) }
@@ -89,23 +119,29 @@ final class ModuleRegistry {
 
     /// After the store unpacked `id` into its folder.
     func didInstall(_ id: String) {
-        if !installed.contains(id) { installed.append(id); save() }
+        if !installed.contains(id) { downloaded.append(id); save() }
         start(id)
     }
 
     func remove(_ id: String) {
+        guard !isStandard(id) else { return }
         loaded[id]?.stop()
-        installed.removeAll { $0 == id }; broken[id] = nil; save()
+        downloaded.removeAll { $0 == id }; broken[id] = nil; save()
         // The folder goes at the next launch; the dylib stays mapped until then. Data in UserDefaults is kept.
     }
 
     private func start(_ id: String) {
         if loaded[id] != nil { Task { await loaded[id]?.launch() }; return }   // reinstall in the same session
-        do {
-            let m = try ModuleLoader.load(dir: Self.dir(id))
-            loaded[id] = m; broken[id] = nil; loadedVersion[id] = ModuleLoader.manifest(in: Self.dir(id))?.version
-            Task { await m.launch() }
-        } catch { broken[id] = error.localizedDescription }
+        var why = ""
+        for d in Self.copies(id) {   // a broken update falls back to the bundled copy
+            do {
+                let m = try ModuleLoader.load(dir: d)
+                loaded[id] = m; broken[id] = nil; loadedVersion[id] = ModuleLoader.manifest(in: d)?.version
+                Task { await m.launch() }
+                return
+            } catch { why = error.localizedDescription }
+        }
+        broken[id] = why
     }
 
     /// Version of the dylib that is mapped in this session (an update waits for a relaunch).
@@ -114,6 +150,9 @@ final class ModuleRegistry {
     /// Self-test: every installed app, plus any unpacked in a folder named by BUNN_PLUGINS.
     func runAllTests() {
         var mods = modules
+        for id in standard where !mods.contains(where: { $0.id == id }) {
+            if let m = Self.copies(id).lazy.compactMap({ try? ModuleLoader.load(dir: $0) }).first { mods.append(m) }
+        }
         if let dir = ProcessInfo.processInfo.environment["BUNN_PLUGINS"] {
             for d in (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: dir), includingPropertiesForKeys: nil)) ?? [] {
                 if let m = try? ModuleLoader.load(dir: d), !mods.contains(where: { $0.id == m.id }) { mods.append(m) }
@@ -123,7 +162,7 @@ final class ModuleRegistry {
         print("module tests: \(mods.map(\.id).sorted().joined(separator: ", ").nilIfEmpty ?? "none installed")")
     }
 
-    private func save() { UserDefaults.standard.set(installed.joined(separator: ","), forKey: Self.installedKey) }
+    private func save() { UserDefaults.standard.set(downloaded.joined(separator: ","), forKey: Self.installedKey) }
 }
 
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }

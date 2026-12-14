@@ -40,7 +40,7 @@ enum Nudge {
         guard let fire = cal.nextDate(after: Date(), matching: DateComponents(hour: minutes / 60, minute: minutes % 60), matchingPolicy: .nextTime),
               let text = briefingText(l.r.forecast, tz: l.r.timezone, place: l.place.name, fire: fire) else { return }
         let content = UNMutableNotificationContent()
-        let events = MainActor.assumeIsolated { CalendarStore.shared.briefingLine(on: fire) }   // always called on the main thread
+        let events = MainActor.assumeIsolated { Bunn.calendar?.briefingLine(on: fire) }   // always called on the main thread
         content.title = text.title; content.body = text.body + (events.map { " \($0)" } ?? ""); content.sound = .default
         tag(content, l.place)
         let trigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)

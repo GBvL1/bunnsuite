@@ -17,9 +17,6 @@ enum Entry {
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }
-        if let i = args.firstIndex(of: "--planner-parts"), i + 1 < args.count {
-            MainActor.assumeIsolated { PlannerShare.renderParts(to: args[i + 1]) }; return
-        }
         if let i = args.firstIndex(of: "--skylines"), i + 1 < args.count {
             MainActor.assumeIsolated { SkylineSheet.render(to: args[i + 1]) }; return
         }
@@ -39,7 +36,10 @@ struct BunnsuiteApp: App {
         NSApplication.shared.setActivationPolicy(.regular)
         let places = PlacesStore()
         _store = State(initialValue: places)
-        MainActor.assumeIsolated { Bunn.host = CoreHost(places: places) }   // before any downloaded app loads
+        MainActor.assumeIsolated {
+            Bunn.host = CoreHost(places: places)   // before any app loads
+            ModuleRegistry.shared.loadInstalled()  // standard and downloaded apps, before the window and the menu bar ask for them
+        }
     }
 
     var body: some Scene {

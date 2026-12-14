@@ -62,7 +62,6 @@ final class CalendarStore {
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var enrichTask: Task<Void, Never>?
     @ObservationIgnored private var coords: [String: [Double]] = [:]            // geocoded text; [] = not found
-    @ObservationIgnored private var forecasts: [String: (f: Forecast, tz: TimeZone, at: Date)] = [:]
     @ObservationIgnored private var lastFeed: Data?
     @ObservationIgnored private let demo = ProcessInfo.processInfo.environment["BUNN_PLANNER_DEMO"] != nil
 
@@ -139,7 +138,7 @@ final class CalendarStore {
         todayAllDay = today.filter(\.allDay).map(\.title)
         writeFeed()
         enrich()
-        Nudge.reschedule()   // the morning briefing carries today's events
+        Bunn.host.calendarChanged()   // the morning briefing carries today's events
     }
 
     // MARK: Google source (optional, chosen in Settings; one source at a time)
@@ -309,22 +308,8 @@ final class CalendarStore {
         return coords[text]!.isEmpty ? nil : coords[text]
     }
 
-    /// One Open-Meteo request per ~11 km square per hour, shared by all events there.
     private func forecast(at c: [Double], _ t: Date) async -> EventWeather? {
-        let key = String(format: "%.1f,%.1f", c[0], c[1]), now = Date()
-        var entry = forecasts[key]
-        if entry == nil || now.timeIntervalSince(entry!.at) > 3600 {
-            let p = Place(name: "", region: "", lat: c[0], lon: c[1])
-            guard let r = try? await OpenMeteo.fetch(p), let f = Aggregator.combine(r.sources, statuses: []) else { return entry.flatMap { Self.pick($0.f, $0.tz, t) } }
-            entry = (f, r.tz, now); forecasts[key] = entry
-        }
-        return Self.pick(entry!.f, entry!.tz, t)
-    }
-
-    private static func pick(_ f: Forecast, _ tz: TimeZone, _ t: Date) -> EventWeather? {
-        guard let h = f.allHours.min(by: { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }),
-              abs(h.time.timeIntervalSince(t)) <= 1800 else { return nil }
-        return EventWeather(symbol: h.condition.symbol(isDay: isDaylight(t, f, tz)), temp: h.temp.mean)
+        await Bunn.host.weather(lat: c[0], lon: c[1], at: t).map { EventWeather(symbol: $0.symbol, temp: $0.temp) }
     }
 
     // MARK: Widget feed

@@ -7,13 +7,13 @@ import BunnSDK
 struct PlannerPeekRow: View {
     var palette: Palette
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(SuiteApp.key) private var app = SuiteApp.weather.rawValue
+    @AppStorage(Bunn.appKey) private var app = "weather"
     @AppStorage(PlannerSettings.peekKey) private var on = true
     @State private var store = CalendarStore.shared
 
     private func open(add: Bool = false) {
         if add { store.wantsAdd = true }
-        app = SuiteApp.planner.rawValue
+        app = "planner"
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
     }

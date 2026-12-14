@@ -10,8 +10,6 @@ struct SettingsPage: View {
     @AppStorage(Nudge.key) private var rainNudges = false
     @AppStorage(Nudge.briefingKey) private var briefing = false
     @AppStorage(Nudge.briefingTimeKey) private var briefingMinutes = 420
-    @AppStorage("clockZones") private var clockZones = ""
-    @AppStorage("clockLabelMark") private var clockMark = false
     @AppStorage("labelSymbol") private var labelSymbol = false
     @AppStorage("menuFirst") private var menuFirst = "weather"
     @AppStorage("widgetPlace") private var widgetPlace = ""
@@ -20,12 +18,6 @@ struct SettingsPage: View {
     @AppStorage(Nudge.eveningTimeKey) private var eveningMinutes = 1200
     @Environment(PlacesStore.self) private var places
     @State private var registry = ModuleRegistry.shared
-    @AppStorage(PlannerSettings.sourceKey) private var plannerSource = "apple"
-    @State private var googleBusy = false
-    @AppStorage(PlannerSettings.peekKey) private var plannerPeek = true
-    @AppStorage(PlannerSettings.remindersKey) private var plannerReminders = false
-    @AppStorage(PlannerSettings.leaveKey) private var plannerLeave = false
-    @AppStorage(PlannerSettings.leadKey) private var plannerLead = 20
     @AppStorage(AppStore.autoKey) private var autoUpdate = true
     @State private var confirmUninstall = false
 
@@ -44,7 +36,7 @@ struct SettingsPage: View {
             Text("Bunnsuite Settings").font(.serif(26, .semibold))
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {
-                    weather; planner; clock
+                    weather
                     ForEach(registry.modules, id: \.id) { m in m.settingsCard(pal) }
                     general
                 }
@@ -104,70 +96,6 @@ struct SettingsPage: View {
                     .onChange(of: briefingMinutes) { Nudge.reschedule() }
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-        }
-    }
-
-    private var planner: some View {
-        let store = CalendarStore.shared
-        return Card(title: SuiteApp.planner.title, symbol: SuiteApp.planner.symbol, palette: pal) {
-            note("Apple Calendar is the default, and shows Google calendars added under Internet Accounts in macOS Calendar. One source is read at a time.")
-            if GoogleCalendar.available {
-                row("Source") {
-                    BunnyChips(options: [("apple", "Apple Calendar"), ("google", "Google")], selection: $plannerSource)
-                        .disabled(googleBusy)
-                }
-                .onChange(of: plannerSource) { _, new in
-                    guard new != (store.useGoogle ? "google" : "apple") else { return }
-                    guard new == "google", !GoogleCalendar.shared.signedIn else { store.setSource(new); return }
-                    googleBusy = true
-                    Task {
-                        if await store.connectGoogle() { store.setSource("google") } else { plannerSource = "apple" }
-                        googleBusy = false
-                    }
-                }
-                if googleBusy { note("Finish signing in in your browser…") }
-                if plannerSource == "google", GoogleCalendar.shared.signedIn {
-                    HStack {
-                        note("Signed in as \(GoogleCalendar.shared.email ?? "your Google account").")
-                        Button("Sign out") { GoogleCalendar.shared.signOut(); plannerSource = "apple"; store.setSource("apple") }.buttonStyle(BunnyButtonStyle())
-                    }
-                }
-                if let e = store.googleError { note("Google: \(e)") }
-            }
-            Button("Open Calendar privacy settings") {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
-            }.buttonStyle(BunnyButtonStyle())
-            BunnyToggle(isOn: $plannerPeek, title: "Next event in the menu bar panel", subtitle: "A quiet line, and a card with the countdown when an event is under two hours away.")
-            BunnyToggle(isOn: $plannerLeave, title: "Time-to-leave alerts", subtitle: "For events with a place. Sent even if Bunnsuite is closed.")
-                .onChange(of: plannerLeave) { _, on in if on { PlannerAlerts.askPermission() }; store.reload() }
-            if plannerLeave {
-                row("Alert before the start") {
-                    Picker("", selection: $plannerLead) { ForEach([10, 20, 30, 45, 60], id: \.self) { Text("\($0) min").tag($0) } }.labelsHidden().fixedSize()
-                }
-                .onChange(of: plannerLead) { store.reload() }
-            }
-            BunnyToggle(isOn: $plannerReminders, title: "Reminders due today", subtitle: "From Apple Reminders, shown under the day. Asks for Reminders access.")
-                .onChange(of: plannerReminders) { _, on in
-                    Task { if on, !(await store.requestReminders()) { plannerReminders = false } else { store.loadReminders() } }
-                }
-            if !store.calendars.isEmpty {
-                note("Calendars shown")
-                ForEach(store.calendars, id: \.id) { c in
-                    BunnyToggle(isOn: Binding(get: { !PlannerSettings.hidden.contains(c.id) },
-                                              set: { on in var h = PlannerSettings.hidden; if on { h.remove(c.id) } else { h.insert(c.id) }; PlannerSettings.hidden = h; store.reload() }),
-                                title: c.title)
-                }
-            }
-        }
-    }
-
-    private var clock: some View {
-        Card(title: SuiteApp.clock.title, symbol: SuiteApp.clock.symbol, palette: pal) {
-            note("A timer, focus round or alarm within the hour gets a row in the menu bar panel and the Bunnclock widget.")
-            BunnyToggle(isOn: $clockMark, title: "Timer in the menu bar", subtitle: "Shows the minutes left next to the temperature while a timer or focus round runs.")
-                .onChange(of: clockMark) { ClockStore.shared.refreshLabel() }
-            note(clockZones.isEmpty ? "No extra time zones." : "Extra time zones are shown under the clock.")
-            Button("Remove extra time zones") { clockZones = "" }.buttonStyle(BunnyButtonStyle()).disabled(clockZones.isEmpty)
         }
     }
 

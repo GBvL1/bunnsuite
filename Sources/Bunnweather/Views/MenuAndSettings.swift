@@ -17,7 +17,7 @@ private let menuGlyph: NSImage = {
 struct MenuLabel: View {
     @Environment(PlacesStore.self) private var store
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
-    @AppStorage("clockLabelMark") private var clockMark = false
+    @AppStorage("clockLabelMark") private var clockMark = false   // Bunnclock's Settings switch
     @AppStorage("labelSymbol") private var symbolIcon = false
 
     var body: some View {
@@ -30,7 +30,7 @@ struct MenuLabel: View {
                 Image(nsImage: menuGlyph)
             }
             // The timer minutes go in the same Text: the label is flattened to a picture and plain text is what always survives.
-            Text((f.map { deg($0.current.temp.mean) } ?? "–") + (ClockMark.minutes(on: clockMark).map { " · \($0 >= 60 ? "\($0 / 60)h" : "\($0)m")" } ?? ""))
+            Text((f.map { deg($0.current.temp.mean) } ?? "–") + ((clockMark ? Bunn.timers?.labelMinutes : nil).map { " · \($0 >= 60 ? "\($0 / 60)h" : "\($0)m")" } ?? ""))
             if f.flatMap({ Outfit.rainSoon($0) }) != nil {
                 Image(systemName: "umbrella.fill").accessibilityLabel("Rain soon")
             }
@@ -41,7 +41,7 @@ struct MenuLabel: View {
             ForEach(ModuleRegistry.shared.modules, id: \.id) { $0.labelMark() }
         }
         .id(tempUnit)
-        .task { CalendarStore.shared.startIfAuthorized(); ClockStore.shared.launch(); ModuleRegistry.shared.loadInstalled(); AppStore.shared.scheduleAutoUpdates()
+        .task { AppStore.shared.scheduleAutoUpdates()
             if !ModuleRegistry.shared.broken.isEmpty { AppStore.shared.refreshIfStale() } }   // an installed app needs the build for this core   // at launch: keeps the widget feed fresh, never prompts
     }
 }
@@ -169,7 +169,6 @@ struct MenuForecast: View {
         .background { if r != nil { Sky(mood: mood) } }
         .environment(\.colorScheme, p.isLight ? .light : .dark)
         .onAppear {
-            CalendarStore.shared.refreshIfStale()
             store.followLocation(); Task { await store.refreshStale() }
             ModuleRegistry.shared.modules.forEach { $0.menuOpened() }
         }
@@ -177,11 +176,7 @@ struct MenuForecast: View {
 
     /// A peek row draws nothing when its app has nothing to say, so only relevant ones take room.
     @ViewBuilder private func peek(_ app: String, _ p: Palette) -> some View {
-        switch SuiteApp(rawValue: app) {
-        case .planner: PlannerPeekRow(palette: p)
-        case .clock: ClockPeekRow(palette: p)
-        default: if let v = ModuleRegistry.shared.module(app)?.peekRow(p) { v }
-        }
+        if let v = ModuleRegistry.shared.module(app)?.peekRow(p) { v }
     }
 
     private func cal(_ tz: TimeZone) -> Calendar { var c = Calendar.current; c.timeZone = tz; return c }

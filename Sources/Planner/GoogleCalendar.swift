@@ -271,7 +271,7 @@ enum Keychain {
 
 enum GoogleCalendarTests {
     static func run() {
-        let c = SelfTest.check
+        let c = Bunn.check
         // RFC 7636 appendix B test vector.
         c(GoogleCalendar.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "google pkce S256")
         c(GoogleCalendar.verifier().count == 64, "google pkce verifier length")

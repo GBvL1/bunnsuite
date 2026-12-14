@@ -14,19 +14,63 @@ public struct BunnPlace : Swift::Equatable, Swift::Sendable {
   public var name: Swift::String
   public var lat: Swift::Double
   public var lon: Swift::Double
+  public var timezone: Swift::String?
   public init(id: Swift::String, name: Swift::String, lat: Swift::Double, lon: Swift::Double)
+  public init(id: Swift::String, name: Swift::String, lat: Swift::Double, lon: Swift::Double, timezone: Swift::String?)
   public static func == (a: BunnSDK::BunnPlace, b: BunnSDK::BunnPlace) -> Swift::Bool
+}
+public struct BunnDayWeather : Swift::Equatable, Swift::Sendable {
+  public var symbol: Swift::String
+  public var high: Swift::Double
+  public var low: Swift::Double
+  public init(symbol: Swift::String, high: Swift::Double, low: Swift::Double)
+  public static func == (a: BunnSDK::BunnDayWeather, b: BunnSDK::BunnDayWeather) -> Swift::Bool
+}
+public struct BunnWeatherPoint : Swift::Equatable, Swift::Sendable {
+  public var symbol: Swift::String
+  public var temp: Swift::Double
+  public init(symbol: Swift::String, temp: Swift::Double)
+  public static func == (a: BunnSDK::BunnWeatherPoint, b: BunnSDK::BunnWeatherPoint) -> Swift::Bool
 }
 @_Concurrency::MainActor public protocol SuiteHost : AnyObject {
   @_Concurrency::MainActor var here: BunnSDK::BunnPlace? { get }
   @_Concurrency::MainActor var walkWear: [BunnSDK::BunnyAccessory] { get }
   @_Concurrency::MainActor func addTimer(_ seconds: Foundation::TimeInterval, label: Swift::String)
   @_Concurrency::MainActor func partnerZoneChanged()
+  @_Concurrency::MainActor var currentPlace: BunnSDK::BunnPlace? { get }
+  @_Concurrency::MainActor var placeZones: [Swift::String] { get }
+  @_Concurrency::MainActor func dayWeather(on day: Foundation::Date) -> BunnSDK::BunnDayWeather?
+  @_Concurrency::MainActor func weather(lat: Swift::Double, lon: Swift::Double, at: Foundation::Date) async -> BunnSDK::BunnWeatherPoint?
+  @_Concurrency::MainActor func isInstalled(_ id: Swift::String) -> Swift::Bool
+  @_Concurrency::MainActor func calendarChanged()
+}
+extension BunnSDK::SuiteHost {
+  @_Concurrency::MainActor public var currentPlace: BunnSDK::BunnPlace? {
+    get
+  }
+  @_Concurrency::MainActor public var placeZones: [Swift::String] {
+    get
+  }
+  @_Concurrency::MainActor public func dayWeather(on day: Foundation::Date) -> BunnSDK::BunnDayWeather?
+  @_Concurrency::MainActor public func weather(lat: Swift::Double, lon: Swift::Double, at: Foundation::Date) async -> BunnSDK::BunnWeatherPoint?
+  @_Concurrency::MainActor public func isInstalled(_ id: Swift::String) -> Swift::Bool
+  @_Concurrency::MainActor public func calendarChanged()
+}
+@_Concurrency::MainActor public protocol TimerService : AnyObject {
+  @_Concurrency::MainActor func addTimer(_ seconds: Foundation::TimeInterval, label: Swift::String)
+  @_Concurrency::MainActor func refresh()
+  @_Concurrency::MainActor var labelMinutes: Swift::Int? { get }
+}
+@_Concurrency::MainActor public protocol CalendarService : AnyObject {
+  @_Concurrency::MainActor func saveEvent(title: Swift::String, start: Foundation::Date, minutes: Swift::Int, notes: Swift::String) async -> Swift::Bool
+  @_Concurrency::MainActor func briefingLine(on day: Foundation::Date) -> Swift::String?
 }
 public enum Bunn {
   public static let sdkVersion: Swift::String
   public static let appKey: Swift::String
   @_Concurrency::MainActor public static var host: (any BunnSDK::SuiteHost)!
+  @_Concurrency::MainActor public static var timers: (any BunnSDK::TimerService)?
+  @_Concurrency::MainActor public static var calendar: (any BunnSDK::CalendarService)?
   nonisolated(unsafe) public static var check: (_ ok: Swift::Bool, _ what: Swift::String) -> Swift::Void
 }
 public enum BunnyPose {
@@ -189,6 +233,14 @@ public enum Condition : Swift::String, Swift::CaseIterable, Swift::Codable {
     get
   }
 }
+public struct FlowLayout : SwiftUICore::Layout {
+  public var spacing: CoreFoundation::CGFloat
+  public init(spacing: CoreFoundation::CGFloat = 6)
+  public func sizeThatFits(proposal: SwiftUICore::ProposedViewSize, subviews: BunnSDK::FlowLayout.SwiftUICore::Subviews, cache: inout ()) -> CoreFoundation::CGSize
+  public func placeSubviews(in bounds: CoreFoundation::CGRect, proposal: SwiftUICore::ProposedViewSize, subviews: BunnSDK::FlowLayout.SwiftUICore::Subviews, cache: inout ())
+  public typealias AnimatableData = SwiftUICore::EmptyAnimatableData
+  public typealias Cache = ()
+}
 public enum ProviderError : Swift::Error {
   case notCovered, badResponse(Swift::Int), badData
 }
@@ -261,6 +313,15 @@ extension SwiftUICore::Font {
 }
 extension BunnSDK::SuiteVisibility : nonisolated Observation::Observable {
 }
+public enum Sun {
+  public static func times(day: Foundation::Date, tz: Foundation::TimeZone, lat: Swift::Double, lon: Swift::Double) -> (rise: Foundation::Date, set: Foundation::Date)?
+}
+public enum Moon {
+  public static func phase(_ date: Foundation::Date) -> Swift::Double
+  public static func illumination(_ phase: Swift::Double) -> Swift::Double
+  public static func name(_ phase: Swift::Double) -> Swift::String
+  public static func daysToFull(_ phase: Swift::Double) -> Swift::Int
+}
 public enum TimeOfDay : Swift::String, Swift::CaseIterable {
   case dawn, day, dusk, night
   public static func at(_ now: Foundation::Date, sunrise: Foundation::Date?, sunset: Foundation::Date?) -> BunnSDK::TimeOfDay
@@ -303,6 +364,25 @@ extension AppKit::NSColor {
     get
   }
 }
+public enum Units {
+  public static let tempKey: Swift::String, windKey: Swift::String
+  public static var defaultTemp: Swift::String {
+    get
+  }
+  public static var defaultWind: Swift::String {
+    get
+  }
+  public static var fahrenheit: Swift::Bool {
+    get
+  }
+  public static var windUnit: Swift::String {
+    get
+  }
+  public static func temp(_ c: Swift::Double, fahrenheit: Swift::Bool) -> Swift::Double
+  public static func wind(_ ms: Swift::Double, unit: Swift::String) -> Swift::Double
+}
+public func deg(_ celsius: Swift::Double) -> Swift::String
+public func windText(_ ms: Swift::Double) -> Swift::String
 public struct TravelFeed : Swift::Codable {
   public struct Row : Swift::Codable, Swift::Equatable {
     public var badge: Swift::String

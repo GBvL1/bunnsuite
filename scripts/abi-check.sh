@@ -5,9 +5,9 @@
 # their tests, which render SDK views across the library boundary. Takes about two minutes.
 set -e
 cd "$(dirname "$0")/.."
-for id in commute pictureSwap; do [ -f ".build/stage-$id/module.dylib" ] || { echo "abi-check: run scripts/bundle.sh first"; exit 1; }; done
+for id in commute pictureSwap clock planner; do [ -f ".build/stage-$id/module.dylib" ] || { echo "abi-check: run scripts/bundle.sh first"; exit 1; }; done
 W=.build/abi; rm -rf "$W"; mkdir -p "$W/plugins" "$W/work"
-for id in commute pictureSwap; do cp -R ".build/stage-$id" "$W/plugins/$id"; done
+for id in commute pictureSwap clock planner; do cp -R ".build/stage-$id" "$W/plugins/$id"; done
 cp -R Sources scripts Widget sdk "$W/work/"
 python3 - "$W/work" <<'PY'
 import sys, re
@@ -21,8 +21,8 @@ sub("Sources/SDK/Condition.swift", "public enum Condition", "public func abiProb
 open(f"{w}/Sources/Suite/AbiProbe.swift", "w").write("import BunnSDK\nenum AbiProbe { static let value = abiProbeNewFunction() }\n")
 PY
 ( cd "$W/work" && sh scripts/bundle.sh >/dev/null 2>&1 ) || { echo "abi-check: the modified copy failed to build"; exit 1; }
-OUT=$(BUNN_PLUGINS="$PWD/$W/plugins" "$W/work/.build/Bunnsuite" --selftest 2>&1 | tail -3)
+OUT=$(BUNN_PLUGINS="$PWD/$W/plugins" BUNN_STANDARD_DIR="$PWD/$W/plugins" "$W/work/.build/Bunnsuite" --selftest 2>&1 | tail -3)
 echo "$OUT"
-echo "$OUT" | grep -q "module tests: commute, pictureSwap" && echo "$OUT" | grep -q "selftest ok" \
+echo "$OUT" | grep -q "module tests: clock, commute, pictureSwap, planner" && echo "$OUT" | grep -q "selftest ok" \
   && echo "abi-check: PASS, apps built before the core and SDK changed still load and work." \
   || { echo "abi-check: FAIL"; exit 1; }
