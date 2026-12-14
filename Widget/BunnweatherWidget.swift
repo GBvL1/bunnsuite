@@ -65,7 +65,9 @@ struct WidgetView: View {
     /// "Rain from 14:20", only while that moment is still ahead.
     @ViewBuilder private func rainLine(_ feed: WidgetFeed) -> some View {
         if let r = feed.rainFrom, r > entry.date {
-            Label("Rain from \(r.formatted(date: .omitted, time: .shortened))", systemImage: "umbrella.fill").font(.system(size: 11, weight: .medium)).lineLimit(1)
+            Label("Rain from \(r.formatted(date: .omitted, time: .shortened))", systemImage: "umbrella.fill").font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1)
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .background(Capsule().fill(Color(red: 0.79, green: 0.66, blue: 0.42).opacity(0.35)))
         }
     }
 
@@ -76,14 +78,14 @@ struct WidgetView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(feed.place).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(feed.place).font(.system(size: 15, weight: .semibold, design: .rounded)).lineLimit(1)
                     Text(feed.deg(h.temp)).font(.system(size: 42, weight: .light, design: .serif))
-                    Text("\(h.label) · H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 12)).opacity(0.85).lineLimit(1)
+                    Text("\(h.label) · H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 12, design: .rounded)).opacity(0.85).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 bunny(70)
             }
-            Text(feed.verdict).font(.system(size: 12, weight: .medium)).lineLimit(2)
+            Text(feed.verdict).font(.system(size: 12, weight: .medium, design: .rounded)).lineLimit(2)
             rainLine(feed)
             // The next 24 hours as a plain line; no Charts dependency in the extension.
             GeometryReader { g in
@@ -99,9 +101,9 @@ struct WidgetView: View {
             HStack {
                 ForEach(Array(next.enumerated().filter { $0.offset % 4 == 0 }.prefix(6)), id: \.element.time) { _, n in
                     VStack(spacing: 2) {
-                        Text(n.time, format: .dateTime.hour(.twoDigits(amPM: .omitted))).font(.system(size: 10)).opacity(0.8)
-                        Image(systemName: n.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 16)
-                        Text(feed.deg(n.temp)).font(.system(size: 11, weight: .medium))
+                        Text(n.time, format: .dateTime.hour(.twoDigits(amPM: .omitted))).font(.system(size: 10, design: .rounded)).opacity(0.8)
+                        Image(systemName: n.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13, design: .rounded)).frame(height: 16)
+                        Text(feed.deg(n.temp)).font(.system(size: 11, weight: .medium, design: .rounded))
                     }.frame(maxWidth: .infinity)
                 }
             }
@@ -109,10 +111,10 @@ struct WidgetView: View {
             HStack {
                 ForEach(feed.days ?? [], id: \.date) { d in
                     VStack(spacing: 2) {
-                        Text(d.date, format: .dateTime.weekday(.abbreviated)).font(.system(size: 10)).opacity(0.8)
-                        Image(systemName: d.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 16)
-                        Text("\(feed.deg(d.high))").font(.system(size: 11, weight: .medium))
-                        Text("\(feed.deg(d.low))").font(.system(size: 10)).opacity(0.7)
+                        Text(d.date, format: .dateTime.weekday(.abbreviated)).font(.system(size: 10, design: .rounded)).opacity(0.8)
+                        Image(systemName: d.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13, design: .rounded)).frame(height: 16)
+                        Text("\(feed.deg(d.high))").font(.system(size: 11, weight: .medium, design: .rounded))
+                        Text("\(feed.deg(d.low))").font(.system(size: 10, design: .rounded)).opacity(0.7)
                     }.frame(maxWidth: .infinity)
                 }
             }
@@ -122,14 +124,14 @@ struct WidgetView: View {
 
     private func small(_ feed: WidgetFeed, _ h: WidgetFeed.Hour) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(feed.place).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            Text(feed.place).font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1)
             Text(feed.deg(h.temp)).font(.system(size: 38, weight: .light, design: .serif))
             Spacer(minLength: 0)
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Image(systemName: h.symbol).symbolRenderingMode(.multicolor).font(.system(size: 15))
-                    Text(h.label).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                    Text("H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 11)).opacity(0.85)
+                    Image(systemName: h.symbol).symbolRenderingMode(.multicolor).font(.system(size: 15, design: .rounded))
+                    Text(h.label).font(.system(size: 11, weight: .medium, design: .rounded)).lineLimit(1)
+                    Text("H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 11, design: .rounded)).opacity(0.85)
                 }
                 Spacer(minLength: 0)
                 bunny(44)
@@ -144,9 +146,9 @@ struct WidgetView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(feed.place).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(feed.place).font(.system(size: 14, weight: .semibold, design: .rounded)).lineLimit(1)
                     Text(feed.deg(h.temp)).font(.system(size: 34, weight: .light, design: .serif))
-                    Text("\(h.label) · H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 11)).opacity(0.85).lineLimit(1)
+                    Text("\(h.label) · H:\(feed.deg(h.high)) L:\(feed.deg(h.low))").font(.system(size: 11, design: .rounded)).opacity(0.85).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 bunny(56)
@@ -156,9 +158,9 @@ struct WidgetView: View {
             HStack {
                 ForEach(Array(next), id: \.time) { n in
                     VStack(spacing: 3) {
-                        Text(n.time, format: .dateTime.hour(.twoDigits(amPM: .omitted))).font(.system(size: 10)).opacity(0.8)
-                        Image(systemName: n.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13)).frame(height: 16)
-                        Text(feed.deg(n.temp)).font(.system(size: 12, weight: .medium))
+                        Text(n.time, format: .dateTime.hour(.twoDigits(amPM: .omitted))).font(.system(size: 10, design: .rounded)).opacity(0.8)
+                        Image(systemName: n.symbol).symbolRenderingMode(.multicolor).font(.system(size: 13, design: .rounded)).frame(height: 16)
+                        Text(feed.deg(n.temp)).font(.system(size: 12, weight: .medium, design: .rounded))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -176,7 +178,7 @@ struct WidgetView: View {
     /// The app has not refreshed for a while (it is probably closed): say how old the data is.
     @ViewBuilder private func stale(_ feed: WidgetFeed) -> some View {
         if entry.date.timeIntervalSince(feed.updated) > 3 * 3600 {
-            Text("Updated \(feed.updated.formatted(date: .omitted, time: .shortened))").font(.system(size: 9)).opacity(0.7)
+            Text("Updated \(feed.updated.formatted(date: .omitted, time: .shortened))").font(.system(size: 9, design: .rounded)).opacity(0.7)
         }
     }
 

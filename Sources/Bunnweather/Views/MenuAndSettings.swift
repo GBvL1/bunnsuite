@@ -77,16 +77,13 @@ struct MenuForecast: View {
                                 Button("Where I am") { menuPlaceID = "" }
                             }
                         } label: {
-                            HStack(spacing: 3) {
-                                Text(place.name).font(.serif(16, .semibold))
-                                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                            }
+                            BunnyMenuLabel(text: place.name)
                         }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         Text(f.current.condition.label).font(.caption).foregroundStyle(p.inkSoft)
                     }
                     Spacer()
-                    Text(deg(f.current.temp.mean)).font(.serif(32, .light))
+                    Text(deg(f.current.temp.mean)).font(.serif(32, .light)).contentTransition(.numericText(value: f.current.temp.mean))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(outfit.verdict).font(.callout)
@@ -123,10 +120,9 @@ struct MenuForecast: View {
                 }
                 }
                 if !compact {
-                Button { withAnimation(.easeInOut(duration: 0.2)) { more.toggle() } } label: {
+                Button { withAnimation(.spring(duration: 0.3, bounce: 0.2)) { more.toggle() } } label: {
                     Label(more ? "Less" : "More days", systemImage: more ? "chevron.up" : "chevron.down")
-                        .font(.caption).foregroundStyle(p.inkSoft)
-                }.buttonStyle(.plain)
+                }.buttonStyle(BunnyButtonStyle())
                 }
                 if !compact && more {
                 VStack(spacing: 6) {
@@ -157,13 +153,14 @@ struct MenuForecast: View {
                 Button("Open Bunnsuite") {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
-                }
+                }.buttonStyle(BunnyButtonStyle(prominent: true))
                 Spacer()
                 if let r { Text("Updated \(clock(r.fetched, .current))").font(.caption2).foregroundStyle(p.inkSoft); Spacer() }
-                Button("Quit") { NSApp.terminate(nil) }
+                Button("Quit") { NSApp.terminate(nil) }.buttonStyle(BunnyButtonStyle())
             }
         }
         .foregroundStyle(p.ink)
+        .environment(\.bunnyInk, p.ink)
         .id(tempUnit)
         .padding(14)
         .frame(width: 300)
