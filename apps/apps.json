@@ -2,6 +2,23 @@
  "schema": 1,
  "apps": [
   {
+   "id": "clock",
+   "title": "Bunnclock",
+   "subtitle": "Timers, alarms, focus rounds and world clocks.",
+   "about": "A clock with a bunny that sleeps at night: timers, alarms, focus rounds with carrots, and the time where your people are.",
+   "symbol": "timer",
+   "tint": [
+    "3C5A9A",
+    "1F2D52"
+   ],
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.1",
+   "file": "clock-1.0-sdk1.1.zip",
+   "size": 895781,
+   "sig": "eHpj0KaqUqDk0hFOigY526xicPrHqEjHBTUjUlptoq4nVaSOgyrC4YVsqYVRuH1RvrCUkVEr8w8W3WTZuRiUBg=="
+  },
+  {
    "id": "commute",
    "title": "Bunntravel",
    "subtitle": "Departures and trips, with a bunny that tells you when to leave.",
@@ -18,6 +35,23 @@
    "sig": "bfwemj3CXd/LWHnsUy3q/nrQgH4WD4t9cLg2Mw+8zmJeq5V1PhAgaQXUjwn3+r6/boLua2sR3oNlm3yea5t5BA=="
   },
   {
+   "id": "commute",
+   "title": "Bunntravel",
+   "subtitle": "Departures and trips, with a bunny that tells you when to leave.",
+   "about": "Pin a stop or a trip and get a live countdown in the menu bar panel, a desktop widget and optional \"leave now\" and delay alerts. Works across Sweden, Norway, Switzerland, Belgium, London and many more places. The bunny dresses for the weather on your walk to the stop.",
+   "symbol": "tram.fill",
+   "tint": [
+    "4FA3A5",
+    "1F4E6B"
+   ],
+   "version": "1.1",
+   "coreBuild": "sdk1",
+   "sdk": "1.1",
+   "file": "commute-1.1-sdk1.1.zip",
+   "size": 1057608,
+   "sig": "hDC24zEYVF9zrFD5ULEKWhZOvjKTd6/g+mREpTdP1+AIusTU4N8RWiMic9fd+m8qFOmxxrgDpdwdd0a8sUwEAw=="
+  },
+  {
    "id": "pictureSwap",
    "title": "Bunnshare",
    "subtitle": "Swap one private photo a day with someone you love.",
@@ -32,6 +66,40 @@
    "file": "pictureSwap-1.0-18206df4d32e6271.zip",
    "size": 437579,
    "sig": "EIcRGUQ46r+KAnGBUtVR1V2ofFa67XaGSoSV8yPI4s5TXId84MTC9e1kr0xqtnaG1MSF7PAqwAxw3ObEABWMDg=="
+  },
+  {
+   "id": "pictureSwap",
+   "title": "Bunnshare",
+   "subtitle": "Swap one private photo a day with someone you love.",
+   "about": "Pair two Macs with a short code and send each other a photo and a note. Photos are sealed with a key only the two of you have, so the server never sees them. The latest one shows in the menu bar panel and on a desktop widget.",
+   "symbol": "photo.on.rectangle.angled",
+   "tint": [
+    "E7A9A0",
+    "7A2531"
+   ],
+   "version": "1.1",
+   "coreBuild": "sdk1",
+   "sdk": "1.1",
+   "file": "pictureSwap-1.1-sdk1.1.zip",
+   "size": 438739,
+   "sig": "1kl5dYLhIkjTUzYKonW635pm+HaYTO/ZWLr+XPmu3PDTPTDh4m38Og4jCiPNV4do+Rqszan9fDW6cH+BRLBNAA=="
+  },
+  {
+   "id": "planner",
+   "title": "Bunnplanner",
+   "subtitle": "Your day and next event, with the weather where it happens.",
+   "about": "Reads Apple Calendar (or Google), shows the day with the forecast at each event, a time-to-leave alert and a menu bar countdown.",
+   "symbol": "calendar",
+   "tint": [
+    "3C5A9A",
+    "1F2D52"
+   ],
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.1",
+   "file": "planner-1.0-sdk1.1.zip",
+   "size": 1019414,
+   "sig": "9ETyjUiZZn2ABuR61FFTcQ+cIApbEfzmbf+vYqpNGi04ZqUyMySIcq/99jaAalOeSMWF71iQSALS/jcODVnMDg=="
   }
  ]
 }
