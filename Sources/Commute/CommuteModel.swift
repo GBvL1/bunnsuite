@@ -77,14 +77,14 @@ final class CommuteModel {
         return dir.appendingPathComponent("commute.json")
     }
 
-    init() {
+    init() { reloadFromStore(); if let c = (try? Data(contentsOf: Self.cacheURL)).flatMap({ try? JSONDecoder().decode(Cache.self, from: $0) }) { boards = c.boards; tripResults = c.trips; updated = c.updated } }
+
+    /// Re-reads stops, trips and filters, after sync changed them in the data domain.
+    func reloadFromStore() {
         let d = CommuteData.store
         stops = d.data(forKey: Self.stopsKey).flatMap { try? JSONDecoder().decode([CommuteStop].self, from: $0) } ?? []
         trips = d.data(forKey: Self.tripsKey).flatMap { try? JSONDecoder().decode([SavedTrip].self, from: $0) } ?? []
         filters = d.data(forKey: Self.filtersKey).flatMap { try? JSONDecoder().decode([String: StopFilter].self, from: $0) } ?? [:]
-        if let c = (try? Data(contentsOf: Self.cacheURL)).flatMap({ try? JSONDecoder().decode(Cache.self, from: $0) }) {
-            boards = c.boards; tripResults = c.trips; updated = c.updated
-        }
     }
 
     private func save() {

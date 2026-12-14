@@ -10,7 +10,7 @@ struct SyncClient {
     static let key = "sb_publishable_GYxJ1Sl3SpOJMSee7PUbaA_YU03kIZA"
 
     struct Session: Codable, Equatable { var access: String; var refresh: String; var expires: Date; var userID: String; var email: String }
-    struct Row: Codable { var app: String; var key: String; var value: Value; var updated_at: String?; var device: String? }
+    struct Row: Codable { var app: String; var key: String; var value: Value; var updated_at: String?; var device: String?; var deleted: Bool? = false }
     struct Value: Codable { var plist: String }
     enum Failure: Error, LocalizedError {
         case http(Int, String), badResponse
@@ -69,7 +69,7 @@ struct SyncClient {
     static func challenge(_ v: String) -> String { Data(SHA256.hash(data: Data(v.utf8))).base64URL }
 
     func pull(_ s: Session, since: String?) async throws -> [Row] {
-        var q = "/rest/v1/records?select=app,key,value,updated_at,device&order=updated_at.asc&limit=1000"
+        var q = "/rest/v1/records?select=app,key,value,updated_at,device,deleted&order=updated_at.asc&limit=1000"
         if let since { q += "&updated_at=gt." + since.addingPercentEncoding(withAllowedCharacters: .alphanumerics)! }
         return try JSONDecoder().decode([Row].self, from: try await request(q, token: s.access))
     }
@@ -127,6 +127,10 @@ enum SyncTests {
             try await c.push(sa, rows: [.init(app: "test", key: key, value: SyncClient.encode("second")!, updated_at: nil, device: "t")])
             let ra2 = try await c.pull(sa, since: nil).filter { $0.key == key }
             check(ra2.count == 1 && SyncClient.decode(ra2[0].value) as? String == "second", "sync: a second write replaces the first")
+            try await c.push(sa, rows: [.init(app: "test", key: key, value: .init(plist: ""), updated_at: nil, device: "t", deleted: true)])
+            check(try await c.pull(sa, since: nil).first { $0.key == key }?.deleted == true, "sync: a deletion travels as a tombstone")
+            try await c.push(sa, rows: [.init(app: "test", key: key, value: SyncClient.encode("back")!, updated_at: nil, device: "t")])
+            check(try await c.pull(sa, since: nil).first { $0.key == key }?.deleted == false, "sync: setting a deleted key again clears the tombstone")
             let since = try await c.pull(sa, since: nil).compactMap(\.updated_at).max()
             check(try await c.pull(sa, since: since).isEmpty, "sync: pull since the newest stamp returns nothing")
             let sr = try await c.refresh(sa)
