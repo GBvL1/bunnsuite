@@ -551,7 +551,11 @@ struct EventDetail: View {
                 Button("Open in Calendar") { CalendarStore.shared.openInCalendar(e) }.buttonStyle(BunnyButtonStyle(prominent: join == nil))
                 ShareLink(item: Planner.shareText(e)) { Text("Share") }.buttonStyle(BunnyButtonStyle())
                 if place != nil, !e.allDay {
-                    Button("Plan the trip") { app = SuiteApp.commute.rawValue; dismiss() }.buttonStyle(BunnyButtonStyle())
+                    if ModuleRegistry.shared.isInstalled("commute") {
+                        Button("Plan the trip") { app = "commute"; dismiss() }.buttonStyle(BunnyButtonStyle())
+                    } else {
+                        Button("Get Bunntravel to plan the trip") { AppStore.shared.focus = "commute"; NSWorkspace.shared.open(URL(string: "bunnsuite://store")!); dismiss() }.buttonStyle(BunnyButtonStyle())
+                    }
                     Button(timerSet ? "Timer set ✓" : "Leave timer") { ClockStore.shared.add(leave, label: "Leave for \(e.title)"); timerSet = true }
                         .buttonStyle(BunnyButtonStyle()).disabled(timerSet || leave < 60)
                         .help("A Bunnclock timer that rings \(PlannerSettings.lead) minutes before the start.")

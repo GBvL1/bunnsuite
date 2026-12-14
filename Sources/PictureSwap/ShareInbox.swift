@@ -1,5 +1,6 @@
 import SwiftUI
 import WidgetKit
+@testable import BunnKit
 
 /// The partner's latest photo, shared by the Bunnshare tab and the menu bar (row and unread dot).
 /// Checks when something asks (window shown, pop-up opened) and otherwise about hourly through a
@@ -32,19 +33,6 @@ final class ShareInbox {
             theirs = nil; theirImage = nil; unread = false
         case .offline:
             break
-        }
-    }
-
-    /// Seals `packed` with the pairing key and puts it in my slot on the server, which only ever sees the sealed bytes.
-    nonisolated static func upload(_ packed: Data) async throws {
-        guard let secrets = await Task.detached(operation: { Pairing.current() }).value, let me = Pairing.me else { throw PictureSwapUploadError(message: "Not connected.") }
-        var req = URLRequest(url: Pairing.url(room: secrets.room, "who=\(me)"))
-        req.httpMethod = "PUT"
-        req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let sealed = try Pairing.encrypt(packed, with: secrets.key) // the server only ever sees this
-        let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
-            throw PictureSwapUploadError(message: String(data: body, encoding: .utf8) ?? "server error")
         }
     }
 
@@ -86,7 +74,7 @@ struct SharePeekRow: View {
         let inbox = ShareInbox.shared
         if Pairing.code != nil, let image = inbox.theirImage, let their = inbox.theirs {
             Button {
-                app = SuiteApp.pictureSwap.rawValue
+                app = "pictureSwap"
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
                 NSWorkspace.shared.open(URL(string: "bunnsuite://pictureSwap")!) // also leaves Settings if it was open

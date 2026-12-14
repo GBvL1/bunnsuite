@@ -18,12 +18,18 @@ enum SelfTest {
         check(covers("transitous", "japan") && !covers("entur", "japan") && covers("ecmwf", "japan"), "coverage search: Japan, worldwide sources always match")
         check(covers("smhi", "tromso") && covers("opendata", "zurich"), "coverage search ignores accents")
         check(!covers("smhi", "edinburgh") && !covers("warnings", "london"), "coverage search: outside the area")
-        let all = SuiteApp.allCases
-        check(RailOrder.resolve("") == all, "default rail order")
-        check(RailOrder.resolve("clock,weather,clock,nope").prefix(2) == [.clock, .weather] && Set(RailOrder.resolve("clock,weather")) == Set(all) && RailOrder.resolve("clock,weather,clock").count == all.count, "saved rail order: no dupes, none lost")
-        check(RailOrder.move(all, from: 0, to: 2).map(\.rawValue) == ["planner", "clock", "weather", "commute", "pictureSwap"], "rail move down")
-        check(RailOrder.move(all, from: 3, to: 1).first == .weather && RailOrder.move(all, from: 3, to: 1)[1] == .commute, "rail move up")
-        PlannerTests.run(); GoogleCalendarTests.run(); ClockTests.run(); CommuteTests.run(); PictureSwapTests.run()
+        let all = Suite.builtIn + ["commute", "pictureSwap"]
+        check(RailOrder.resolve("", available: all) == all, "default rail order")
+        check(RailOrder.resolve("clock,weather,clock,nope", available: all).prefix(2) == ["clock", "weather"] && Set(RailOrder.resolve("clock,weather", available: all)) == Set(all) && RailOrder.resolve("clock,weather,clock", available: all).count == all.count, "saved rail order: no dupes, none lost")
+        check(RailOrder.resolve("commute,clock", available: Suite.builtIn) == ["clock", "weather", "planner"], "rail drops an app that is no longer installed")
+        check(RailOrder.move(all, from: 0, to: 2) == ["planner", "clock", "weather", "commute", "pictureSwap"], "rail move down")
+        check(RailOrder.move(all, from: 3, to: 1)[1] == "commute" && RailOrder.move(all, from: 3, to: 1).first == "weather", "rail move up")
+        check(SuiteApp.allCases.allSatisfy { SuiteApp.from(url: URL(string: "bunnsuite://\($0.rawValue)")!) == $0 }, "suite links open every built-in app")
+        check(SuiteApp.from(url: URL(string: "https://clock")!) == nil && Suite.host(URL(string: "https://store")!) == nil && Suite.host(URL(string: "bunnsuite://Store")!) == "store", "suite links ignore other URLs")
+        StoreTests.run()
+        // Downloaded apps run their own checks when one is installed or listed in BUNN_PLUGINS (a folder of unpacked apps).
+        MainActor.assumeIsolated { ModuleRegistry.shared.runAllTests() }
+        PlannerTests.run(); GoogleCalendarTests.run(); ClockTests.run()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         func src(_ name: String, _ temp: Double, _ c: Condition, dir: Double) -> SourceForecast {
             let p = HourPoint(time: now.addingTimeInterval(3600), temp: temp, feelsLike: nil, condition: c,
@@ -106,9 +112,6 @@ enum SelfTest {
         let slot = BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(8 * 3600), offset: 0)
         check(slot?.start == today0.addingTimeInterval(11 * 3600) && slot?.end == today0.addingTimeInterval(13 * 3600), "best walk window skips the wet hours")
         check(BestTime.of(dry, tz: stoz, activity: .walk, now: today0.addingTimeInterval(14 * 3600), offset: 0) == nil, "no window left today")
-        func hr(_ h: Int, _ sym: String) -> WidgetFeed.Hour { .init(time: today0.addingTimeInterval(Double(h) * 3600), temp: 5, symbol: sym, label: "", isDay: true, high: 6, low: 2) }
-        let wetFeed = WidgetFeed(place: "x", fahrenheit: false, updated: d9, verdict: "", hours: [hr(7, "sun.max.fill"), hr(8, "cloud.rain.fill"), hr(11, "sun.max.fill")])
-        check(CommuteAlerts.wetAround(wetFeed, today0.addingTimeInterval(8 * 3600)) && !CommuteAlerts.wetAround(wetFeed, today0.addingTimeInterval(11 * 3600)), "commute: wet walk detected from the feed")
         check(Outfit.walk(Outfit(wear: [.umbrella, .scarf, .boots], verdict: "")) == [.tuxedo, .umbrella, .boots] && Outfit.walk(nil) == [.tuxedo], "commute bunny gear")
         var diary = DiaryFile()
         let snowDay = Aggregator.combine([SourceForecast(source: "a", current: HourPoint(time: d9, temp: -1, condition: .snow), hourly: [], daily: [day(today0, 0, -3, .snow, prob: 90)])], statuses: [], now: d9)!

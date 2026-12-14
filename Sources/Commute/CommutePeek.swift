@@ -1,4 +1,5 @@
 import SwiftUI
+@testable import BunnKit
 
 /// One row in the menu bar panel for the pinned stop or trip, styled as a mini "Up next": a small bunny that reflects the
 /// moment, the countdown, the ride, and a gold pill when it is time to leave. Only shows inside the commute window, fetches
@@ -20,7 +21,7 @@ struct CommutePeekRow: View {
             let m = TravelFeed.Moment(section: section, walkMin: walk)
             let loading = m.row == nil && model.fetching
             Button {
-                app = SuiteApp.commute.rawValue
+                app = "commute"
                 openWindow(id: "main")
                 NSApp.activate(ignoringOtherApps: true)
                 NSWorkspace.shared.open(URL(string: "bunnsuite://commute")!)

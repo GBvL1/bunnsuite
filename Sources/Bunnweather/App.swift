@@ -1,6 +1,8 @@
 import SwiftUI
 
-@main
+/// Called by the thin executable (scripts/main.swift); the app itself lives in the BunnKit library so downloaded apps can link to it.
+public func bunnMain() { Entry.main() }
+
 enum Entry {
     static func main() {
         let args = CommandLine.arguments
@@ -19,10 +21,6 @@ enum Entry {
         }
         if let i = args.firstIndex(of: "--skylines"), i + 1 < args.count {
             MainActor.assumeIsolated { SkylineSheet.render(to: args[i + 1]) }; return
-        }
-        if args.contains("--live-commute") {
-            Task { await CommuteTests.liveCheck(); exit(0) }
-            dispatchMain()
         }
         if args.contains("--live") {
             Task { await SelfTest.live(); exit(0) }

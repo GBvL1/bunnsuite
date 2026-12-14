@@ -37,11 +37,10 @@ struct MenuLabel: View {
             if let w = result?.warnings.map(\.level).max(), w >= .yellow {
                 Image(systemName: w >= .orange ? "exclamationmark.triangle.fill" : "exclamationmark.triangle").accessibilityLabel(w.label)
             }
-            if CommuteMark.needsAttention { Image(systemName: "tram.fill").accessibilityLabel("Your pinned trip has a problem") }
-            if ShareInbox.shared.unread { Image(systemName: "circle.fill").font(.system(size: 5)).accessibilityLabel("New photo from your partner") }
+            ForEach(ModuleRegistry.shared.modules, id: \.id) { $0.labelMark() }
         }
         .id(tempUnit)
-        .task { CalendarStore.shared.startIfAuthorized(); CommuteBackground.plan(); ClockStore.shared.launch(); await ShareInbox.shared.refresh() }   // at launch: keeps the widget feed fresh, never prompts
+        .task { CalendarStore.shared.startIfAuthorized(); ClockStore.shared.launch(); ModuleRegistry.shared.loadInstalled() }   // at launch: keeps the widget feed fresh, never prompts
     }
 }
 
@@ -152,7 +151,7 @@ struct MenuForecast: View {
                 Text("Turn on Location for Bunnsuite to see where you are.")
                     .font(.caption).foregroundStyle(p.inkSoft)
             }
-            ForEach(SuiteApp.allCases.filter { $0.rawValue != first }) { peek($0.rawValue, p) }
+            ForEach(Suite.available.filter { $0 != first }, id: \.self) { peek($0, p) }
             Hairline(color: p.ink)
             HStack {
                 Button("Open Bunnsuite") {
@@ -173,8 +172,7 @@ struct MenuForecast: View {
         .onAppear {
             CalendarStore.shared.refreshIfStale()
             store.followLocation(); Task { await store.refreshStale() }
-            Task { await ShareInbox.shared.refresh() }
-            CommutePeekRow.opened()
+            ModuleRegistry.shared.modules.forEach { $0.menuOpened() }
         }
     }
 
@@ -183,9 +181,7 @@ struct MenuForecast: View {
         switch SuiteApp(rawValue: app) {
         case .planner: PlannerPeekRow(palette: p)
         case .clock: ClockPeekRow(palette: p)
-        case .commute: CommutePeekRow(palette: p)
-        case .pictureSwap: SharePeekRow(palette: p)
-        default: EmptyView()
+        default: if let v = ModuleRegistry.shared.module(app)?.peekRow(p) { v }
         }
     }
 

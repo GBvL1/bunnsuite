@@ -18,14 +18,7 @@ struct SettingsPage: View {
     @AppStorage(Nudge.eveningKey) private var evening = false
     @AppStorage(Nudge.eveningTimeKey) private var eveningMinutes = 1200
     @Environment(PlacesStore.self) private var places
-    @AppStorage(CommuteSettings.pinnedKey) private var pinnedTrip = ""
-    @AppStorage(CommuteSettings.fromKey) private var hourFrom = 6
-    @AppStorage(CommuteSettings.toKey) private var hourTo = 19
-    @AppStorage(CommuteSettings.weekdaysKey) private var weekdaysOnly = true
-    @AppStorage(CommuteSettings.alwaysKey) private var alwaysOn = false
-    @AppStorage(CommuteSettings.walkKey) private var walkMin = 5
-    @AppStorage(CommuteSettings.leaveKey) private var leaveAlert = false
-    @AppStorage(CommuteSettings.delayKey) private var delayAlert = false
+    @State private var registry = ModuleRegistry.shared
     @AppStorage(PlannerSettings.sourceKey) private var plannerSource = "apple"
     @State private var googleBusy = false
     @AppStorage(PlannerSettings.peekKey) private var plannerPeek = true
@@ -49,7 +42,9 @@ struct SettingsPage: View {
             Text("Bunnsuite Settings").font(.serif(26, .semibold))
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {
-                    weather; planner; clock; travel; share; general
+                    weather; planner; clock
+                    ForEach(registry.modules, id: \.id) { m in m.settingsCard(pal) }
+                    general
                 }
                 CoverageAtlas(palette: pal).padding(.top, 14)
             }
@@ -68,11 +63,9 @@ struct SettingsPage: View {
         }
     }
 
-    private func note(_ text: String) -> some View { Text(text).font(.callout).foregroundStyle(pal.inkSoft).fixedSize(horizontal: false, vertical: true) }
+    private func note(_ text: String) -> some View { SettingsNote(text: text, palette: pal) }
 
-    private func row<C: View>(_ title: String, @ViewBuilder _ control: () -> C) -> some View {
-        HStack { Text(title); Spacer(minLength: 12); control() }
-    }
+    private func row<C: View>(_ title: String, @ViewBuilder _ control: () -> C) -> some View { SettingsRow(title: title, control: control) }
 
     private var weather: some View {
         Card(title: SuiteApp.weather.title, symbol: SuiteApp.weather.symbol, palette: pal) {
@@ -80,7 +73,7 @@ struct SettingsPage: View {
             row("Wind") { BunnyChips(options: [("ms", "m/s"), ("kmh", "km/h"), ("mph", "mph")], selection: $windUnit) }
             row("Menu bar icon") { BunnyChips(options: [("bunny", "Bunny"), ("symbol", "Weather")], selection: Binding(get: { labelSymbol ? "symbol" : "bunny" }, set: { labelSymbol = $0 == "symbol" })) }
             row("Pop-up starts with") {
-                Picker("", selection: $menuFirst) { ForEach(SuiteApp.allCases) { Text($0.title).tag($0.rawValue) } }.labelsHidden().fixedSize()
+                Picker("", selection: $menuFirst) { ForEach(Suite.available, id: \.self) { Text(Suite.title($0)).tag($0) } }.labelsHidden().fixedSize()
             }
             row("Widget shows") {
                 Picker("", selection: $widgetPlace) {
@@ -176,48 +169,24 @@ struct SettingsPage: View {
         }
     }
 
-    private var travel: some View {
-        let model = CommuteModel.shared
-        return Card(title: SuiteApp.commute.title, symbol: SuiteApp.commute.symbol, palette: pal) {
-            note("Pin one stop or trip: it gets a row in the menu bar panel, the Bunntravel widget and the alerts below. Departures refresh only while the tab is showing, or in the hours you pick for the pinned item.")
-            row("Pinned") {
-                Picker("", selection: $pinnedTrip) {
-                    Text("None").tag("")
-                    ForEach(model.stops) { Text($0.name).tag("stop:\($0.id)") }
-                    ForEach(model.trips) { Text($0.title).tag("trip:\($0.id.uuidString)") }
-                }.labelsHidden().fixedSize()
-            }
-            if !pinnedTrip.isEmpty {
-                BunnyToggle(isOn: $alwaysOn, title: "Follow it all day")
-                if !alwaysOn {
-                    row("From") { Stepper("\(hourFrom):00", value: $hourFrom, in: 0...23).fixedSize() }
-                    row("Until") { Stepper("\(hourTo):00", value: $hourTo, in: 0...23).fixedSize() }
-                    BunnyToggle(isOn: $weekdaysOnly, title: "Weekdays only")
-                }
-                row("Walk to the stop") { Stepper("\(walkMin) min", value: $walkMin, in: 0...30).fixedSize() }
-                BunnyToggle(isOn: $leaveAlert, title: "“Leave now” alert", subtitle: "Sent even if Bunnsuite is closed.")
-                    .onChange(of: leaveAlert) { _, on in if on { CommuteAlerts.askPermission() } }
-                BunnyToggle(isOn: $delayAlert, title: "Delay and cancellation alerts", subtitle: "Checked in the background while Bunnsuite is open.")
-                    .onChange(of: delayAlert) { _, on in if on { CommuteAlerts.askPermission() } }
-            }
-        }
-        .onChange(of: pinnedTrip) { CommuteBackground.plan(); CommuteModel.shared.publish(); Task { await CommuteModel.shared.refreshPinned() } }
-        .onChange(of: hourFrom) { CommuteBackground.plan() }
-        .onChange(of: hourTo) { CommuteBackground.plan() }
-        .onChange(of: weekdaysOnly) { CommuteBackground.plan() }
-        .onChange(of: alwaysOn) { CommuteBackground.plan() }
-    }
-
-    private var share: some View {
-        Card(title: SuiteApp.pictureSwap.title, symbol: SuiteApp.pictureSwap.symbol, palette: pal) {
-            note(Pairing.code.map { "Connected\(Pairing.partnerName.map { " with \($0)" } ?? "") with code \(Pairing.display($0)). Disconnect from the Bunnshare tab." } ?? "Not connected yet. Pair from the Bunnshare tab.")
-        }
-    }
-
     private var general: some View {
         Card(title: "General", symbol: "gearshape", palette: pal) {
             note("Removes Bunnsuite, its widgets and its data. Everything goes to the Trash.")
             Button("Uninstall Bunnsuite…") { confirmUninstall = true }.buttonStyle(BunnyButtonStyle(destructive: true))
         }
     }
+}
+
+/// Small pieces shared with the settings cards of downloaded apps.
+struct SettingsNote: View {
+    var text: String
+    var palette: Palette
+    var body: some View { Text(text).font(.callout).foregroundStyle(palette.inkSoft).fixedSize(horizontal: false, vertical: true) }
+}
+
+struct SettingsRow<C: View>: View {
+    var title: String
+    var control: C
+    init(title: String, @ViewBuilder control: () -> C) { self.title = title; self.control = control() }
+    var body: some View { HStack { Text(title); Spacer(minLength: 12); control } }
 }

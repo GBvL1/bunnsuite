@@ -1,11 +1,7 @@
 import SwiftUI
 import WidgetKit
 import UniformTypeIdentifiers
-
-struct PictureSwapUploadError: LocalizedError {
-    let message: String
-    var errorDescription: String? { message }
-}
+@testable import BunnKit
 
 // A class instead of @State: SwiftUI's @State macro plugin ships only with full Xcode.
 final class PictureSwapModel: ObservableObject {
@@ -127,7 +123,7 @@ struct PictureSwapRoot: View {
     private var header: some View {
         HStack(spacing: 12) {
             BunnyView().frame(width: 28, height: 34)
-            Text(SuiteApp.pictureSwap.title).font(.serif(26, .semibold))
+            Text("Bunnshare").font(.serif(26, .semibold))
             Spacer()
             if model.code != nil {
                 HStack(spacing: 6) {
@@ -385,7 +381,7 @@ struct PictureSwapRoot: View {
         }
     }
 
-    private func upload(_ packed: Data) async throws { try await ShareInbox.upload(packed) }
+    private func upload(_ packed: Data) async throws { try await ShareUpload.send(packed) }
 }
 
 private extension String {
@@ -419,8 +415,6 @@ enum PictureSwapTests {
         c(opened?.zone == TimeZone.current.identifier && SharedPhoto.unpack(SharedPhoto(jpeg: photo, zone: "Asia/Tokyo").pack())?.zone == "Asia/Tokyo", "pictureswap photo carries the sender's time zone")
         c(SharedPhoto.unpack(Data()) == nil && SharedPhoto.unpack(Data("BUN1".utf8)) == nil, "pictureswap empty or cut-off data is rejected")
         let long = SharedPhoto.unpack(SharedPhoto(jpeg: photo, note: String(repeating: "x", count: 500), name: String(repeating: "y", count: 90)).pack())
-        c(SuiteApp.allCases.allSatisfy { SuiteApp.from(url: URL(string: "bunnsuite://\($0.rawValue)")!) == $0 }, "suite links open every app")
-        c(SuiteApp.from(url: URL(string: "https://pictureSwap")!) == nil && SuiteApp.from(url: URL(string: "bunnsuite://nope")!) == nil, "suite links ignore other URLs")
         c(long?.note.count == SharedPhoto.maxNote && long?.name.count == SharedPhoto.maxName, "pictureswap note and name are capped")
         pairingFileChecks()
     }

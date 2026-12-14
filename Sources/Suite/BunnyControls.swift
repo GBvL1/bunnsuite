@@ -39,11 +39,12 @@ struct BunnyToggle: View {
         var isOn: Bool
         var reduce: Bool
         @Environment(\.bunnyPressed) private var pressed
+        @Environment(\.bunnyInk) private var ink
         var body: some View {
             let w: CGFloat = 50, h: CGFloat = 28, k: CGFloat = 22
             ZStack(alignment: isOn ? .trailing : .leading) {
-                Capsule().fill(isOn ? Palette.gold : Color.white.opacity(0.14))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(isOn ? 0.0 : 0.12), lineWidth: 1))
+                Capsule().fill(isOn ? Palette.gold : ink.opacity(0.14))
+                    .overlay(Capsule().strokeBorder(ink.opacity(isOn ? 0.0 : 0.12), lineWidth: 1))
                 knob(k)
                     .frame(width: pressed && !reduce ? k + 8 : k, height: k)
                     .padding(3)
@@ -75,6 +76,7 @@ struct BunnyChips<ID: Hashable>: View {
     @Binding var selection: ID
     @Namespace private var ns
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.bunnyInk) private var ink
 
     var body: some View {
         HStack(spacing: 2) {
@@ -82,7 +84,7 @@ struct BunnyChips<ID: Hashable>: View {
                 Button { withAnimation(bunnySpring(reduce)) { selection = o.id } } label: {
                     Text(o.label).font(.system(size: 13, weight: .semibold, design: .rounded))
                         .padding(.horizontal, 12).padding(.vertical, 6)
-                        .foregroundStyle(selection == o.id ? Palette.navy : Color.white.opacity(0.75))
+                        .foregroundStyle(selection == o.id ? Palette.navy : ink.opacity(0.75))
                         .background {
                             if selection == o.id { Capsule().fill(Palette.gold).matchedGeometryEffect(id: "chip", in: ns) }
                         }
@@ -93,7 +95,7 @@ struct BunnyChips<ID: Hashable>: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.white.opacity(0.09)))
+        .background(Capsule().fill(ink.opacity(0.09)))
         .fixedSize()
     }
 }
@@ -103,12 +105,13 @@ struct BunnyButtonStyle: ButtonStyle {
     var destructive = false
     var prominent = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.bunnyInk) private var ink
     func makeBody(configuration: Configuration) -> some View {
         let down = configuration.isPressed
         configuration.label
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .padding(.horizontal, 14).padding(.vertical, 7)
-            .foregroundStyle(prominent ? Palette.navy : destructive ? Color(hex: 0xFF9C94) : Color.white.opacity(0.92))
+            .foregroundStyle(prominent ? Palette.navy : destructive ? Color(hex: 0xFF9C94) : ink.opacity(0.92))
             .background(Capsule().fill(fill(down)))
             .scaleEffect(down ? 0.95 : 1)
             .opacity(enabled ? 1 : 0.4)
@@ -117,7 +120,7 @@ struct BunnyButtonStyle: ButtonStyle {
     private func fill(_ down: Bool) -> Color {
         if prominent { return Palette.gold.opacity(down ? 0.8 : 1) }
         if destructive { return Color(hex: 0xE5584D).opacity(down ? 0.3 : 0.18) }
-        return Color.white.opacity(down ? 0.2 : 0.11)
+        return ink.opacity(down ? 0.2 : 0.11)
     }
 }
 
@@ -130,6 +133,7 @@ struct BunnyField: View {
     var autofocus = false
     var onSubmit: () -> Void = {}
     @FocusState private var focused: Bool
+    @Environment(\.bunnyInk) private var ink
 
     var body: some View {
         TextField(placeholder, text: $text)
@@ -137,7 +141,8 @@ struct BunnyField: View {
             .font(mono ? .system(size: 15, weight: .medium, design: .monospaced) : .system(size: 13, weight: .medium, design: .rounded))
             .multilineTextAlignment(centered ? .center : .leading)
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Capsule().fill(Color.white.opacity(focused ? 0.14 : 0.09)))
+            .foregroundStyle(ink)
+            .background(Capsule().fill(ink.opacity(focused ? 0.14 : 0.09)))
             .overlay(Capsule().strokeBorder(Palette.gold.opacity(focused ? 0.9 : 0), lineWidth: 1.5))
             .focused($focused)
             .animation(.easeOut(duration: 0.15), value: focused)
@@ -151,12 +156,13 @@ struct BunnyIconStyle: ButtonStyle {
     var size: CGFloat = 28
     var prominent = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.bunnyInk) private var ink
     func makeBody(configuration c: Configuration) -> some View {
         c.label
             .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
-            .foregroundStyle(prominent ? Palette.navy : Color.white.opacity(0.92))
+            .foregroundStyle(prominent ? Palette.navy : ink.opacity(0.92))
             .frame(width: size, height: size)
-            .background(Circle().fill(prominent ? Palette.gold.opacity(c.isPressed ? 0.8 : 1) : Color.white.opacity(c.isPressed ? 0.2 : 0.11)))
+            .background(Circle().fill(prominent ? Palette.gold.opacity(c.isPressed ? 0.8 : 1) : ink.opacity(c.isPressed ? 0.2 : 0.11)))
             .contentShape(Circle())
             .scaleEffect(c.isPressed ? 0.9 : 1)
             .opacity(enabled ? 1 : 0.4)
@@ -176,4 +182,9 @@ struct PressStyle: ButtonStyle {
 }
 
 private struct PressedKey: EnvironmentKey { static let defaultValue = false }
-extension EnvironmentValues { var bunnyPressed: Bool { get { self[PressedKey.self] } set { self[PressedKey.self] = newValue } } }
+private struct InkKey: EnvironmentKey { static let defaultValue = Color.white }
+extension EnvironmentValues {
+    var bunnyPressed: Bool { get { self[PressedKey.self] } set { self[PressedKey.self] = newValue } }
+    /// The text/glass colour the bunny controls draw in. White on the suite's navy pages; Bunnweather passes its sky's ink.
+    var bunnyInk: Color { get { self[InkKey.self] } set { self[InkKey.self] = newValue } }
+}

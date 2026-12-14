@@ -1,0 +1,75 @@
+import SwiftUI
+import UserNotifications
+@testable import BunnKit
+
+/// Bunntravel as a downloadable app: everything the core needs from it, behind `SuiteModule`.
+@MainActor final class CommuteModule: SuiteModule {
+    let id = "commute", title = "Bunntravel", symbol = "tram.fill"
+    func root() -> AnyView { AnyView(CommuteRoot()) }
+    func peekRow(_ palette: Palette) -> AnyView? { AnyView(CommutePeekRow(palette: palette)) }
+    func labelMark() -> AnyView? {
+        CommuteMark.needsAttention ? AnyView(Image(systemName: "tram.fill").accessibilityLabel("Your pinned trip has a problem")) : nil
+    }
+    func settingsCard(_ palette: Palette) -> AnyView? { AnyView(CommuteSettingsCard(pal: palette)) }
+    func launch() async { CommuteBackground.plan() }
+    func menuOpened() { CommutePeekRow.opened() }
+    func stop() { CommuteBackground.cancel(); CommuteAlerts.cancelAll() }
+    func handle(url: URL) {}
+    func runTests(_ check: (Bool, String) -> Void) {
+        CommuteTests.run()
+        let today0 = Calendar.current.startOfDay(for: Date())
+        func hr(_ h: Int, _ sym: String) -> WidgetFeed.Hour { .init(time: today0.addingTimeInterval(Double(h) * 3600), temp: 5, symbol: sym, label: "", isDay: true, high: 6, low: 2) }
+        let wet = WidgetFeed(place: "x", fahrenheit: false, updated: today0, verdict: "", hours: [hr(7, "sun.max.fill"), hr(8, "cloud.rain.fill"), hr(11, "sun.max.fill")])
+        check(CommuteAlerts.wetAround(wet, today0.addingTimeInterval(8 * 3600)) && !CommuteAlerts.wetAround(wet, today0.addingTimeInterval(11 * 3600)), "commute: wet walk detected from the feed")
+    }
+}
+
+@_cdecl("bunnModule")
+public func bunnModule() -> UnsafeMutableRawPointer {
+    MainActor.assumeIsolated { Unmanaged.passRetained(CommuteModule() as AnyObject).toOpaque() }
+}
+
+/// The Bunntravel card in Settings.
+struct CommuteSettingsCard: View {
+    var pal: Palette
+    @AppStorage(CommuteSettings.pinnedKey) private var pinnedTrip = ""
+    @AppStorage(CommuteSettings.fromKey) private var hourFrom = 6
+    @AppStorage(CommuteSettings.toKey) private var hourTo = 19
+    @AppStorage(CommuteSettings.weekdaysKey) private var weekdaysOnly = true
+    @AppStorage(CommuteSettings.alwaysKey) private var alwaysOn = false
+    @AppStorage(CommuteSettings.walkKey) private var walkMin = 5
+    @AppStorage(CommuteSettings.leaveKey) private var leaveAlert = false
+    @AppStorage(CommuteSettings.delayKey) private var delayAlert = false
+
+    var body: some View {
+        let model = CommuteModel.shared
+        Card(title: "Bunntravel", symbol: "tram.fill", palette: pal) {
+            SettingsNote(text: "Pin one stop or trip: it gets a row in the menu bar panel, the Bunntravel widget and the alerts below. Departures refresh only while the tab is showing, or in the hours you pick for the pinned item.", palette: pal)
+            SettingsRow(title: "Pinned") {
+                Picker("", selection: $pinnedTrip) {
+                    Text("None").tag("")
+                    ForEach(model.stops) { Text($0.name).tag("stop:\($0.id)") }
+                    ForEach(model.trips) { Text($0.title).tag("trip:\($0.id.uuidString)") }
+                }.labelsHidden().fixedSize()
+            }
+            if !pinnedTrip.isEmpty {
+                BunnyToggle(isOn: $alwaysOn, title: "Follow it all day")
+                if !alwaysOn {
+                    SettingsRow(title: "From") { Stepper("\(hourFrom):00", value: $hourFrom, in: 0...23).fixedSize() }
+                    SettingsRow(title: "Until") { Stepper("\(hourTo):00", value: $hourTo, in: 0...23).fixedSize() }
+                    BunnyToggle(isOn: $weekdaysOnly, title: "Weekdays only")
+                }
+                SettingsRow(title: "Walk to the stop") { Stepper("\(walkMin) min", value: $walkMin, in: 0...30).fixedSize() }
+                BunnyToggle(isOn: $leaveAlert, title: "“Leave now” alert", subtitle: "Sent even if Bunnsuite is closed.")
+                    .onChange(of: leaveAlert) { _, on in if on { CommuteAlerts.askPermission() } }
+                BunnyToggle(isOn: $delayAlert, title: "Delay and cancellation alerts", subtitle: "Checked in the background while Bunnsuite is open.")
+                    .onChange(of: delayAlert) { _, on in if on { CommuteAlerts.askPermission() } }
+            }
+        }
+        .onChange(of: pinnedTrip) { CommuteBackground.plan(); CommuteModel.shared.publish(); Task { await CommuteModel.shared.refreshPinned() } }
+        .onChange(of: hourFrom) { CommuteBackground.plan() }
+        .onChange(of: hourTo) { CommuteBackground.plan() }
+        .onChange(of: weekdaysOnly) { CommuteBackground.plan() }
+        .onChange(of: alwaysOn) { CommuteBackground.plan() }
+    }
+}

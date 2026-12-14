@@ -1,4 +1,5 @@
 import Foundation
+@testable import BunnKit
 
 enum CommuteTests {
     private static func json(_ s: String) -> Any { try! JSONSerialization.jsonObject(with: Data(s.utf8)) }

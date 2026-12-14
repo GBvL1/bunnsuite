@@ -1,4 +1,5 @@
 import SwiftUI
+@testable import BunnKit
 
 private let pal = Palette.make(.night, .clear)
 private let onTime = Color(hex: 0x8FD3A8), slight = Color(hex: 0xE8C468), late = Color(hex: 0xE87A72)
@@ -44,7 +45,7 @@ struct CommuteRoot: View {
     private var header: some View {
         HStack(spacing: 12) {
             BunnyView(wear: [.tuxedo]).frame(width: 28, height: 34)
-            Text(SuiteApp.commute.title).font(.serif(26, .semibold))
+            Text("Bunntravel").font(.serif(26, .semibold))
             Spacer()
             if model.offline {
                 Label("Offline, showing saved", systemImage: "wifi.slash")

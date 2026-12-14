@@ -63,7 +63,7 @@ enum PlannerShare {
     @MainActor static func send(_ e: PlannerEvent, weather: EventWeather?) async throws {
         guard Pairing.code != nil, let jpeg = jpeg(e, weather: weather) else { throw PictureSwapUploadError(message: "Not connected.") }
         let when = e.allDay ? e.start.formatted(date: .abbreviated, time: .omitted) : e.start.formatted(date: .abbreviated, time: .shortened)
-        try await ShareInbox.upload(SharedPhoto(jpeg: jpeg, note: "\(e.title) · \(when)", name: Pairing.myName, sent: .now).pack())
+        try await ShareUpload.send(SharedPhoto(jpeg: jpeg, note: "\(e.title) · \(when)", name: Pairing.myName, sent: .now).pack())
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

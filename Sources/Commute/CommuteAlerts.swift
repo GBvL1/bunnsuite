@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+@testable import BunnKit
 
 /// "Leave now" and delay alerts for the pinned stop or trip. The leave alert is scheduled with the system, so it still
 /// fires if Bunnsuite is quit; the text comes from the last refresh.
@@ -8,6 +9,9 @@ enum CommuteAlerts {
     // The bare .build binary has no bundle, and UNUserNotificationCenter crashes without one.
     private static var center: UNUserNotificationCenter? { Bundle.main.bundleIdentifier == nil ? nil : .current() }
     private static let lastKey = "commute.lastAlert"
+
+    /// The app was removed in the store: nothing more may fire.
+    static func cancelAll() { center?.removePendingNotificationRequests(withIdentifiers: ["commute.leave", "commute.delay"]) }
 
     static func askPermission() { center?.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
 
@@ -61,6 +65,8 @@ enum CommuteAlerts {
 @MainActor
 enum CommuteBackground {
     private static var activity: NSBackgroundActivityScheduler?
+
+    static func cancel() { activity?.invalidate(); activity = nil }
 
     static func plan(now: Date = Date()) {
         activity?.invalidate(); activity = nil
