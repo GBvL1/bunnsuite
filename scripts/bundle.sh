@@ -7,20 +7,41 @@ cd "$(dirname "$0")/.."
 SDK=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1)
 [ -n "$SDK" ] || SDK=$(xcrun --show-sdk-path)
 mkdir -p .build
-# Universal binary so Intel Macs can run it too.
+# Store signing key: made once. The public half is compiled into the app; the private half (scripts/apps.key, never in git) signs the downloadable apps.
+swiftc -O -sdk "$SDK" scripts/sign.swift -o .build/sign
+[ -f scripts/apps.key ] || .build/sign keygen scripts/apps.key scripts/apps.pub
+# The core: everything except the downloadable apps, built as the BunnKit library (a thin executable calls into it).
+CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/PictureSwap/*' | sort)
+printf 'enum StoreKey { static let publicKey = "%s" }\n' "$(cat scripts/apps.pub)" > .build/StoreKey.swift
+# The core build id: any change to the core makes downloaded apps built before it unloadable, and the store fetches matching ones.
+CORE=$(cat $CORE_SRC .build/StoreKey.swift | shasum -a 256 | cut -c1-16)
+printf 'enum CoreBuild { static let id = "%s" }\n' "$CORE" > .build/CoreBuild.swift
+printf '%s' "$CORE" > .build/core-build.txt
 for ARCH in arm64 x86_64; do
+  mkdir -p ".build/mod-$ARCH" ".build/lib-$ARCH"
+  # -enable-testing lets downloaded apps `@testable import BunnKit` instead of everything being public.
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-    $(find Sources -name '*.swift') -o .build/Bunnsuite-$ARCH
+    -module-name BunnKit -emit-library -emit-module -emit-module-path ".build/mod-$ARCH/BunnKit.swiftmodule" -enable-testing \
+    -Xlinker -install_name -Xlinker @rpath/libBunnKit.dylib \
+    $CORE_SRC .build/CoreBuild.swift .build/StoreKey.swift -o ".build/lib-$ARCH/libBunnKit.dylib"
+  swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
+    scripts/main.swift -o .build/Bunnsuite-$ARCH
   # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
     -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift -o .build/BunnsuiteWidget-$ARCH
 done
 lipo -create .build/Bunnsuite-arm64 .build/Bunnsuite-x86_64 -output .build/Bunnsuite
+lipo -create .build/lib-arm64/libBunnKit.dylib .build/lib-x86_64/libBunnKit.dylib -output .build/libBunnKit.dylib   # next to .build/Bunnsuite for dev runs
 lipo -create .build/BunnsuiteWidget-arm64 .build/BunnsuiteWidget-x86_64 -output .build/BunnsuiteWidget
+# Downloadable apps and their signed local catalog (.build/apps).
+SDK="$SDK" VERSION="$VERSION" sh scripts/apps.sh
 APP=Bunnsuite.app/Contents
 rm -rf Bunnsuite.app
 mkdir -p "$APP/MacOS"
 cp .build/Bunnsuite "$APP/MacOS/"
+mkdir -p "$APP/Frameworks"
+cp .build/libBunnKit.dylib "$APP/Frameworks/"
 mkdir -p "$APP/Resources" .build/AppIcon.iconset
 .build/Bunnsuite --icon .build/icon.png
 for s in 16 32 128 256 512; do
@@ -61,5 +82,6 @@ cp .build/BunnsuiteWidget "$WX/MacOS/"
 sed "s/VERSION/$VERSION/g" Widget/Info.plist > "$WX/Info.plist"
 # The extension is signed first, with its sandbox entitlements; then the app around it.
 codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/BunnsuiteWidget.appex"
+codesign --force --sign - "$APP/Frameworks/libBunnKit.dylib"
 codesign --force --sign - Bunnsuite.app
 echo "Built $(pwd)/Bunnsuite.app"

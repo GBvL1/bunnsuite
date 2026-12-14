@@ -1,0 +1,43 @@
+#!/bin/sh
+# Builds the downloadable apps (Sources/Commute, Sources/PictureSwap) against the core that bundle.sh just built,
+# and writes a signed local catalog to .build/apps/ (apps.json + one zip per app). Publishing it is a separate, manual step.
+set -e
+cd "$(dirname "$0")/.."
+VERSION=${VERSION:-0.6}
+SDK=${SDK:?run through scripts/bundle.sh}
+CORE=$(cat .build/core-build.txt)
+OUT=.build/apps
+rm -rf "$OUT"; mkdir -p "$OUT"
+LIST=
+for spec in scripts/store/*.json; do
+  ID=$(python3 -c "import json,sys;print(json.load(open('$spec'))['id'])")
+  DIR=$(python3 -c "import json,sys;print(json.load(open('$spec'))['dir'])")
+  MOD="Bunn$DIR"
+  for ARCH in arm64 x86_64; do
+    swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
+      -module-name "$MOD" -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit \
+      -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
+      -Xlinker -install_name -Xlinker "@rpath/$ID.dylib" \
+      $(find "Sources/$DIR" -name '*.swift') -o ".build/plug-$ID-$ARCH.dylib"
+  done
+  STAGE=".build/stage-$ID"; rm -rf "$STAGE"; mkdir -p "$STAGE"
+  lipo -create ".build/plug-$ID-arm64.dylib" ".build/plug-$ID-x86_64.dylib" -output "$STAGE/module.dylib"
+  codesign --force --sign - "$STAGE/module.dylib"
+  printf '{"id":"%s","version":"%s","coreBuild":"%s"}' "$ID" "$VERSION" "$CORE" > "$STAGE/manifest.json"
+  ZIP="$ID-$VERSION-$CORE.zip"
+  ditto -c -k "$STAGE" "$OUT/$ZIP"
+  SIG=$(.build/sign sign scripts/apps.key "$ID|$VERSION|$CORE|" "$OUT/$ZIP")
+  LIST="$LIST $spec|$ZIP|$SIG"
+done
+python3 - "$VERSION" "$CORE" $LIST <<'PY'
+import json, os, sys
+version, core, *items = sys.argv[1:]
+apps = []
+for it in items:
+    spec, zipname, sig = it.split("|")
+    s = json.load(open(spec))
+    apps.append({"id": s["id"], "title": s["title"], "subtitle": s["subtitle"], "about": s["about"], "symbol": s["symbol"], "tint": s["tint"],
+                 "version": version, "coreBuild": core, "file": zipname, "size": os.path.getsize(".build/apps/" + zipname), "sig": sig})
+json.dump({"apps": apps}, open(".build/apps/apps.json", "w"), indent=1)
+PY
+echo "Apps: $OUT/apps.json"

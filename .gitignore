@@ -5,3 +5,4 @@ Bunnsuite.app/
 .buildr/
 .claude/worktrees/
 scripts/google.env
+scripts/apps.key
