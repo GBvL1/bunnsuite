@@ -13,6 +13,11 @@ import BunnSDK
     func menuOpened() {}
     func stop() {}
     func handle(url: URL) { ClockStore.shared.handle(url) }
+    func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool {
+        guard let id = info["id"] as? String, UUID(uuidString: id) != nil else { return false }
+        ClockStore.shared.noteAction(action, id: id)
+        return true
+    }
     func runTests(_ check: (Bool, String) -> Void) { ClockTests.run() }
 }
 

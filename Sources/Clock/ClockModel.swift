@@ -87,7 +87,6 @@ final class ClockStore {
     @ObservationIgnored private var fire: Foundation.Timer?
     @ObservationIgnored private var rang: Set<UUID> = []
     @ObservationIgnored private var launched = false
-    @ObservationIgnored private let noteDelegate = ClockNoteDelegate()
 
     static let defaultPresets = [Preset(label: "1 min", seconds: 60), Preset(label: "5 min", seconds: 300),
                                  Preset(label: "10 min", seconds: 600), Preset(label: "25 min", seconds: 1500)]
@@ -117,7 +116,7 @@ final class ClockStore {
     func launch() {
         guard !launched else { return }
         launched = true
-        ClockNote.setUp(delegate: noteDelegate)
+        ClockNote.setUp()
         refreshNotifyState()
         for t in timers where t.isFinished(now: Date()) { rang.insert(t.id) }   // finished while closed: the notification rang
         if let f = focus, f.isDue(now: Date()) { endFocusPhase() }
@@ -372,20 +371,6 @@ enum ClockZones {
 
 // MARK: - Notifications (alarms, timers, focus, bedtime)
 
-final class ClockNoteDelegate: NSObject, UNUserNotificationCenterDelegate {
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {
-        let action = response.actionIdentifier, id = response.notification.request.content.userInfo["id"] as? String
-        // A weather notification (tap or "Open forecast"): show that place.
-        if let place = response.notification.request.content.userInfo["place"] as? String, action != UNNotificationDismissActionIdentifier,
-           let url = URL(string: "bunnsuite://weather?place=\(place.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") {
-            Task { @MainActor in NSApp.activate(ignoringOtherApps: true); NSWorkspace.shared.open(url) }
-            done(); return
-        }
-        Task { @MainActor in ClockStore.shared.noteAction(action, id: id) }
-        done()
-    }
-}
-
 enum ClockNote {
     static let plusOne = "bunnclock.plus1", again = "bunnclock.again", category = "bunnclock.timer"
     // The bare .build binary has no bundle, and UNUserNotificationCenter crashes without one.
@@ -403,16 +388,12 @@ enum ClockNote {
         guard let center else { return done(false) }
         center.getNotificationSettings { done($0.authorizationStatus == .denied) }
     }
-    static func setUp(delegate: UNUserNotificationCenterDelegate) {
-        guard let center else { return }
-        center.delegate = delegate
-        center.setNotificationCategories([UNNotificationCategory(identifier: category, actions: [
+    /// The core is the notification delegate and merges every app's categories; Bunnclock's buttons go through `ClockModule.notificationTapped`.
+    @MainActor static func setUp() {
+        guard center != nil else { return }
+        Bunn.host.registerNotificationCategories([UNNotificationCategory(identifier: category, actions: [
             UNNotificationAction(identifier: plusOne, title: "+1 min"),
-            UNNotificationAction(identifier: again, title: "Restart")], intentIdentifiers: []),
-            // shortcut: Bunnclock is the app's one notification delegate, so it also routes Bunnweather's (same ids as Nudge);
-            // move the delegate into the core when Weather becomes a standard app (0.10).
-            UNNotificationCategory(identifier: "bunnweather.forecast", actions: [
-                UNNotificationAction(identifier: "bunnweather.open", title: "Open forecast", options: [.foreground])], intentIdentifiers: [])])
+            UNNotificationAction(identifier: again, title: "Restart")], intentIdentifiers: [])])
     }
     private static func ask() {
         guard let center, !asked else { return }

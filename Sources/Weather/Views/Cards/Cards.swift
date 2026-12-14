@@ -186,7 +186,7 @@ struct DailyCard: View {
                 }
             }
         }
-        .onAppear { if Snapshot.wantsDay && f.daily.count > 2 { detail = f.daily[2] } }
+        .onAppear { if (ProcessInfo.processInfo.environment["BUNN_DAY"] != nil) && f.daily.count > 2 { detail = f.daily[2] } }
     }
 
     private func row(_ d: AvgDay, lo: Double, span: Double) -> some View {
@@ -291,7 +291,7 @@ struct DayDetail: View {
         .onKeyPress(.leftArrow) { step(-1); return .handled }
         .onKeyPress(.rightArrow) { step(1); return .handled }
         .animation(.easeInOut(duration: 0.2), value: day.date)
-        .onAppear { if Snapshot.wantsDay { hovered = day.date.addingTimeInterval(14 * 3600) } }  // design check only
+        .onAppear { if (ProcessInfo.processInfo.environment["BUNN_DAY"] != nil) { hovered = day.date.addingTimeInterval(14 * 3600) } }  // design check only
     }
 
     private func header(_ p: Palette) -> some View {

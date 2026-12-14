@@ -6,6 +6,7 @@ import ImageIO
 import Swift
 import SwiftUI
 import UniformTypeIdentifiers
+import UserNotifications
 import _Concurrency
 import _StringProcessing
 import _SwiftConcurrencyShims
@@ -18,6 +19,13 @@ public struct BunnPlace : Swift::Equatable, Swift::Sendable {
   public init(id: Swift::String, name: Swift::String, lat: Swift::Double, lon: Swift::Double)
   public init(id: Swift::String, name: Swift::String, lat: Swift::Double, lon: Swift::Double, timezone: Swift::String?)
   public static func == (a: BunnSDK::BunnPlace, b: BunnSDK::BunnPlace) -> Swift::Bool
+}
+public struct BunnAppInfo : Swift::Equatable, Swift::Sendable, Swift::Identifiable {
+  public var id: Swift::String
+  public var title: Swift::String
+  public init(id: Swift::String, title: Swift::String)
+  public static func == (a: BunnSDK::BunnAppInfo, b: BunnSDK::BunnAppInfo) -> Swift::Bool
+  public typealias ID = Swift::String
 }
 public struct BunnDayWeather : Swift::Equatable, Swift::Sendable {
   public var symbol: Swift::String
@@ -43,6 +51,8 @@ public struct BunnWeatherPoint : Swift::Equatable, Swift::Sendable {
   @_Concurrency::MainActor func weather(lat: Swift::Double, lon: Swift::Double, at: Foundation::Date) async -> BunnSDK::BunnWeatherPoint?
   @_Concurrency::MainActor func isInstalled(_ id: Swift::String) -> Swift::Bool
   @_Concurrency::MainActor func calendarChanged()
+  @_Concurrency::MainActor var appList: [BunnSDK::BunnAppInfo] { get }
+  @_Concurrency::MainActor func registerNotificationCategories(_ categories: Swift::Set<UserNotifications::UNNotificationCategory>)
 }
 extension BunnSDK::SuiteHost {
   @_Concurrency::MainActor public var currentPlace: BunnSDK::BunnPlace? {
@@ -55,6 +65,21 @@ extension BunnSDK::SuiteHost {
   @_Concurrency::MainActor public func weather(lat: Swift::Double, lon: Swift::Double, at: Foundation::Date) async -> BunnSDK::BunnWeatherPoint?
   @_Concurrency::MainActor public func isInstalled(_ id: Swift::String) -> Swift::Bool
   @_Concurrency::MainActor public func calendarChanged()
+  @_Concurrency::MainActor public var appList: [BunnSDK::BunnAppInfo] {
+    get
+  }
+  @_Concurrency::MainActor public func registerNotificationCategories(_ categories: Swift::Set<UserNotifications::UNNotificationCategory>)
+}
+@_Concurrency::MainActor public protocol PlacesService : AnyObject {
+  @_Concurrency::MainActor var here: BunnSDK::BunnPlace? { get }
+  @_Concurrency::MainActor var currentPlace: BunnSDK::BunnPlace? { get }
+  @_Concurrency::MainActor var placeZones: [Swift::String] { get }
+  @_Concurrency::MainActor func dayWeather(on day: Foundation::Date) -> BunnSDK::BunnDayWeather?
+  @_Concurrency::MainActor func weather(lat: Swift::Double, lon: Swift::Double, at: Foundation::Date) async -> BunnSDK::BunnWeatherPoint?
+  @_Concurrency::MainActor var walkWear: [BunnSDK::BunnyAccessory] { get }
+  @_Concurrency::MainActor func refresh()
+  @_Concurrency::MainActor func select(index: Swift::Int)
+  @_Concurrency::MainActor func rescheduleBriefing()
 }
 @_Concurrency::MainActor public protocol TimerService : AnyObject {
   @_Concurrency::MainActor func addTimer(_ seconds: Foundation::TimeInterval, label: Swift::String)
@@ -69,6 +94,7 @@ public enum Bunn {
   public static let sdkVersion: Swift::String
   public static let appKey: Swift::String
   @_Concurrency::MainActor public static var host: (any BunnSDK::SuiteHost)!
+  @_Concurrency::MainActor public static var places: (any BunnSDK::PlacesService)?
   @_Concurrency::MainActor public static var timers: (any BunnSDK::TimerService)?
   @_Concurrency::MainActor public static var calendar: (any BunnSDK::CalendarService)?
   nonisolated(unsafe) public static var check: (_ ok: Swift::Bool, _ what: Swift::String) -> Swift::Void
@@ -249,6 +275,7 @@ public enum HTTP {
   public static func data(_ url: Foundation::URL) async throws -> Foundation::Data
   public static let iso: Foundation::ISO8601DateFormatter
 }
+public let bunnMenuGlyph: AppKit::NSImage
 @_Concurrency::MainActor @preconcurrency public struct SettingsNote : SwiftUICore::View {
   @_Concurrency::MainActor @preconcurrency public var text: Swift::String
   @_Concurrency::MainActor @preconcurrency public var palette: BunnSDK::Palette
@@ -303,6 +330,26 @@ extension SwiftUICore::Font {
   @_Concurrency::MainActor func stop()
   @_Concurrency::MainActor func handle(url: Foundation::URL)
   @_Concurrency::MainActor func runTests(_ check: (Swift::Bool, Swift::String) -> Swift::Void)
+  @_Concurrency::MainActor func menuLabel() -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor func menuPanel(_ extras: BunnSDK::MenuExtras) -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor func settingsFooter(_ palette: BunnSDK::Palette) -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor var followsSystemAppearance: Swift::Bool { get }
+  @_Concurrency::MainActor func notificationTapped(_ info: [Swift::AnyHashable : Any], action: Swift::String) -> Swift::Bool
+}
+extension BunnSDK::SuiteModule {
+  @_Concurrency::MainActor public func menuLabel() -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor public func menuPanel(_ extras: BunnSDK::MenuExtras) -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor public func settingsFooter(_ palette: BunnSDK::Palette) -> SwiftUICore::AnyView?
+  @_Concurrency::MainActor public var followsSystemAppearance: Swift::Bool {
+    get
+  }
+  @_Concurrency::MainActor public func notificationTapped(_ info: [Swift::AnyHashable : Any], action: Swift::String) -> Swift::Bool
+}
+public struct MenuExtras {
+  public var peek: @_Concurrency::MainActor (_ app: Swift::String, _ palette: BunnSDK::Palette) -> SwiftUICore::AnyView
+  public var others: @_Concurrency::MainActor (_ except: Swift::String, _ palette: BunnSDK::Palette) -> SwiftUICore::AnyView
+  public var footer: @_Concurrency::MainActor (_ palette: BunnSDK::Palette, _ note: Swift::String?) -> SwiftUICore::AnyView
+  public init(peek: @escaping @_Concurrency::MainActor (Swift::String, BunnSDK::Palette) -> SwiftUICore::AnyView, others: @escaping @_Concurrency::MainActor (Swift::String, BunnSDK::Palette) -> SwiftUICore::AnyView, footer: @escaping @_Concurrency::MainActor (BunnSDK::Palette, Swift::String?) -> SwiftUICore::AnyView)
 }
 @_Concurrency::MainActor final public class SuiteVisibility {
   @_Concurrency::MainActor final public var visible: Swift::Bool {

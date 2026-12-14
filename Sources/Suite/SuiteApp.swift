@@ -2,37 +2,17 @@ import SwiftUI
 import AppKit
 import BunnSDK
 
-/// The app still compiled into Bunnsuite (until Weather becomes a standard app). Everything else is a `SuiteModule` (see Modules.swift).
-enum SuiteApp: String, CaseIterable, Identifiable {
-    case weather
-    var id: String { rawValue }
-    static let key = Bunn.appKey
-
-    var title: String {
-        switch self {
-        case .weather: "Bunnweather"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .weather: "cloud.sun.fill"
-        }
-    }
-    /// `bunnsuite://clock` -> .clock (host compared case-insensitively).
-    static func from(url: URL) -> SuiteApp? {
-        Suite.host(url).flatMap { h in allCases.first { $0.rawValue.lowercased() == h } }
-    }
-}
-
-/// Rail ids, titles and links for built-in and downloaded apps alike.
+/// Rail ids, titles and links for every app: the standard ones that ship inside Bunnsuite (Bunnweather, Bunnplanner, Bunnclock)
+/// and the downloaded ones. All of them are `SuiteModule`s (see Modules.swift).
 enum Suite {
     static let storeID = "store"
-    /// Weather, then the standard apps that loaded: what every Bunnsuite has.
-    @MainActor static var builtIn: [String] { SuiteApp.allCases.map(\.rawValue) + ModuleRegistry.shared.standard.filter { ModuleRegistry.shared.module($0) != nil } }
-    /// Built-ins, then installed downloads.
+    static let key = Bunn.appKey
+    /// The standard apps that loaded: what every Bunnsuite has.
+    @MainActor static var builtIn: [String] { ModuleRegistry.shared.standard.filter { ModuleRegistry.shared.module($0) != nil } }
+    /// Standard apps, then installed downloads.
     @MainActor static var available: [String] { builtIn + ModuleRegistry.shared.downloaded.filter { !ModuleRegistry.shared.isStandard($0) && ModuleRegistry.shared.module($0) != nil } }
-    @MainActor static func title(_ id: String) -> String { SuiteApp(rawValue: id)?.title ?? ModuleRegistry.shared.module(id)?.title ?? id }
-    @MainActor static func symbol(_ id: String) -> String { SuiteApp(rawValue: id)?.symbol ?? ModuleRegistry.shared.module(id)?.symbol ?? "app" }
+    @MainActor static func title(_ id: String) -> String { ModuleRegistry.shared.module(id)?.title ?? id }
+    @MainActor static func symbol(_ id: String) -> String { ModuleRegistry.shared.module(id)?.symbol ?? "app" }
     /// The lowercased host of a `bunnsuite://` link, nil for any other URL.
     static func host(_ url: URL) -> String? { url.scheme == "bunnsuite" ? url.host?.lowercased() : nil }
 }
@@ -163,19 +143,18 @@ struct SuiteRail: View {
 struct SuiteRoot: View {
     // BUNN_APP=clock (or settings, store) picks the page for preview screenshots.
     private static let preview = ProcessInfo.processInfo.environment["BUNN_APP"]
-    @AppStorage(SuiteApp.key) private var raw = SuiteRoot.preview.flatMap { ["settings", "store"].contains($0) ? nil : $0 } ?? SuiteApp.weather.rawValue
+    @AppStorage(Suite.key) private var raw = SuiteRoot.preview.flatMap { ["settings", "store"].contains($0) ? nil : $0 } ?? "weather"
     @State private var overlay: SuiteOverlay? = SuiteRoot.preview == "settings" ? .settings : SuiteRoot.preview == "store" ? .store : nil
     @State private var visibility = SuiteVisibility()
     @State private var upgrade = UpgradeNote()
     @State private var store = AppStore.shared
     @State private var registry = ModuleRegistry.shared
     @AppStorage(AppStore.chosenKey) private var chosen = SuiteRoot.preview != nil   // first-run chooser; never in preview shots
-    @Environment(PlacesStore.self) private var places
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // An app that was removed (or fails to load) falls back to the weather page.
-        let id = Suite.available.contains(raw) ? raw : SuiteApp.weather.rawValue
+        let id = Suite.available.contains(raw) ? raw : (Suite.available.first ?? "weather")
         HStack(spacing: 0) {
             SuiteRail(selected: Binding(get: { id }, set: { raw = $0 }), overlay: $overlay, updates: !store.updates.isEmpty || store.needsRestart)
             ZStack {
@@ -183,10 +162,7 @@ struct SuiteRoot: View {
                 case .settings: SettingsPage().transition(.opacity)
                 case .store: StorePage().transition(.opacity)
                 case nil:
-                    Group {
-                        if id == SuiteApp.weather.rawValue { WeatherRoot() }
-                        else if let m = registry.module(id) { m.root() }
-                    }
+                    Group { if let m = registry.module(id) { m.root() } }
                     .id(id).transition(.opacity)
                 }
             }
@@ -207,17 +183,14 @@ struct SuiteRoot: View {
         }
         .ignoresSafeArea()
         .background(Color(hex: 0x17213A))
-        .preferredColorScheme(id == SuiteApp.weather.rawValue && overlay == nil ? nil : .dark)
+        .preferredColorScheme(registry.module(id)?.followsSystemAppearance == true && overlay == nil ? nil : .dark)
     }
 
     /// `bunnsuite://<app>`: a built-in or installed app opens; any other name is a downloadable one (a widget tap), so the store opens on it.
     private func open(_ url: URL) {
         guard let host = Suite.host(url) else { return }
         if host == Suite.storeID { overlay = .store; return }
-        if let app = SuiteApp.from(url: url) {
-            raw = app.rawValue; overlay = nil
-            if app == .weather, let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "place" })?.value, places.places.contains(where: { $0.id == id }) { places.selectedID = id }
-        } else if let m = registry.modules.first(where: { $0.id.lowercased() == host }) {
+        if let m = registry.modules.first(where: { $0.id.lowercased() == host }) {
             raw = m.id; overlay = nil; m.handle(url: url)
         } else {
             store.focus = host; overlay = .store

@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// An app the store downloads (Bunntravel, Bunnshare, later ones). Its dylib exports `bunnModule`,
 /// a C function returning a retained instance of a class that conforms to this.
@@ -22,4 +23,39 @@ import SwiftUI
     func stop()
     func handle(url: URL)
     func runTests(_ check: (Bool, String) -> Void)
+
+    // Since 1.2. All have default implementations.
+    /// The menu bar label. Only one app draws it (Bunnweather); the core adds every app's `labelMark` after it.
+    func menuLabel() -> AnyView?
+    /// The whole menu bar pop-up, for the app that owns its look (Bunnweather's sky). The core supplies the rows of the
+    /// other apps and the footer through `extras`; an app that returns nil leaves the pop-up to the core.
+    func menuPanel(_ extras: MenuExtras) -> AnyView?
+    /// Shown full width under the Settings cards, nil for none.
+    func settingsFooter(_ palette: Palette) -> AnyView?
+    /// True when the app's page follows the system light/dark setting (Bunnweather's sky); others are dark.
+    var followsSystemAppearance: Bool { get }
+    /// A notification was tapped or one of its buttons pressed. Return true when this app handled it.
+    func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool
+}
+
+public extension SuiteModule {
+    func menuLabel() -> AnyView? { nil }
+    func menuPanel(_ extras: MenuExtras) -> AnyView? { nil }
+    func settingsFooter(_ palette: Palette) -> AnyView? { nil }
+    var followsSystemAppearance: Bool { false }
+    func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool { false }
+}
+
+/// What the core hands an app that draws the whole menu bar pop-up. Since 1.2.
+public struct MenuExtras {
+    /// The peek row of one app (empty when it has nothing to say).
+    public var peek: @MainActor (_ app: String, _ palette: Palette) -> AnyView
+    /// The peek rows of every app except `app` (the one that has the top of the pop-up).
+    public var others: @MainActor (_ except: String, _ palette: Palette) -> AnyView
+    /// "Open Bunnsuite", an optional note such as "Updated 14:02", and "Quit".
+    public var footer: @MainActor (_ palette: Palette, _ note: String?) -> AnyView
+    public init(peek: @escaping @MainActor (String, Palette) -> AnyView, others: @escaping @MainActor (String, Palette) -> AnyView,
+                footer: @escaping @MainActor (Palette, String?) -> AnyView) {
+        self.peek = peek; self.others = others; self.footer = footer
+    }
 }
