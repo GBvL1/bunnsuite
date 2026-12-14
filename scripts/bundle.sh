@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Bunnsuite.app in the project folder.
 set -e
-VERSION=0.9
+VERSION=1.0
 cd "$(dirname "$0")/.."
 # Plain swiftc (no SwiftPM/Xcode needed). The 27 SDK needs Xcode's SwiftUI macro plugin, so prefer 26.x if present.
 SDK=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null | sort -V | tail -1)
@@ -10,11 +10,12 @@ mkdir -p .build
 # Store signing key: made once. The public half is compiled into the app; the private half (scripts/apps.key, never in git) signs the downloadable apps.
 swiftc -O -sdk "$SDK" scripts/sign.swift -o .build/sign
 [ -f scripts/apps.key ] || .build/sign keygen scripts/apps.key scripts/apps.pub
+sh scripts/sparkle.sh
 # Three layers. BunnSDK (Sources/SDK + the shared feed files) is the stable library downloaded apps link to; it is built with
 # library evolution, so apps built against SDK 1.x keep loading after any core or SDK 1.y update (docs/sdk.md).
 # BunnKit is the core (everything else except the downloadable apps); the executable just starts it.
 SDK_SRC="$(find Sources/SDK -name '*.swift' | sort) Sources/Shared/TravelFeed.swift Sources/Shared/WidgetFeed.swift Sources/Shared/PictureSwapCore.swift Sources/Shared/ShareUpload.swift"
-CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/PictureSwap/*' -not -path 'Sources/Clock/*' -not -path 'Sources/Planner/*' -not -path 'Sources/SDK/*' \
+CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/PictureSwap/*' -not -path 'Sources/Clock/*' -not -path 'Sources/Planner/*' -not -path 'Sources/Weather/*' -not -path 'Sources/SDK/*' \
   -not -name TravelFeed.swift -not -name WidgetFeed.swift -not -name PictureSwapCore.swift -not -name ShareUpload.swift | sort)
 printf 'enum StoreKey { static let publicKey = "%s" }\n' "$(cat scripts/apps.pub)" > .build/StoreKey.swift
 SDKV=$(sed -n 's/.*sdkVersion = "\(.*\)".*/\1/p' Sources/SDK/Bunn.swift)
@@ -27,12 +28,12 @@ for ARCH in arm64 x86_64; do
     -Xlinker -install_name -Xlinker @rpath/libBunnSDK.dylib \
     $SDK_SRC -o ".build/lib-$ARCH/libBunnSDK.dylib"
   swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-    -module-name BunnKit -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnSDK \
+    -module-name BunnKit -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnSDK -F .build/sparkle -framework Sparkle \
     -Xlinker -rpath -Xlinker @loader_path \
     -Xlinker -install_name -Xlinker @rpath/libBunnKit.dylib \
     -emit-module -emit-module-path ".build/mod-$ARCH/BunnKit.swiftmodule" \
     $CORE_SRC .build/StoreKey.swift -o ".build/lib-$ARCH/libBunnKit.dylib"
-  swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit -lBunnSDK \
+  swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit -lBunnSDK -F .build/sparkle \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
     scripts/main.swift -o .build/Bunnsuite-$ARCH
   # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
@@ -51,6 +52,7 @@ mkdir -p "$APP/MacOS"
 cp .build/Bunnsuite "$APP/MacOS/"
 mkdir -p "$APP/Frameworks"
 cp .build/libBunnKit.dylib .build/libBunnSDK.dylib "$APP/Frameworks/"
+ditto .build/sparkle/Sparkle.framework "$APP/Frameworks/Sparkle.framework"
 mkdir -p "$APP/Resources" .build/AppIcon.iconset
 .build/Bunnsuite --icon .build/icon.png
 for s in 16 32 128 256 512; do
@@ -85,6 +87,9 @@ cat > "$APP/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>GoogleClientID</key><string>${GOOGLE_CLIENT_ID:-}</string>
   <key>GoogleClientSecret</key><string>${GOOGLE_CLIENT_SECRET:-}</string>
+  <key>SUFeedURL</key><string>https://gbvl1.github.io/bunnsuite/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>$(cat scripts/apps.pub)</string>
+  <key>SUEnableAutomaticChecks</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
   <key>NSRemindersFullAccessUsageDescription</key><string>Shows the reminders due today next to your day.</string>
@@ -99,6 +104,7 @@ cp .build/BunnsuiteWidget "$WX/MacOS/"
 sed "s/VERSION/$VERSION/g" Widget/Info.plist > "$WX/Info.plist"
 # The extension is signed first, with its sandbox entitlements; then the app around it.
 codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/BunnsuiteWidget.appex"
+codesign --force --deep --sign - "$APP/Frameworks/Sparkle.framework"
 codesign --force --sign - "$APP/Frameworks/libBunnSDK.dylib"
 codesign --force --sign - "$APP/Frameworks/libBunnKit.dylib"
 codesign --force --sign - Bunnsuite.app

@@ -17,27 +17,18 @@ enum Entry {
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }
-        if let i = args.firstIndex(of: "--skylines"), i + 1 < args.count {
-            MainActor.assumeIsolated { SkylineSheet.render(to: args[i + 1]) }; return
-        }
-        if args.contains("--live") {
-            Task { await SelfTest.live(); exit(0) }
-            dispatchMain()
-        }
         BunnsuiteApp.main()
     }
 }
 
 struct BunnsuiteApp: App {
-    @State private var store: PlacesStore
-
     init() {
         // Lets `swift run` behave like a real app (dock icon, focus).
         NSApplication.shared.setActivationPolicy(.regular)
-        let places = PlacesStore()
-        _store = State(initialValue: places)
         MainActor.assumeIsolated {
-            Bunn.host = CoreHost(places: places)   // before any app loads
+            Bunn.host = CoreHost()                 // before any app loads
+            NoteRouter.shared.install()
+            _ = CoreUpdater.shared                 // starts Sparkle's daily check
             ModuleRegistry.shared.loadInstalled()  // standard and downloaded apps, before the window and the menu bar ask for them
         }
     }
@@ -45,29 +36,29 @@ struct BunnsuiteApp: App {
     var body: some Scene {
         Window("Bunnsuite", id: "main") {
             SuiteRoot()
-                .environment(store)
                 .frame(minWidth: 940, minHeight: 660)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 820)
         .commands {
+            CommandGroup(after: .appInfo) { Button("Check for Updates…") { CoreUpdater.shared.check() } }
             CommandGroup(after: .toolbar) {
-                Button("Refresh Weather") { Task { await store.refreshSelected() } }
+                Button("Refresh Weather") { Bunn.places?.refresh() }
                     .keyboardShortcut("r")
                 // ⌘1–⌘9 jump to the nth place.
                 ForEach(0..<9, id: \.self) { i in
-                    Button("Place \(i + 1)") { if store.places.indices.contains(i) { store.selectedID = store.places[i].id } }
+                    Button("Place \(i + 1)") { Bunn.places?.select(index: i) }
                         .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
                 }
             }
         }
 
-        Settings { SettingsPage().environment(store).frame(width: 640, height: 700).preferredColorScheme(.dark) }
+        Settings { SettingsPage().frame(width: 640, height: 700).preferredColorScheme(.dark) }
 
         MenuBarExtra {
-            MenuForecast().environment(store)
+            MenuPanel()
         } label: {
-            MenuLabel().environment(store)
+            MenuLabel()
         }
         .menuBarExtraStyle(.window)
     }

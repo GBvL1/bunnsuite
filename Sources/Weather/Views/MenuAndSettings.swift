@@ -1,20 +1,7 @@
 import SwiftUI
 import BunnSDK
 
-/// A bunny head as a template image, so macOS tints it for light and dark menu bars.
-private let menuGlyph: NSImage = {
-    let img = NSImage(size: NSSize(width: 16, height: 17), flipped: true) { _ in
-        NSColor.black.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 3.4, y: 0, width: 3.8, height: 10)).fill()
-        NSBezierPath(ovalIn: NSRect(x: 8.8, y: 0, width: 3.8, height: 10)).fill()
-        NSBezierPath(ovalIn: NSRect(x: 2, y: 6.5, width: 12, height: 10)).fill()
-        return true
-    }
-    img.isTemplate = true
-    return img
-}()
-
-struct MenuLabel: View {
+struct WeatherMenuLabel: View {
     @Environment(PlacesStore.self) private var store
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage("clockLabelMark") private var clockMark = false   // Bunnclock's Settings switch
@@ -27,7 +14,7 @@ struct MenuLabel: View {
             if symbolIcon, let f, let r = result {
                 Image(systemName: f.current.condition.symbol(isDay: isDaylight(f.current.time, f, r.timezone)))
             } else {
-                Image(nsImage: menuGlyph)
+                Image(nsImage: bunnMenuGlyph)
             }
             // The timer minutes go in the same Text: the label is flattened to a picture and plain text is what always survives.
             Text((f.map { deg($0.current.temp.mean) } ?? "–") + ((clockMark ? Bunn.timers?.labelMinutes : nil).map { " · \($0 >= 60 ? "\($0 / 60)h" : "\($0)m")" } ?? ""))
@@ -38,17 +25,14 @@ struct MenuLabel: View {
             if let w = result?.warnings.map(\.level).max(), w >= .yellow {
                 Image(systemName: w >= .orange ? "exclamationmark.triangle.fill" : "exclamationmark.triangle").accessibilityLabel(w.label)
             }
-            ForEach(ModuleRegistry.shared.modules, id: \.id) { $0.labelMark() }
         }
         .id(tempUnit)
-        .task { AppStore.shared.scheduleAutoUpdates()
-            if !ModuleRegistry.shared.broken.isEmpty { AppStore.shared.refreshIfStale() } }   // an installed app needs the build for this core   // at launch: keeps the widget feed fresh, never prompts
     }
 }
 
-struct MenuForecast: View {
+struct WeatherMenuPanel: View {
+    var extras: MenuExtras
     @Environment(PlacesStore.self) private var store
-    @Environment(\.openWindow) private var openWindow
     @AppStorage(Units.tempKey) private var tempUnit = Units.defaultTemp
     @AppStorage("menuPlace") private var menuPlaceID = ""
     @AppStorage("menuMore") private var more = false
@@ -58,9 +42,9 @@ struct MenuForecast: View {
         let place = store.places.first { $0.id == menuPlaceID } ?? store.here ?? store.selected
         let r = place.flatMap { store.weather[$0.id] }
         let mood = Mood.of(r), p = mood.palette
-        let compact = first != SuiteApp.weather.rawValue
+        let compact = first != "weather"
         VStack(alignment: .leading, spacing: 12) {
-            if compact { peek(first, p) }
+            if compact { extras.peek(first, p) }
             if let place, let r {
                 let f = r.forecast
                 let outfit = Outfit.of(f, tz: r.timezone), sure = Confidence.of(f)
@@ -149,17 +133,8 @@ struct MenuForecast: View {
                 Text("Turn on Location for Bunnsuite to see where you are.")
                     .font(.caption).foregroundStyle(p.inkSoft)
             }
-            ForEach(Suite.available.filter { $0 != first }, id: \.self) { peek($0, p) }
-            Hairline(color: p.ink)
-            HStack {
-                Button("Open Bunnsuite") {
-                    openWindow(id: "main")
-                    NSApp.activate(ignoringOtherApps: true)
-                }.buttonStyle(BunnyButtonStyle(prominent: true))
-                Spacer()
-                if let r { Text("Updated \(clock(r.fetched, .current))").font(.caption2).foregroundStyle(p.inkSoft); Spacer() }
-                Button("Quit") { NSApp.terminate(nil) }.buttonStyle(BunnyButtonStyle())
-            }
+            extras.others(first, p)
+            extras.footer(p, r.map { "Updated \(clock($0.fetched, .current))" })
         }
         .foregroundStyle(p.ink)
         .environment(\.bunnyInk, p.ink)
@@ -168,15 +143,6 @@ struct MenuForecast: View {
         .frame(width: 300)
         .background { if r != nil { Sky(mood: mood) } }
         .environment(\.colorScheme, p.isLight ? .light : .dark)
-        .onAppear {
-            store.followLocation(); Task { await store.refreshStale() }
-            ModuleRegistry.shared.modules.forEach { $0.menuOpened() }
-        }
-    }
-
-    /// A peek row draws nothing when its app has nothing to say, so only relevant ones take room.
-    @ViewBuilder private func peek(_ app: String, _ p: Palette) -> some View {
-        if let v = ModuleRegistry.shared.module(app)?.peekRow(p) { v }
     }
 
     private func cal(_ tz: TimeZone) -> Calendar { var c = Calendar.current; c.timeZone = tz; return c }

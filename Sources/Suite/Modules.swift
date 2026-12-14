@@ -56,7 +56,7 @@ enum ModuleLoader {
     }
 }
 
-/// Installed and loaded apps: standard ones (shipped inside Bunnsuite, never removed) and downloaded ones. Weather is still built in.
+/// Installed and loaded apps: standard ones (Weather, Planner, Clock: shipped inside Bunnsuite, never removed) and downloaded ones.
 @MainActor @Observable
 final class ModuleRegistry {
     static let shared = ModuleRegistry()
@@ -75,7 +75,7 @@ final class ModuleRegistry {
         return Bundle.main.executableURL!.deletingLastPathComponent().appending(path: "standard")
     }
     nonisolated static func bundled(_ id: String) -> URL { bundledDir.appending(path: id) }
-    private static let order = ["planner", "clock"]
+    private static let order = ["weather", "planner", "clock"]
 
     /// Standard apps found in the bundle, in rail order.
     let standard: [String] = ((try? FileManager.default.contentsOfDirectory(atPath: ModuleRegistry.bundledDir.path)) ?? [])

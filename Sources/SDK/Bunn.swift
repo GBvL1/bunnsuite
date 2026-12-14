@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// A place, as apps see it (the core's own `Place` has more).
 public struct BunnPlace: Equatable, Sendable {
@@ -12,6 +13,13 @@ public struct BunnPlace: Equatable, Sendable {
     public init(id: String, name: String, lat: Double, lon: Double, timezone: String?) {
         self.id = id; self.name = name; self.lat = lat; self.lon = lon; self.timezone = timezone
     }
+}
+
+/// An installed app, for pickers in other apps' settings. Since 1.2.
+public struct BunnAppInfo: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public init(id: String, title: String) { self.id = id; self.title = title }
 }
 
 /// A day of the forecast for the user's place. Since 1.1.
@@ -54,6 +62,10 @@ public struct BunnWeatherPoint: Equatable, Sendable {
     func isInstalled(_ id: String) -> Bool
     /// Bunnplanner's events changed: the morning briefing, which lists them, is planned again.
     func calendarChanged()
+    /// The apps that are installed and loaded, in rail order. Since 1.2.
+    var appList: [BunnAppInfo] { get }
+    /// Adds notification categories (macOS keeps one set, so the core merges every app's). Since 1.2.
+    func registerNotificationCategories(_ categories: Set<UNNotificationCategory>)
 }
 
 public extension SuiteHost {
@@ -63,6 +75,24 @@ public extension SuiteHost {
     func weather(lat: Double, lon: Double, at: Date) async -> BunnWeatherPoint? { nil }
     func isInstalled(_ id: String) -> Bool { false }
     func calendarChanged() {}
+    var appList: [BunnAppInfo] { [] }
+    func registerNotificationCategories(_ categories: Set<UNNotificationCategory>) {}
+}
+
+/// Offered by Bunnweather once it loads (`Bunn.places`). The core's `SuiteHost` place and forecast calls forward to it. Since 1.2.
+@MainActor public protocol PlacesService: AnyObject {
+    var here: BunnPlace? { get }
+    var currentPlace: BunnPlace? { get }
+    var placeZones: [String] { get }
+    func dayWeather(on day: Date) -> BunnDayWeather?
+    func weather(lat: Double, lon: Double, at: Date) async -> BunnWeatherPoint?
+    var walkWear: [BunnyAccessory] { get }
+    /// ⌘R: fetch the selected place again.
+    func refresh()
+    /// ⌘1 to ⌘9: show the nth saved place. Out of range does nothing.
+    func select(index: Int)
+    /// Bunnplanner's events changed: plan the morning briefing again.
+    func rescheduleBriefing()
 }
 
 /// Offered by Bunnclock once it loads (`Bunn.timers`). Since 1.1.
@@ -84,11 +114,12 @@ public extension SuiteHost {
 
 public enum Bunn {
     /// "major.minor". Same major and an app minor not above this = the app loads. See docs/sdk.md.
-    public static let sdkVersion = "1.1"
+    public static let sdkVersion = "1.2"
     /// `@AppStorage` key of the app selected in the rail.
     public static let appKey = "suiteApp"
     @MainActor public static var host: (any SuiteHost)!
     /// Set by the app that provides them; nil while it is missing or not loaded yet. Since 1.1.
+    @MainActor public static var places: (any PlacesService)?
     @MainActor public static var timers: (any TimerService)?
     @MainActor public static var calendar: (any CalendarService)?
     /// Self-test assert; the core points it at its own. Defaults to exiting on failure.
