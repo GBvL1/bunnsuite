@@ -7,6 +7,7 @@ struct SettingsPage: View {
     private let pal = Palette.make(.night, .clear)
     @State private var registry = ModuleRegistry.shared
     @AppStorage(AppStore.autoKey) private var autoUpdate = true
+    @State private var coreAuto = CoreUpdater.shared.automatic
     @State private var confirmUninstall = false
 
     var body: some View {
@@ -38,6 +39,9 @@ struct SettingsPage: View {
         Card(title: "General", symbol: "gearshape", palette: pal) {
             BunnyToggle(isOn: $autoUpdate, title: "Update apps automatically", subtitle: "Checks once a day and installs new versions of your apps in the background. They take effect the next time Bunnsuite opens.")
                 .onChange(of: autoUpdate) { AppStore.shared.scheduleAutoUpdates() }
+            BunnyToggle(isOn: $coreAuto, title: "Keep Bunnsuite up to date", subtitle: "Checks once a day for a new Bunnsuite and asks before installing it.")
+                .onChange(of: coreAuto) { CoreUpdater.shared.automatic = coreAuto }
+            Button("Check for updates now") { CoreUpdater.shared.check() }.buttonStyle(BunnyButtonStyle())
             note("Removes Bunnsuite, its widgets and its data. Everything goes to the Trash.")
             Button("Uninstall Bunnsuite…") { confirmUninstall = true }.buttonStyle(BunnyButtonStyle(destructive: true))
         }

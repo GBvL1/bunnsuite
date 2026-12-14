@@ -28,6 +28,7 @@ struct BunnsuiteApp: App {
         MainActor.assumeIsolated {
             Bunn.host = CoreHost()                 // before any app loads
             NoteRouter.shared.install()
+            _ = CoreUpdater.shared                 // starts Sparkle's daily check
             ModuleRegistry.shared.loadInstalled()  // standard and downloaded apps, before the window and the menu bar ask for them
         }
     }
@@ -40,6 +41,7 @@ struct BunnsuiteApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 820)
         .commands {
+            CommandGroup(after: .appInfo) { Button("Check for Updates…") { CoreUpdater.shared.check() } }
             CommandGroup(after: .toolbar) {
                 Button("Refresh Weather") { Bunn.places?.refresh() }
                     .keyboardShortcut("r")

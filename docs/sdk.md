@@ -72,3 +72,6 @@ Bunnclock and Bunnplanner are plugins like any other, but ship inside the app (`
    `@_cdecl("bunnModule") public func bunnModule() -> UnsafeMutableRawPointer`.
 3. `scripts/store/<id>.json` with `id`, `dir`, `version`, title, subtitle, about, symbol, tint.
 4. `scripts/bundle.sh` builds it, `scripts/publish-apps.sh` publishes it.
+
+## 1.2 (Weather as a standard app)
+Additive: `SuiteModule.menuLabel()`, `menuPanel(_: MenuExtras)`, `settingsFooter(_:)`, `followsSystemAppearance`, `notificationTapped(_:action:)`; `Bunn.places` (`PlacesService`); `SuiteHost.registerNotificationCategories(_:)` and `appList`; `bunnMenuGlyph`. All have defaults, so 1.0 and 1.1 apps keep loading.
