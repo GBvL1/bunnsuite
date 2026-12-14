@@ -9,6 +9,7 @@ import BunnSDK
     var currentPlace: BunnPlace? { Bunn.places?.currentPlace }
     var walkWear: [BunnyAccessory] { Bunn.places?.walkWear ?? [] }
     var placeZones: [String] { Bunn.places?.placeZones ?? [] }
+    func walkWear(lat: Double, lon: Double) async -> [BunnyAccessory] { await Bunn.places?.walkWear(lat: lat, lon: lon) ?? [] }
     func dayWeather(on day: Date) -> BunnDayWeather? { Bunn.places?.dayWeather(on: day) }
     func weather(lat: Double, lon: Double, at t: Date) async -> BunnWeatherPoint? { await Bunn.places?.weather(lat: lat, lon: lon, at: t) }
 

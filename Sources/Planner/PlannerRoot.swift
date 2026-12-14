@@ -550,7 +550,17 @@ struct EventDetail: View {
                 ShareLink(item: Planner.shareText(e)) { Text("Share") }.buttonStyle(BunnyButtonStyle())
                 if place != nil, !e.allDay {
                     if Bunn.host.isInstalled("commute") {
-                        Button("Plan the trip") { app = "commute"; dismiss() }.buttonStyle(BunnyButtonStyle())
+                        Button("Plan the trip") {
+                            Task {
+                                if let c = await CalendarStore.shared.coordinate(e) {   // Bunntravel opens with the place filled in and connections that arrive in time
+                                    var u = URLComponents(string: "bunnsuite://commute/trip")!
+                                    u.queryItems = [.init(name: "lat", value: "\(c[0])"), .init(name: "lon", value: "\(c[1])"), .init(name: "name", value: place ?? e.title),
+                                                    .init(name: "arrive", value: "\(Int(e.start.timeIntervalSince1970))"), .init(name: "title", value: e.title)]
+                                    if let url = u.url { NSWorkspace.shared.open(url) }
+                                } else { app = "commute" }
+                                dismiss()
+                            }
+                        }.buttonStyle(BunnyButtonStyle())
                     } else {
                         Button("Get Bunntravel to plan the trip") { NSWorkspace.shared.open(URL(string: "bunnsuite://commute")!); dismiss() }.buttonStyle(BunnyButtonStyle())
                     }

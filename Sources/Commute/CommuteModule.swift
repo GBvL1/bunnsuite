@@ -16,7 +16,9 @@ import BunnSDK
     func menuOpened() { CommutePeekRow.opened() }
     func stop() { CommuteBackground.cancel(); CommuteAlerts.cancelAll() }
     func dataChanged(_ keys: Set<String>) { CommuteModel.shared.reloadFromStore(); CommuteBackground.plan() }
-    func handle(url: URL) {}
+    func handle(url: URL) {
+        if url.pathComponents.contains("trip"), let r = TripRequest.parse(url) { CommuteModel.shared.pendingTrip = r }
+    }
     func runTests(_ check: (Bool, String) -> Void) {
         // Exercises the SDK across the library boundary (layout of its views and palette), the part an SDK update could break.
         let pal = Palette.make(.night, .clear)

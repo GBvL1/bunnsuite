@@ -53,6 +53,7 @@ public struct BunnWeatherPoint : Swift::Equatable, Swift::Sendable {
   @_Concurrency::MainActor func calendarChanged()
   @_Concurrency::MainActor var appList: [BunnSDK::BunnAppInfo] { get }
   @_Concurrency::MainActor func registerNotificationCategories(_ categories: Swift::Set<UserNotifications::UNNotificationCategory>)
+  @_Concurrency::MainActor func walkWear(lat: Swift::Double, lon: Swift::Double) async -> [BunnSDK::BunnyAccessory]
 }
 extension BunnSDK::SuiteHost {
   @_Concurrency::MainActor public var currentPlace: BunnSDK::BunnPlace? {
@@ -69,6 +70,7 @@ extension BunnSDK::SuiteHost {
     get
   }
   @_Concurrency::MainActor public func registerNotificationCategories(_ categories: Swift::Set<UserNotifications::UNNotificationCategory>)
+  @_Concurrency::MainActor public func walkWear(lat: Swift::Double, lon: Swift::Double) async -> [BunnSDK::BunnyAccessory]
 }
 @_Concurrency::MainActor public protocol PlacesService : AnyObject {
   @_Concurrency::MainActor var here: BunnSDK::BunnPlace? { get }
@@ -77,6 +79,7 @@ extension BunnSDK::SuiteHost {
   @_Concurrency::MainActor func dayWeather(on day: Foundation::Date) -> BunnSDK::BunnDayWeather?
   @_Concurrency::MainActor func weather(lat: Swift::Double, lon: Swift::Double, at: Foundation::Date) async -> BunnSDK::BunnWeatherPoint?
   @_Concurrency::MainActor var walkWear: [BunnSDK::BunnyAccessory] { get }
+  @_Concurrency::MainActor func walkWear(lat: Swift::Double, lon: Swift::Double) async -> [BunnSDK::BunnyAccessory]
   @_Concurrency::MainActor func refresh()
   @_Concurrency::MainActor func select(index: Swift::Int)
   @_Concurrency::MainActor func rescheduleBriefing()
@@ -93,6 +96,9 @@ extension BunnSDK::SuiteHost {
 public enum Bunn {
   public static let sdkVersion: Swift::String
   public static let appKey: Swift::String
+  public static var domainPrefix: Swift::String {
+    get
+  }
   public static func defaults(for app: Swift::String, adopting keys: [Swift::String] = []) -> Foundation::UserDefaults
   public static let shared: Foundation::UserDefaults
   @_Concurrency::MainActor public static var host: (any BunnSDK::SuiteHost)!
@@ -100,6 +106,9 @@ public enum Bunn {
   @_Concurrency::MainActor public static var timers: (any BunnSDK::TimerService)?
   @_Concurrency::MainActor public static var calendar: (any BunnSDK::CalendarService)?
   nonisolated(unsafe) public static var check: (_ ok: Swift::Bool, _ what: Swift::String) -> Swift::Void
+}
+extension BunnSDK::PlacesService {
+  @_Concurrency::MainActor public func walkWear(lat: Swift::Double, lon: Swift::Double) async -> [BunnSDK::BunnyAccessory]
 }
 public enum BunnyPose {
   case sit, leap, sleep
