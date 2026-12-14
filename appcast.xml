@@ -3,6 +3,14 @@
   <channel>
     <title>Bunnsuite</title>
     <item>
+      <title>Bunnsuite 1.2</title>
+      <sparkle:version>1.2</sparkle:version>
+      <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[Bunnsuite 1.2: plan the trip from calendar events, with weather, walk outfit and a leave timer.]]></description>
+      <enclosure url="https://github.com/GBvL1/bunnsuite/releases/download/v1.2/Bunnsuite-1.2.zip" length="9294576" type="application/octet-stream" sparkle:edSignature="SSTgMtZNYRi7VxCWmBfJRvJKfCW3jwE5DCOkU0ziirCUaD1ijSLOrbUl9cJy+FFEnwb5TmaC8Ve4bbI8CITSBQ=="/>
+    </item>
+    <item>
       <title>Bunnsuite 1.1.1</title>
       <sparkle:version>1.1.1</sparkle:version>
       <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
