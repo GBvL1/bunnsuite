@@ -24,6 +24,7 @@ Bunnsuite is a suite of bunny-themed everyday Mac apps in one app. Bunnweather (
 ## Versioning (decided 2026-12-14)
 Small updates use three parts (1.1.1, 1.1.2); larger ones are 1.2, 2.0. Three parts sort correctly in Sparkle and the store. 1.1.1 (deletions and installed-app list sync) and 1.2 (cross-app links, SDK 1.4) are built.
 - **Sync, 1.1.1**: `records.deleted` tombstones (a key synced before and now missing is pushed as deleted, before every pull so the server copy cannot bring it back; `syncedKeys` in the suite domain remembers what was synced); each Mac pushes `installed:<device>` (suite app) and the Store lists apps from other Macs under "On your other Mac". Test instances need the app bundle's executable (the bare dev binary has no bundle id, so sync stays off); a stale Keychain session blocks `BUNN_SYNC_AUTOLOGIN`.
+- **1.2.1**: saved trip cards in Bunntravel (1.4.1) show "Leave in N min · Remind me" for the next connection (`TripRequest.leaveIn`).
 - **Cross-app (1.2)**: see `docs/sdk.md` 1.4.
 
 ## Later, in this order (user's todo list)
