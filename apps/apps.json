@@ -19,6 +19,23 @@
    "sig": "eHpj0KaqUqDk0hFOigY526xicPrHqEjHBTUjUlptoq4nVaSOgyrC4YVsqYVRuH1RvrCUkVEr8w8W3WTZuRiUBg=="
   },
   {
+   "id": "clock",
+   "title": "Bunnclock",
+   "subtitle": "Timers, alarms, focus rounds and world clocks.",
+   "about": "A clock with a bunny that sleeps at night: timers, alarms, focus rounds with carrots, and the time where your people are.",
+   "symbol": "timer",
+   "tint": [
+    "3C5A9A",
+    "1F2D52"
+   ],
+   "version": "1.1",
+   "coreBuild": "sdk1",
+   "sdk": "1.2",
+   "file": "clock-1.1-sdk1.2.zip",
+   "size": 884517,
+   "sig": "GICYKNpnSoPXUygSgrc/Huf6ZKMdi9uGWSn2qsdEOey4nJHxmiB9TV6OntCybfxOiPahhzZtr1p/fVEpDwTxBA=="
+  },
+  {
    "id": "commute",
    "title": "Bunntravel",
    "subtitle": "Departures and trips, with a bunny that tells you when to leave.",
@@ -50,6 +67,23 @@
    "file": "commute-1.1-sdk1.1.zip",
    "size": 1057608,
    "sig": "hDC24zEYVF9zrFD5ULEKWhZOvjKTd6/g+mREpTdP1+AIusTU4N8RWiMic9fd+m8qFOmxxrgDpdwdd0a8sUwEAw=="
+  },
+  {
+   "id": "commute",
+   "title": "Bunntravel",
+   "subtitle": "Departures and trips, with a bunny that tells you when to leave.",
+   "about": "Pin a stop or a trip and get a live countdown in the menu bar panel, a desktop widget and optional \"leave now\" and delay alerts. Works across Sweden, Norway, Switzerland, Belgium, London and many more places. The bunny dresses for the weather on your walk to the stop.",
+   "symbol": "tram.fill",
+   "tint": [
+    "4FA3A5",
+    "1F4E6B"
+   ],
+   "version": "1.2",
+   "coreBuild": "sdk1",
+   "sdk": "1.2",
+   "file": "commute-1.2-sdk1.2.zip",
+   "size": 1058172,
+   "sig": "6vYh+rTFC0AGZotuW6heZbr3+iIgLngD27Bca1AB0TrVoPh5MYf5HMRnIp60U21xkiLudJ3Kfhb6gOlxjICHBQ=="
   },
   {
    "id": "pictureSwap",
@@ -85,6 +119,23 @@
    "sig": "1kl5dYLhIkjTUzYKonW635pm+HaYTO/ZWLr+XPmu3PDTPTDh4m38Og4jCiPNV4do+Rqszan9fDW6cH+BRLBNAA=="
   },
   {
+   "id": "pictureSwap",
+   "title": "Bunnshare",
+   "subtitle": "Swap one private photo a day with someone you love.",
+   "about": "Pair two Macs with a short code and send each other a photo and a note. Photos are sealed with a key only the two of you have, so the server never sees them. The latest one shows in the menu bar panel and on a desktop widget.",
+   "symbol": "photo.on.rectangle.angled",
+   "tint": [
+    "E7A9A0",
+    "7A2531"
+   ],
+   "version": "1.2",
+   "coreBuild": "sdk1",
+   "sdk": "1.2",
+   "file": "pictureSwap-1.2-sdk1.2.zip",
+   "size": 440290,
+   "sig": "5jyuSjlwZoI2KHaPBqtS9SX+48id/5WGvkD2beHL+kUfgM4T/YjizcggdoXyDa3UZ6pWuaMScSb5FFuuCMFgAw=="
+  },
+  {
    "id": "planner",
    "title": "Bunnplanner",
    "subtitle": "Your day and next event, with the weather where it happens.",
@@ -100,6 +151,40 @@
    "file": "planner-1.0-sdk1.1.zip",
    "size": 1019414,
    "sig": "9ETyjUiZZn2ABuR61FFTcQ+cIApbEfzmbf+vYqpNGi04ZqUyMySIcq/99jaAalOeSMWF71iQSALS/jcODVnMDg=="
+  },
+  {
+   "id": "planner",
+   "title": "Bunnplanner",
+   "subtitle": "Your day and next event, with the weather where it happens.",
+   "about": "Reads Apple Calendar (or Google), shows the day with the forecast at each event, a time-to-leave alert and a menu bar countdown.",
+   "symbol": "calendar",
+   "tint": [
+    "3C5A9A",
+    "1F2D52"
+   ],
+   "version": "1.1",
+   "coreBuild": "sdk1",
+   "sdk": "1.2",
+   "file": "planner-1.1-sdk1.2.zip",
+   "size": 1020855,
+   "sig": "l/ka2y8QMwq0hEGB7B1RZji71bxuJtkAWr3XyHmppvm78hQKv2trk30yHHD8+M0MD1WsRtQIqgXC9howxjvXAQ=="
+  },
+  {
+   "id": "weather",
+   "title": "Bunnweather",
+   "subtitle": "The forecast, from several sources, with a bunny that dresses for it.",
+   "about": "Combines forecasts from several weather services, shows how sure they are, and tells the bunny what to wear. Lives in the menu bar and as desktop widgets.",
+   "symbol": "cloud.sun.fill",
+   "tint": [
+    "3C5A9A",
+    "1F2D52"
+   ],
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.2",
+   "file": "weather-1.0-sdk1.2.zip",
+   "size": 1937061,
+   "sig": "a3FwxT4lO3stVLjmLjijXTpv/FZnRv/NLR0ywMCaCdn0opnnUprAWMtVnK+EsQ2zzK6hG76LlTMibpjMVHV/Aw=="
   }
  ]
 }
