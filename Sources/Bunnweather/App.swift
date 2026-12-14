@@ -52,6 +52,11 @@ struct BunnsuiteApp: App {
             CommandGroup(after: .toolbar) {
                 Button("Refresh Weather") { Task { await store.refreshSelected() } }
                     .keyboardShortcut("r")
+                // ⌘1–⌘9 jump to the nth place.
+                ForEach(0..<9, id: \.self) { i in
+                    Button("Place \(i + 1)") { if store.places.indices.contains(i) { store.selectedID = store.places[i].id } }
+                        .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+                }
             }
         }
 

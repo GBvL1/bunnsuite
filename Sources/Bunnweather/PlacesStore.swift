@@ -20,6 +20,7 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
     @ObservationIgnored private lazy var locator: CLLocationManager = {
         let m = CLLocationManager(); m.delegate = self; m.desiredAccuracy = kCLLocationAccuracyKilometer; return m
     }()
+    @ObservationIgnored private var idle = false   // screen asleep or session locked
     @ObservationIgnored private var wantsLocation = false
     @ObservationIgnored private var quietUpdate = false   // launch refresh: no messages, keep selection
 
@@ -34,8 +35,19 @@ final class PlacesStore: NSObject, CLLocationManagerDelegate {
         // Lives with the store, not a window, so the menu bar stays fresh when the window is closed.
         Task { @MainActor [weak self] in
             while let self {
-                await self.refreshStale()
+                if !self.idle { await self.refreshStale() }
                 try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        // No fetching while the screen is asleep or the session is locked; catch up once on wake.
+        let ws = NSWorkspace.shared.notificationCenter
+        for n in [NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.idle = true }
+        }
+        for n in [NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            ws.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
+                self?.idle = false
+                Task { @MainActor in await self?.refreshStale() }
             }
         }
     }

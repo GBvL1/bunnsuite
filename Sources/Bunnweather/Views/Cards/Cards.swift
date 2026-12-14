@@ -60,6 +60,9 @@ struct HoursChart: View {
         }
         .chartXSelection(value: selected ?? .constant(nil))
         .chartYScale(domain: domain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(kind == .temperature ? "Temperature chart" : "Precipitation chart")
+        .accessibilityValue(summary)
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: 3)) { v in
                 AxisGridLine().foregroundStyle(palette.ink.opacity(0.08))
@@ -76,6 +79,18 @@ struct HoursChart: View {
                 }
             }
         }
+    }
+
+    /// What VoiceOver reads for the whole chart: the range and the extreme hour.
+    private var summary: String {
+        guard let first = hours.first, let last = hours.last else { return "No data" }
+        let span = "\(clock(first.time, tz, "HH")) to \(clock(last.time, tz, "HH"))"
+        if kind == .temperature, let lo = hours.min(by: { $0.temp.mean < $1.temp.mean }), let hi = hours.max(by: { $0.temp.mean < $1.temp.mean }) {
+            return "\(span). Lowest \(deg(lo.temp.mean)) at \(clock(lo.time, tz, "HH")), highest \(deg(hi.temp.mean)) at \(clock(hi.time, tz, "HH"))."
+        }
+        let total = hours.compactMap { $0.precip?.mean }.reduce(0, +)
+        guard total >= 0.05, let wet = hours.max(by: { ($0.precip?.mean ?? 0) < ($1.precip?.mean ?? 0) }) else { return "\(span). No precipitation." }
+        return String(format: "%@. %.1f mm in total, heaviest at %@.", span, total, clock(wet.time, tz, "HH"))
     }
 
     /// The hovered hour (the selection snaps to the nearest hour).
@@ -205,6 +220,9 @@ struct DailyCard: View {
         .foregroundStyle(palette.ink)
         .frame(height: 38)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(today ? "Today" : clock(d.date, tz, "EEEE")), \(d.condition.label)")
+        .accessibilityValue("Low \(deg(d.low.mean)), high \(deg(d.high.mean))" + (d.precipProb.map { $0.mean >= 20 ? ", \(Int($0.mean.rounded())) percent chance of rain" : "" } ?? ""))
     }
 }
 
