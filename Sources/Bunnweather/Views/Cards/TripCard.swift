@@ -38,16 +38,17 @@ struct TripCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text("Going to").font(.system(size: 12)).foregroundStyle(palette.inkSoft)
-                    Picker("Destination", selection: Binding(get: { dest.id }, set: { destID = $0 })) {
-                        ForEach(others) { Text($0.name).tag($0.id) }
-                    }
-                    .labelsHidden().pickerStyle(.menu).fixedSize()
+                    Menu {
+                        ForEach(others) { o in Button(o.name) { destID = o.id } }
+                    } label: { BunnyMenuLabel(text: dest.name) }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 }
                 HStack(spacing: 8) {
                     Text("Arriving").font(.system(size: 12)).foregroundStyle(palette.inkSoft)
                     // Picked in the destination's own clock, which is how tickets and plans are written.
                     DatePicker("Arrival", selection: $when, in: Date()...Date().addingTimeInterval(9 * 86400), displayedComponents: [.date, .hourAndMinute])
                         .labelsHidden().datePickerStyle(.compact).environment(\.timeZone, tz).fixedSize()
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(palette.ink.opacity(0.11)))
                 }
                 Text("Local time in \(dest.name)").font(.system(size: 11)).foregroundStyle(palette.inkSoft)
             }

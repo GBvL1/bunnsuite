@@ -74,7 +74,7 @@ struct RadarCard: View {
             Text("The last three hours of radar over Scandinavia, from MET Norway.")
                 .font(.system(size: 12.5)).foregroundStyle(palette.inkSoft)
             Spacer()
-            Button("Show radar") { open = true }
+            Button("Show radar") { open = true }.buttonStyle(BunnyButtonStyle(prominent: true))
         }
     }
 
@@ -99,9 +99,9 @@ struct RadarCard: View {
                     .font(.system(size: 12.5)).foregroundStyle(palette.ink).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     if !reduceMotion {
-                        Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }
+                        Button(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill") { playing.toggle() }.buttonStyle(BunnyButtonStyle())
                     }
-                    Button("Hide radar") { open = false; image = nil }
+                    Button("Hide radar") { open = false; image = nil }.buttonStyle(BunnyButtonStyle())
                 }
                 Spacer(minLength: 0)
                 Text("Radar: MET Norway, CC BY 4.0").font(.system(size: 11)).foregroundStyle(palette.inkSoft)

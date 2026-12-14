@@ -70,39 +70,19 @@ struct Card<Content: View>: View {
     }
 }
 
-/// Quiet pill switch in the app's own colours (the system segmented control is bright blue).
-struct PillPicker: View {
-    var options: [(tag: String, label: String)]
-    @Binding var selection: String
-    var palette: Palette
-    @Namespace private var ns
-
+/// The label for a pop-up menu, drawn as one of the suite's soft glass pills (the system menu button is a bare square).
+struct BunnyMenuLabel: View {
+    var text: String
+    @Environment(\.bunnyInk) private var ink
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(options, id: \.tag) { o in
-                let on = selection == o.tag
-                Button {
-                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { selection = o.tag }
-                } label: {
-                    Text(o.label)
-                        .font(.serif(12.5, on ? .semibold : .regular))
-                        .foregroundStyle(on ? palette.ink : palette.inkSoft)
-                        .padding(.horizontal, 12).padding(.vertical, 5)
-                        .background {
-                            if on {
-                                Capsule().fill(palette.ink.opacity(0.13))
-                                    .overlay(Capsule().strokeBorder(palette.accent.opacity(0.55), lineWidth: 0.75))
-                                    .matchedGeometryEffect(id: "pill", in: ns)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+        HStack(spacing: 6) {
+            Text(text).lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 8.5, weight: .bold)).opacity(0.7)
         }
-        .padding(3)
-        .background(Capsule().fill(palette.ink.opacity(0.05)))
-        .overlay(Capsule().strokeBorder(palette.ink.opacity(0.1), lineWidth: 0.5))
+        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .foregroundStyle(ink.opacity(0.92))
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Capsule().fill(ink.opacity(0.11)))
+        .contentShape(Capsule())
     }
 }

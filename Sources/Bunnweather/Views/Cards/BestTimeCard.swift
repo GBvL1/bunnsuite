@@ -12,7 +12,7 @@ struct BestTimeCard: View {
         let slot = BestTime.of(f, tz: tz, activity: a)
         Card(title: "Best time today", symbol: a.symbol, palette: palette) {
             HStack {
-                PillPicker(options: Activity.allCases.map { ($0.rawValue, $0.label) }, selection: $activity, palette: palette)
+                BunnyChips(options: Activity.allCases.map { (id: $0.rawValue, label: $0.label) }, selection: $activity)
                 Spacer()
             }
             Group {

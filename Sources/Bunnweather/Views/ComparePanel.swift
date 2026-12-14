@@ -24,9 +24,10 @@ struct ComparePanel: View {
 
     @ViewBuilder private func column(_ id: String, pick: Binding<String>) -> some View {
         VStack(spacing: 8) {
-            Picker("", selection: Binding(get: { id }, set: { pick.wrappedValue = $0 })) {
-                ForEach(store.places) { Text($0.name).tag($0.id) }
-            }.labelsHidden()
+            Menu {
+                ForEach(store.places) { q in Button(q.name) { pick.wrappedValue = q.id } }
+            } label: { BunnyMenuLabel(text: store.places.first { $0.id == id }?.name ?? "Pick a place") }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             if let place = store.places.first(where: { $0.id == id }), let r = store.weather[id] {
                 let f = r.forecast, outfit = Outfit.of(f, tz: r.timezone)
                 BunnyView(breed: .of(place.id), wear: outfit.wear).frame(width: 70, height: 84)

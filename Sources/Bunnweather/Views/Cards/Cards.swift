@@ -112,7 +112,7 @@ struct HourlyCard: View {
         let p = mood.palette
         Card(title: "Next 24 hours", symbol: "clock", palette: p) {
             HStack {
-                PillPicker(options: [("hours", "Hours"), ("temp", "Temperature"), ("rain", "Precipitation")], selection: $view, palette: p)
+                BunnyChips(options: [("hours", "Hours"), ("temp", "Temperature"), ("rain", "Precipitation")], selection: $view)
                 Spacer()
                 if let r = readout { Text(r).font(.system(size: 12)).foregroundStyle(p.inkSoft).lineLimit(1) }
             }
@@ -178,7 +178,7 @@ struct DailyCard: View {
             VStack(spacing: 0) {
                 ForEach(f.daily) { d in
                     Button { detail = d } label: { row(d, lo: lo, span: span) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle(scale: 0.985))
                         .help("Show hours for this day")
                     if d.date != f.daily.last?.date { Hairline(color: palette.ink) }
                 }
@@ -310,16 +310,10 @@ struct DayDetail: View {
     }
 
     private func roundButton(_ symbol: String, _ label: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(palette.ink.opacity(0.1)))
-                .overlay(Circle().strokeBorder(palette.ink.opacity(0.15), lineWidth: 0.5))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled).opacity(enabled ? 1 : 0.35)
-        .help(label).accessibilityLabel(label)
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(BunnyIconStyle(size: 30))
+            .disabled(!enabled)
+            .help(label).accessibilityLabel(label)
     }
 
     private func step(_ d: Int) {
@@ -509,22 +503,24 @@ struct FactsGrid: View {
                 WindCard(f: f, palette: palette)
                 ForEach(ordered.filter { !hidden.contains($0.id) }) { FactCard(title: $0.title, symbol: $0.symbol, value: $0.value, note: $0.note, palette: palette) }
             }
-            Button { customizing.toggle() } label: { Label("Customize facts", systemImage: "slider.horizontal.3").font(.system(size: 11, weight: .medium)) }
-                .buttonStyle(.plain).foregroundStyle(palette.inkSoft)
+            Button { customizing.toggle() } label: { Label("Customize facts", systemImage: "slider.horizontal.3") }
+                .buttonStyle(BunnyButtonStyle())
                 .popover(isPresented: $customizing, arrowEdge: .top) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(ordered) { fact in
                             HStack(spacing: 8) {
                                 Button { toggle(fact.id) } label: { Image(systemName: hidden.contains(fact.id) ? "eye.slash" : "eye") }
-                                    .accessibilityLabel(hidden.contains(fact.id) ? "Show \(fact.title)" : "Hide \(fact.title)")
+                                    .buttonStyle(BunnyIconStyle(size: 26)).accessibilityLabel(hidden.contains(fact.id) ? "Show \(fact.title)" : "Hide \(fact.title)")
                                 Text(fact.title).frame(width: 150, alignment: .leading).opacity(hidden.contains(fact.id) ? 0.45 : 1)
-                                Button { move(fact.id, by: -1) } label: { Image(systemName: "chevron.up") }.accessibilityLabel("Move \(fact.title) up")
-                                Button { move(fact.id, by: 1) } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Move \(fact.title) down")
+                                Button { move(fact.id, by: -1) } label: { Image(systemName: "chevron.up") }.buttonStyle(BunnyIconStyle(size: 26)).accessibilityLabel("Move \(fact.title) up")
+                                Button { move(fact.id, by: 1) } label: { Image(systemName: "chevron.down") }.buttonStyle(BunnyIconStyle(size: 26)).accessibilityLabel("Move \(fact.title) down")
                             }
                         }
-                        Button("Reset") { orderRaw = ""; hiddenRaw = "" }.disabled(orderRaw.isEmpty && hiddenRaw.isEmpty)
+                        Button("Reset") { orderRaw = ""; hiddenRaw = "" }.buttonStyle(BunnyButtonStyle()).disabled(orderRaw.isEmpty && hiddenRaw.isEmpty)
                     }
-                    .buttonStyle(.borderless).padding(14)
+                    .foregroundStyle(palette.ink).environment(\.bunnyInk, palette.ink)
+                    .padding(14)
+                    .background(LinearGradient(colors: [palette.top, palette.bottom], startPoint: .top, endPoint: .bottom))
                 }
         }
     }

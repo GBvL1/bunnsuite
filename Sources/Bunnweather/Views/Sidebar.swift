@@ -29,6 +29,7 @@ struct Sidebar: View {
 
     @State private var showTrip = false
     @State private var showCompare = false
+    @FocusState private var searching: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -36,31 +37,29 @@ struct Sidebar: View {
                 BunnyView().frame(width: 28, height: 34)
                 Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                Button { showCompare.toggle() } label: {
-                    Image(systemName: "rectangle.split.2x1").font(.system(size: 13)).foregroundStyle(palette.inkSoft)
-                        .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())
-                }
-                .buttonStyle(.plain).help("Compare two places").accessibilityLabel("Compare two places")
-                .popover(isPresented: $showCompare, arrowEdge: .bottom) { ComparePanel(palette: palette) }
-                Button { showTrip.toggle() } label: {
-                    Image(systemName: "suitcase").font(.system(size: 13)).foregroundStyle(palette.inkSoft)
-                        .frame(width: 28, height: 28).background(palette.ink.opacity(0.09), in: Circle()).contentShape(Circle())
-                }
-                .buttonStyle(.plain).help("Trip forecast").accessibilityLabel("Trip forecast")
-                .popover(isPresented: $showTrip, arrowEdge: .bottom) { TripPanel(palette: palette) }
+                Button { showCompare.toggle() } label: { Image(systemName: "rectangle.split.2x1").font(.system(size: 13, weight: .medium)) }
+                .buttonStyle(BunnyIconStyle(size: 30)).help("Compare two places").accessibilityLabel("Compare two places")
+                .popover(isPresented: $showCompare, arrowEdge: .bottom) { ComparePanel(palette: palette).environment(\.bunnyInk, palette.ink) }
+                Button { showTrip.toggle() } label: { Image(systemName: "suitcase").font(.system(size: 13, weight: .medium)) }
+                .buttonStyle(BunnyIconStyle(size: 30)).help("Trip forecast").accessibilityLabel("Trip forecast")
+                .popover(isPresented: $showTrip, arrowEdge: .bottom) { TripPanel(palette: palette).environment(\.bunnyInk, palette.ink) }
             }
             .padding(.top, 38)
 
+            // The suite's field look: soft glass capsule with a gold ring while typing.
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(palette.inkSoft)
+                Image(systemName: "magnifyingglass").foregroundStyle(palette.inkSoft).padding(.leading, 4)
                 TextField("Search a city", text: $query).textFieldStyle(.plain).foregroundStyle(palette.ink)
+                    .font(.system(size: 13, weight: .medium, design: .rounded)).focused($searching)
                     .onSubmit { if let first = results.first { choose(first) } }
                 Button { store.useMyLocation() } label: { Image(systemName: "location") }
-                    .buttonStyle(.plain).foregroundStyle(palette.inkSoft)
+                    .buttonStyle(BunnyIconStyle(size: 26))
                     .help("Use my location").accessibilityLabel("Use my location")
             }
-            .padding(.horizontal, 11).padding(.vertical, 8)
-            .background(palette.ink.opacity(0.09), in: Capsule())
+            .padding(.leading, 8).padding(.trailing, 3).padding(.vertical, 3)
+            .background(Capsule().fill(palette.ink.opacity(searching ? 0.14 : 0.09)))
+            .overlay(Capsule().strokeBorder(Palette.gold.opacity(searching ? 0.9 : 0), lineWidth: 1.5))
+            .animation(.easeOut(duration: 0.15), value: searching)
 
             if let message = store.locationMessage {
                 Text(message).font(.caption).foregroundStyle(palette.inkSoft)
@@ -80,7 +79,7 @@ struct Sidebar: View {
                                 .padding(10)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).foregroundStyle(palette.ink)
+                            .buttonStyle(PressStyle(scale: 0.98)).foregroundStyle(palette.ink)
                         }
                         if results.isEmpty && searched {
                             Text("No place by that name.").font(.caption).foregroundStyle(palette.inkSoft)
@@ -210,7 +209,7 @@ private struct PlaceRow: View {
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(selected ? Palette.gold : p.ink.opacity(0.12), lineWidth: selected ? 1.5 : 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.98))
         .contextMenu {
             let i = store.places.firstIndex(of: place) ?? 0
             Button("Move Up") { store.move(place.id, to: i - 1) }.disabled(i == 0)

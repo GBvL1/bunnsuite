@@ -16,6 +16,7 @@ struct WeatherRoot: View {
             MainView(mood: mood)
         }
         .id(tempUnit + windUnit)
+        .environment(\.bunnyInk, p.ink)
         .background(Sky(mood: mood, windy: windy))
         .ignoresSafeArea()
         .preferredColorScheme(p.isLight ? .light : .dark)
@@ -81,7 +82,7 @@ struct MainView: View {
                 message("No weather right now.", "No source answered. Check your connection.", p) {
                     BunnyView(breed: .of(place.id), pose: .sleep)
                 } action: {
-                    Button("Try again") { Task { await store.refresh(place) } }
+                    Button("Try again") { Task { await store.refresh(place) } }.buttonStyle(BunnyButtonStyle(prominent: true))
                 }
             } else {
                 message("Sniffing the air…", "Asking the forecasts about \(place.name).", p) {
