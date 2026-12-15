@@ -7,7 +7,7 @@ Read this first. It says where things live and how to do the usual jobs. Rules a
 |---|---|---|---|
 | **BunnSDK** | `Sources/SDK/**` + 4 files in `Sources/Shared/` (`TravelFeed`, `WidgetFeed`, `PictureSwapCore`, `ShareUpload`) | `libBunnSDK.dylib`, library evolution | The only thing plugins import. May only grow within a major (`scripts/abi-guard.sh`). |
 | **Core (BunnKit)** | `Sources/Suite/**` (and everything not in a plugin dir) | `libBunnKit.dylib` + thin exe `scripts/main.swift` | Never references plugin types: go through `ModuleRegistry` and `Bunn.host`. |
-| **Plugins** (all apps) | `Sources/Weather`, `Planner`, `Clock` (standard, bundled) and `Commute`, `PictureSwap` (downloadable) | one `module.dylib` each via `scripts/apps.sh` | Entry: `@_cdecl("bunnModule")` returning a `SuiteModule`. Listed in `scripts/store/<id>.json` (version, title, `standard`). |
+| **Plugins** (all apps) | `Sources/Weather`, `Planner`, `Clock` (standard, bundled) and `Commute`, `PictureSwap`, `Fall` (downloadable) | one `module.dylib` each via `scripts/apps.sh` | Entry: `@_cdecl("bunnModule")` returning a `SuiteModule`. Listed in `scripts/store/<id>.json` (version, title, `standard`). |
 | **Widget** | `Widget/*.swift` + `Sources/Shared/*.swift` + `Sources/Clock/ClockFeed.swift` | `BunnsuiteWidget.appex` | Reads what apps write to `~/Library/Application Support/Bunnsuite`. |
 
 ## Files worth knowing
@@ -26,6 +26,7 @@ Read this first. It says where things live and how to do the usual jobs. Rules a
 - Planner: `CalendarStore.swift` (EventKit, event coordinates), `PlannerRoot.swift` (event card, "Plan the trip"), `GoogleCalendar.swift` (dormant).
 - Clock: `ClockModel.swift` (timers, alarms, `bunnsuite://clock/...`), `ClockViews.swift`, `ClockFeed.swift` (widget).
 - Commute: `CommuteModel.swift` (stops, trips, `TripRequest`), `CommuteProviders.swift` (transit APIs), `CommuteRoot.swift` (board, plan sheet), `CommuteTests.swift`.
+- Fall (Bunnfall): `FallEmitter.swift` (cached particle images, `CAEmitterLayer` cells per kind, `FallCanvas` view), `FallOverlay.swift` (`FallController`: one click-through window per display, Auto weather/season), `FallPiles.swift` (1 Hz window-bounds poll, piles on window tops and above the Dock), `FallData.swift` (settings, kinds, `FallAuto`). Gotcha: on macOS `emissionLongitude` 0 points down; the overlay is visible in screenshots on purpose. Tested via `BUNN_PLUGINS=<dir with an unpacked .build/stage-fall> .build/Bunnsuite --selftest` (check.sh does not load downloadable apps).
 - PictureSwap (Bunnshare): `PictureSwapModel.swift`, `ShareInbox.swift`; crypto in `Sources/Shared/PictureSwapCore.swift`; relay function in `Sources/PictureSwap/server/`.
 
 **Scripts**

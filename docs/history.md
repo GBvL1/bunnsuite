@@ -49,6 +49,8 @@ Bunnsuite is a suite of bunny-themed everyday Mac apps in one app. Bunnweather (
 - Google sign-in works (verified 2026-12-14; `bunnsuite://auth` is on the Supabase redirect allowlist). Privacy page is live at https://gbvl1.github.io/bunnsuite/privacy.html. Optional still: custom SMTP (default email sender is rate limited).
 
 
+- **Bunnfall 1.0 (built, not released)**: new downloadable app. Snow, leaves, blossom, rain, carrots, party and bunnies fall over every display from one `CAEmitterLayer` per screen (the WindowServer animates them, the app runs no per-frame code, about 0.1% CPU measured). Snow, leaves, blossom and carrots settle on window tops and above the Dock (window bounds polled at 1 Hz, every 3 s when quiet; they slide off when a window moves). Auto picks from Bunnweather's current symbol and the season. Not in 1.0: pushing snow with the mouse, piles on Dock and desktop icons (needs Accessibility), snowman, snowplow, icicles.
+
 ## Versioning notes and the old todo list (as of 2026-12-15)
 ### Versioning
 Small updates use three parts (1.1.1, 1.1.2); larger ones are 1.2, 2.0. Three parts sort correctly in Sparkle and the store. 1.1.1 (deletions and installed-app list sync) and 1.2 (cross-app links, SDK 1.4) are built.

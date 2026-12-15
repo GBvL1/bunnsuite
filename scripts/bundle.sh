@@ -15,7 +15,7 @@ sh scripts/sparkle.sh
 # library evolution, so apps built against SDK 1.x keep loading after any core or SDK 1.y update (docs/sdk.md).
 # BunnKit is the core (everything else except the downloadable apps); the executable just starts it.
 SDK_SRC="$(find Sources/SDK -name '*.swift' | sort) Sources/Shared/TravelFeed.swift Sources/Shared/WidgetFeed.swift Sources/Shared/PictureSwapCore.swift Sources/Shared/ShareUpload.swift"
-CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/PictureSwap/*' -not -path 'Sources/Clock/*' -not -path 'Sources/Planner/*' -not -path 'Sources/Weather/*' -not -path 'Sources/SDK/*' \
+CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -path 'Sources/Fall/*' -not -path 'Sources/PictureSwap/*' -not -path 'Sources/Clock/*' -not -path 'Sources/Planner/*' -not -path 'Sources/Weather/*' -not -path 'Sources/SDK/*' \
   -not -name TravelFeed.swift -not -name WidgetFeed.swift -not -name PictureSwapCore.swift -not -name ShareUpload.swift | sort)
 printf 'enum StoreKey { static let publicKey = "%s" }\n' "$(cat scripts/apps.pub)" > .build/StoreKey.swift
 SDKV=$(sed -n 's/.*sdkVersion = "\(.*\)".*/\1/p' Sources/SDK/Bunn.swift)
