@@ -451,6 +451,10 @@ public struct ParticleLook : Swift::Equatable, Swift::Codable, Swift::Sendable {
     get
     set
   }
+  @_Concurrency::MainActor final public var blockers: [CoreFoundation::CGRect] {
+    get
+    set
+  }
   @_Concurrency::MainActor @objc override dynamic public init(frame: Foundation::NSRect)
   @_Concurrency::MainActor @objc required dynamic public init?(coder: Foundation::NSCoder)
   @_Concurrency::MainActor final public func show(_ look: BunnSDK::ParticleLook?)

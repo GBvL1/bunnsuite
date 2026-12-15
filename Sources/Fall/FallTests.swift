@@ -10,11 +10,24 @@ import BunnSDK
         check(FallAuto.pick(symbol: "sun.max.fill", month: 10, lat: 59) == .leaves && FallAuto.pick(symbol: nil, month: 4, lat: 59) == .blossom, "fall: autumn leaves, spring blossom")
         check(FallAuto.pick(symbol: nil, month: 7, lat: 59) == .dandelion && FallAuto.pick(symbol: nil, month: 7, lat: -33) == .snow, "fall: summer dandelion, southern winter snows")
 
-        // Window tops: what a window in front hides is cut out.
-        let spans = FallGeometry.visibleSpans(0...100, y: 50, over: [CGRect(x: 40, y: 0, width: 20, height: 100)])
-        check(spans == [0...40, 60...100], "fall: a window in front cuts the pile")
-        check(FallGeometry.visibleSpans(0...100, y: 50, over: [CGRect(x: 0, y: 60, width: 100, height: 40)]) == [0...100], "fall: a window below does not")
-        check(FallGeometry.visibleSpans(0...100, y: 50, over: [CGRect(x: 10, y: 0, width: 90, height: 100)]).isEmpty, "fall: narrow leftovers are dropped")
+        // Where snow lands: the window with the highest top over each column, else the ground.
+        let wA = CGRect(x: 0, y: 100, width: 100, height: 300), wB = CGRect(x: 50, y: 40, width: 100, height: 100)   // B is higher (smaller y)
+        check(FallGeometry.landing(xs: [25, 75, 125, 200], windows: [wA, wB]) == [0, 1, 1, -1], "fall: the highest window catches the snow, else the ground")
+        check(FallGeometry.landing(xs: [75], windows: [wA, CGRect(x: 50, y: 100, width: 100, height: 100)]) == [0], "fall: the frontmost wins a tie")
+        // Pile profile: only columns that catch grow, edges stay low, nothing passes the cap, melting empties.
+        var prof = [CGFloat](repeating: 0, count: 20)
+        for _ in 0..<400 { FallGeometry.settle(&prof, catching: (0..<20).map { $0 < 10 }, rate: 0.5, cap: 18, seed: 7) }
+        check(prof[5] > 8 && prof[10...].allSatisfy { $0 == 0 }, "fall: only columns that catch snow grow")
+        check(prof.max()! <= 18 && prof[0] <= 3.01 && prof[9] <= 3.01, "fall: the edge stays low and the cap holds")
+        check(Set(prof[2..<8].map { ($0 * 10).rounded() }).count > 1, "fall: a pile is uneven")
+        for _ in 0..<400 { FallGeometry.settle(&prof, catching: [], rate: -0.5, cap: 18, seed: 7) }
+        check(prof.allSatisfy { $0 == 0 }, "fall: a pile melts away")
+        // Windows block flakes: the mask appears with blockers and goes without.
+        let bc = ParticleCanvas(frame: NSRect(x: 0, y: 0, width: 400, height: 300)); bc.show(ParticleLook(kind: .snow)); bc.layout()
+        bc.blockers = [CGRect(x: 100, y: 50, width: 100, height: 100)]
+        check(bc.layer?.sublayers?.first?.mask != nil, "fall: a window blocks the snow")
+        bc.blockers = []
+        check(bc.layer?.sublayers?.first?.mask == nil, "fall: no windows, no mask")
 
         // Behind sits under normal windows, in front sits over them; the setting round-trips.
         check(FallController.level(behind: true) < .normal && FallController.level(behind: false) > .normal, "fall: behind is under windows, in front is over them")

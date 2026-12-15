@@ -320,7 +320,10 @@ public struct ParticleLook: Equatable, Codable, Sendable {
     public var boost: CGFloat = 1
     /// Particles are clipped this many points above the bottom edge (the Dock's top), so they stop there. Since 1.6.
     public var floor: CGFloat = 0 { didSet { if floor != oldValue { rebuild() } } }
+    /// Rectangles (view coordinates, y up) the particles can't enter: they vanish at the edge, as if a window caught them. Since 1.6.
+    public var blockers: [CGRect] = [] { didSet { if blockers != oldValue { applyMask() } } }
     private let clip = CALayer()
+    private let maskLayer = CAShapeLayer()
     private var emitter = CAEmitterLayer()
     private var look: ParticleLook?
     private var applied = ""
@@ -336,6 +339,19 @@ public struct ParticleLook: Equatable, Codable, Sendable {
 
     public override func layout() { super.layout(); rebuild() }
 
+    /// Cuts the blockers out of the clip layer. No blockers, no mask (and no extra rendering pass).
+    private func applyMask() {
+        guard !blockers.isEmpty, clip.bounds.width > 1 else { clip.mask = nil; return }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let cut = CGMutablePath()
+        for r in blockers { cut.addRect(r.offsetBy(dx: 0, dy: -clip.frame.minY)) }
+        maskLayer.frame = clip.bounds
+        maskLayer.path = CGPath(rect: clip.bounds, transform: nil).subtracting(cut, using: .winding)
+        maskLayer.fillColor = CGColor(gray: 0, alpha: 1)
+        if clip.mask !== maskLayer { clip.mask = maskLayer }
+        CATransaction.commit()
+    }
+
     private func rebuild() {
         guard bounds.width > 1, bounds.height > 1 else { return }   // a first layout at zero size would start the emitter dead
         let key = "\(bounds.size)|\(floor)|\(String(describing: look))|\(boost)|\(ProcessInfo.processInfo.isLowPowerModeEnabled)"
@@ -347,6 +363,7 @@ public struct ParticleLook: Equatable, Codable, Sendable {
         let fl = min(max(0, floor), bounds.height - 2)
         clip.frame = CGRect(x: 0, y: fl, width: bounds.width, height: bounds.height - fl)
         let area = clip.bounds.size
+        applyMask()
         if first || emitter.emitterCells == nil {
             BunnParticles.configure(emitter, size: area, look: look, boost: boost)
         } else {

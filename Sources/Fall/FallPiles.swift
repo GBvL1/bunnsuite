@@ -4,19 +4,60 @@ import BunnSDK
 
 /// Pure geometry, so the self-test can check it.
 enum FallGeometry {
-    /// The parts of a window's top edge (x range at height `y`, in CG coordinates, y down) that no window in front covers.
-    static func visibleSpans(_ edge: ClosedRange<CGFloat>, y: CGFloat, over: [CGRect], minWidth: CGFloat = 24) -> [ClosedRange<CGFloat>] {
-        var spans = [edge]
-        for r in over where r.minY <= y && r.maxY > y {
-            spans = spans.flatMap { s -> [ClosedRange<CGFloat>] in
-                if r.maxX <= s.lowerBound || r.minX >= s.upperBound { return [s] }
-                var out: [ClosedRange<CGFloat>] = []
-                if r.minX > s.lowerBound { out.append(s.lowerBound...r.minX) }
-                if r.maxX < s.upperBound { out.append(r.maxX...s.upperBound) }
-                return out
-            }
+    /// Width of one snow column in points.
+    static let colW: CGFloat = 6
+
+    /// Which window catches snow at each x: the one whose top edge is highest among those crossing it (the frontmost wins a tie).
+    /// -1 means no window crosses, so the snow reaches the ground. Windows are CG rects, front to back.
+    static func landing(xs: [CGFloat], windows: [CGRect]) -> [Int] {
+        xs.map { x in
+            var best = -1, top = CGFloat.infinity
+            for (i, r) in windows.enumerated() where r.minX <= x && x < r.maxX && r.minY < top { best = i; top = r.minY }
+            return best
         }
-        return spans.filter { $0.upperBound - $0.lowerBound >= minWidth }
+    }
+
+    /// A stable pseudo-random 0…1 per column, so a pile has lasting drifts instead of flickering.
+    static func jitter(_ i: Int, seed: Int) -> CGFloat {
+        CGFloat(abs(sin(Double(i) * 12.9898 + Double(seed) * 78.233) * 43758.5453).truncatingRemainder(dividingBy: 1))
+    }
+
+    /// One step of a pile profile: columns that catch snow grow at their own pace (0.6…1.4 ×`rate`), melting (negative rate) takes
+    /// from every column, a column can't stand much higher than its lower neighbour (edges fall off), and nothing passes `cap`.
+    /// Returns whether anything changed.
+    @discardableResult
+    static func settle(_ h: inout [CGFloat], catching: [Bool], rate: CGFloat, cap: CGFloat, seed: Int) -> Bool {
+        let before = h
+        for i in h.indices where rate < 0 || (rate > 0 && i < catching.count && catching[i]) {
+            h[i] = min(cap, max(0, h[i] + rate * (0.6 + 0.8 * jitter(i, seed: seed))))
+        }
+        let prev = h
+        for i in h.indices {
+            let m = min(i > 0 ? prev[i - 1] : 0, i + 1 < prev.count ? prev[i + 1] : 0)
+            h[i] = min(h[i], 1.5 * m + 3)
+        }
+        return h != before
+    }
+
+    /// A smooth snow profile over columns of `colW` starting at `x0` (y up). Only columns marked in `show` are drawn.
+    static func profile(into p: CGMutablePath, x0: CGFloat, heights: [CGFloat], show: [Bool], baseY: CGFloat) {
+        var i = 0
+        while i < heights.count {
+            guard i < show.count, show[i] else { i += 1; continue }
+            var j = i
+            while j < heights.count, j < show.count, show[j] { j += 1 }
+            let run = Array(heights[i..<j])
+            if (run.max() ?? 0) >= 0.5 {
+                let pts = run.enumerated().map { CGPoint(x: x0 + (CGFloat(i + $0.offset) + 0.5) * colW, y: baseY + $0.element) }
+                p.move(to: CGPoint(x: x0 + CGFloat(i) * colW, y: baseY))
+                p.addLine(to: pts[0])
+                for k in 1..<pts.count { p.addQuadCurve(to: CGPoint(x: (pts[k - 1].x + pts[k].x) / 2, y: (pts[k - 1].y + pts[k].y) / 2), control: pts[k - 1]) }
+                p.addLine(to: pts[pts.count - 1])
+                p.addLine(to: CGPoint(x: x0 + CGFloat(j) * colW, y: baseY))
+                p.closeSubpath()
+            }
+            i = j
+        }
     }
 
     /// A soft mound of snow along each span, sitting on `baseY` (y up). A negative height hangs down (the menu bar drift).
@@ -65,9 +106,9 @@ enum FallBrush {
 /// something wakes it (a mouse up, another app in front, a new space or a settings change).
 /// shortcut: window moves are polled because macOS has no move notification without Accessibility; switch to AXObserver if that prompt is ever accepted.
 @MainActor final class FallPiles {
-    private struct Pile { var rect: CGRect; var h: CGFloat; var spans: [ClosedRange<CGFloat>] }
+    private struct Pile { var rect: CGRect; var heights: [CGFloat]; var show: [Bool]; var h: CGFloat { heights.max() ?? 0 } }
     private var piles: [Int: Pile] = [:]
-    private var bottomH: [CGDirectDisplayID: CGFloat] = [:]
+    private var ground: [CGDirectDisplayID: (heights: [CGFloat], show: [Bool])] = [:]
     private var menuH: [CGDirectDisplayID: CGFloat] = [:]
     private var task: Task<Void, Never>?
     private var quiet = 0
@@ -112,8 +153,8 @@ enum FallBrush {
     }
 
     private func reset() {
-        piles = [:]; bottomH = [:]; menuH = [:]; quiet = 0
-        for c in screens { c.pile.path = nil }
+        piles = [:]; ground = [:]; menuH = [:]; quiet = 0
+        for c in screens { c.pile.path = nil; c.canvas.blockers = [] }
     }
 
     private func installMonitors() {
@@ -146,7 +187,7 @@ enum FallBrush {
         for (id, pile) in piles where pile.h >= 1 {
             let edgeY = primaryH - pile.rect.minY
             if FallBrush.hits(point: p, speed: speed, edgeY: edgeY, height: pile.h, xs: pile.rect.minX...pile.rect.maxX) {
-                fall(pile); piles[id]?.h = 0; render()
+                fall(pile); piles[id]?.heights = pile.heights.map { _ in 0 }; render()
             }
         }
     }
@@ -184,23 +225,43 @@ enum FallBrush {
         if cover != Set(screens.filter(\.covered).map(\.id)) { onCover?(cover); changed = true }
 
         if s.settle, kind?.settles ?? false {
-            let ids = Set(wins.map(\.id))
+            let ids = Set(wins.map(\.id)), rects = wins.map(\.rect)
             for (id, p) in piles where !ids.contains(id) { fall(p); piles[id] = nil; changed = true }
             for (i, w) in wins.enumerated() {
-                let spans = FallGeometry.visibleSpans(w.rect.minX...w.rect.maxX, y: w.rect.minY, over: wins[..<i].map(\.rect))
-                if var p = piles[w.id] {
-                    let moved = abs(p.rect.minX - w.rect.minX) > 1 || abs(p.rect.minY - w.rect.minY) > 1 || abs(p.rect.width - w.rect.width) > 1
-                    if moved { fall(p); p = Pile(rect: w.rect, h: 0, spans: spans); changed = true }
-                    else if grow > 0 ? p.h < cap : (grow < 0 && p.h > 0) { p.h = min(cap, max(0, p.h + growth)); changed = true }
-                    if p.spans != spans { p.spans = spans; changed = true }
-                    p.rect = w.rect
-                    piles[w.id] = p
-                } else { piles[w.id] = Pile(rect: w.rect, h: 0, spans: spans) }
+                let n = max(1, Int((w.rect.width / FallGeometry.colW).rounded(.up)))
+                let xs = (0..<n).map { w.rect.minX + (CGFloat($0) + 0.5) * FallGeometry.colW }
+                let catching = FallGeometry.landing(xs: xs, windows: rects).map { $0 == i }
+                var p = piles[w.id] ?? Pile(rect: w.rect, heights: Array(repeating: 0, count: n), show: catching)
+                let moved = abs(p.rect.minX - w.rect.minX) > 1 || abs(p.rect.minY - w.rect.minY) > 1 || abs(p.rect.width - w.rect.width) > 1
+                if moved { fall(p); p = Pile(rect: w.rect, heights: Array(repeating: 0, count: n), show: catching); changed = true }
+                if FallGeometry.settle(&p.heights, catching: catching, rate: growth, cap: cap, seed: w.id) { changed = true }
+                if p.show != catching { p.show = catching; changed = true }
+                p.rect = w.rect
+                piles[w.id] = p
             }
-        } else if !piles.isEmpty { piles = [:]; changed = true }
+            // Flakes stop at a window's top: its rectangle is cut out of the falling snow.
+            for c in screens {
+                let f = c.screen.frame
+                let blockers = rects.map { CGRect(x: $0.minX - f.minX, y: local($0.maxY, c.screen), width: $0.width, height: $0.height) }
+                if c.canvas.blockers != blockers { c.canvas.blockers = blockers }
+            }
+        } else {
+            if !piles.isEmpty { piles = [:]; changed = true }
+            for c in screens where !c.canvas.blockers.isEmpty { c.canvas.blockers = [] }
+        }
 
+        let blockRects = s.settle && (kind?.settles ?? false) ? wins.map(\.rect) : []
+        // The ground (above the Dock) only gets snow where no window is in the way.
         for c in screens {
-            if s.bottom, kind?.settles ?? false { step(&bottomH, c.id, &changed) } else if bottomH[c.id] != nil { bottomH[c.id] = nil; changed = true }
+            guard s.bottom, kind?.settles ?? false else { if ground[c.id] != nil { ground[c.id] = nil; changed = true }; continue }
+            let f = c.screen.frame, n = Int((f.width / FallGeometry.colW).rounded(.up))
+            let catching = FallGeometry.landing(xs: (0..<n).map { f.minX + (CGFloat($0) + 0.5) * FallGeometry.colW }, windows: blockRects).map { $0 < 0 }
+            var g = ground[c.id] ?? (heights: Array(repeating: 0, count: n), show: catching)
+            if FallGeometry.settle(&g.heights, catching: catching, rate: growth, cap: cap, seed: Int(c.id)) { changed = true }
+            if g.show != catching { g.show = catching; changed = true }
+            ground[c.id] = g
+        }
+        for c in screens {
             if s.menuBar, !s.behind, kind?.settles ?? false { step(&menuH, c.id, &changed) } else if menuH[c.id] != nil { menuH[c.id] = nil; changed = true }
         }
         quiet = changed ? 0 : quiet + 1
@@ -218,26 +279,19 @@ enum FallBrush {
 
     private func path(for c: FallScreen, only: Pile? = nil) -> CGPath {
         let p = CGMutablePath(), f = c.screen.frame
-        func add(_ pile: Pile) {
+        func add(_ pile: Pile, all: Bool) {
             let y = local(pile.rect.minY, c.screen)
             guard y >= 0, y <= f.height else { return }
-            let spans = pile.spans.compactMap { sp -> ClosedRange<CGFloat>? in
-                let lo = max(sp.lowerBound - f.minX, 0), hi = min(sp.upperBound - f.minX, f.width)
-                return hi - lo >= 24 ? lo...hi : nil
-            }
-            FallGeometry.mound(into: p, spans: spans, baseY: y, height: pile.h, seed: Double(pile.rect.minX))
+            FallGeometry.profile(into: p, x0: pile.rect.minX - f.minX, heights: pile.heights, show: all ? pile.show.map { _ in true } : pile.show, baseY: y)
         }
-        if let only { add(only); return p }
-        for pile in piles.values { add(pile) }
-        if let h = bottomH[c.id] { FallGeometry.mound(into: p, spans: [0...f.width], baseY: c.screen.visibleFrame.minY - f.minY, height: h, seed: 3) }
+        if let only { add(only, all: true); return p }
+        for pile in piles.values { add(pile, all: false) }
+        if let g = ground[c.id] { FallGeometry.profile(into: p, x0: 0, heights: g.heights, show: g.show, baseY: c.screen.visibleFrame.minY - f.minY) }
         if let h = menuH[c.id], f.maxY - c.screen.visibleFrame.maxY >= 10 {
             FallGeometry.mound(into: p, spans: [0...f.width], baseY: c.screen.visibleFrame.maxY - f.minY, height: -h * 0.6, seed: 7)
         }
         return p
     }
-
-    /// The top of the bottom pile above the Dock, in screen-local coordinates (the desktop bunny stands on it).
-    func bottomTop(_ id: CGDirectDisplayID) -> CGFloat { bottomH[id] ?? 0 }
 
     private func render() {
         guard let k = kind else { return }
