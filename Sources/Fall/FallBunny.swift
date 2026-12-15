@@ -15,6 +15,8 @@ private final class ClickSpot: NSView {
 /// repeating Core Animation keyframe, so it costs nothing while it waits.
 @MainActor final class FallBunny {
     static let stages = 4
+    /// The bunny is drawn at 80 × 120 and shown a third bigger, so it is easy to spot.
+    static let zoom: CGFloat = 1.35
     private let host = CALayer()
     private var spot: NSPanel?
     private var screen: FallScreen?
@@ -81,11 +83,17 @@ private final class ClickSpot: NSView {
         return CGPoint(x: f.width - 250, y: sc.screen.visibleFrame.minY - f.minY + 5)
     }
 
+    /// A soft blue-grey rim and shadow, so a white bunny still shows on a light desktop.
+    private func outline(_ l: CAShapeLayer) {
+        l.strokeColor = CGColor(red: 0.55, green: 0.66, blue: 0.78, alpha: 1); l.lineWidth = 1.2
+        l.shadowOpacity = 0.45; l.shadowRadius = 3; l.shadowOffset = CGSize(width: 0, height: -1)
+    }
+
     private func ball(_ r: CGFloat, at c: CGPoint) -> CAShapeLayer {
         let l = CAShapeLayer()
         l.path = CGPath(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), transform: nil)
         l.fillColor = CGColor(red: 0.97, green: 0.99, blue: 1, alpha: 1)
-        l.shadowOpacity = 0.3; l.shadowRadius = 2; l.shadowOffset = CGSize(width: 0, height: -1)
+        outline(l)
         return l
     }
 
@@ -94,7 +102,8 @@ private final class ClickSpot: NSView {
         guard s != drawnStage else { return }
         drawnStage = s
         host.sublayers?.forEach { $0.removeFromSuperlayer() }
-        host.frame = CGRect(x: base.x - 40, y: base.y, width: 80, height: 120)
+        host.anchorPoint = CGPoint(x: 0.5, y: 0); host.bounds = CGRect(x: 0, y: 0, width: 80, height: 120)
+        host.position = CGPoint(x: base.x, y: base.y); host.transform = CATransform3DMakeScale(Self.zoom, Self.zoom, 1)
         let cx: CGFloat = 40
         guard s > 0 else { spot?.orderOut(nil); return }
         host.addSublayer(ball(20, at: CGPoint(x: cx, y: 20)))
@@ -104,7 +113,7 @@ private final class ClickSpot: NSView {
                 let e = CAShapeLayer()
                 e.path = CGPath(ellipseIn: CGRect(x: cx + dx - 3.5, y: 78, width: 7, height: 24), transform: nil)
                 e.fillColor = CGColor(red: 0.97, green: 0.99, blue: 1, alpha: 1)
-                e.shadowOpacity = 0.25; e.shadowRadius = 1.5
+                outline(e)
                 host.addSublayer(e)
             }
             host.addSublayer(ball(11, at: CGPoint(x: cx, y: 76)))
@@ -140,7 +149,7 @@ private final class ClickSpot: NSView {
     private func placeSpot(height: CGFloat) {
         guard let sc = screen else { return }
         let f = sc.screen.frame
-        let r = NSRect(x: f.minX + base.x - 24, y: f.minY + base.y, width: 48, height: height)
+        let r = NSRect(x: f.minX + base.x - 32, y: f.minY + base.y, width: 64, height: height * Self.zoom)
         if spot == nil {
             let p = NSPanel(contentRect: r, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false

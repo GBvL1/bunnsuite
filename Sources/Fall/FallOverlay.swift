@@ -128,7 +128,7 @@ import BunnSDK
         guard let kind = pk else { status = why ?? "Resting"; signature = ""; tearDown(); return }
         let list = s.allScreens ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
         let grow = pileGrow(s)
-        let sig = "\(s)|\(kind)|\(list.map(\.frame))|\(verdict(s))|\(grow)|\(weather?.precip ?? -1)|\(weather?.wind ?? -1)|\(weather?.windFrom ?? -1)"
+        let sig = "\(s)|\(kind)|\(list.map(\.frame))|\(list.map(\.visibleFrame))|\(verdict(s))|\(grow)|\(weather?.precip ?? -1)|\(weather?.wind ?? -1)|\(weather?.windFrom ?? -1)"
         guard sig != signature else { return }
         signature = sig
         var keep = Set<CGDirectDisplayID>(), live: [FallScreen] = []
@@ -140,6 +140,7 @@ import BunnSDK
             entry.screen = sc
             entry.window.setFrame(sc.frame, display: false)
             entry.window.level = Self.level(behind: s.behind)
+            entry.canvas.floor = max(0, sc.visibleFrame.minY - sc.frame.minY)   // snow stops at the Dock
             entry.canvas.show(look(s, kind, entry))
             if entry.covered { entry.window.orderOut(nil) } else { entry.window.orderFrontRegardless() }
             live.append(entry)

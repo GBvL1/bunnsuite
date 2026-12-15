@@ -39,6 +39,10 @@ import BunnSDK
         check((e.emitterCells?.count ?? 0) == one * 2, "fall: depth adds a far layer")
         check(BunnParticles.alive(.snow, ParticleLook(kind: .snow, amount: 3, maxAlive: 100), area: 4_000_000) <= 100, "fall: big displays are capped")
 
+        // The snow stops at the Dock: the emitter's clip starts `floor` above the bottom edge.
+        let cv = ParticleCanvas(frame: NSRect(x: 0, y: 0, width: 1000, height: 800)); cv.floor = 100; cv.show(ParticleLook(kind: .snow)); cv.layout()
+        check(cv.layer?.sublayers?.first?.frame == CGRect(x: 0, y: 100, width: 1000, height: 700), "fall: snow stops at the Dock")
+
         // Auto: holidays, then weather, then the season; and the summer night.
         check(FallAuto.pick(symbol: nil, month: 2, lat: 50, day: 14) == .hearts && FallAuto.pick(symbol: nil, month: 10, lat: 50, day: 31) == .halloween, "fall: holidays")
         var noHol = FallSettings(); noHol.halloween = false

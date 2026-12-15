@@ -318,6 +318,9 @@ public struct ParticleLook: Equatable, Codable, Sendable {
     public let overlay = CALayer()
     /// More particles per pixel, for small previews.
     public var boost: CGFloat = 1
+    /// Particles are clipped this many points above the bottom edge (the Dock's top), so they stop there. Since 1.6.
+    public var floor: CGFloat = 0 { didSet { if floor != oldValue { rebuild() } } }
+    private let clip = CALayer()
     private var emitter = CAEmitterLayer()
     private var look: ParticleLook?
     private var applied = ""
@@ -325,7 +328,7 @@ public struct ParticleLook: Equatable, Codable, Sendable {
     public override init(frame: NSRect) {
         super.init(frame: frame)
         layer = CALayer(); wantsLayer = true
-        layer?.addSublayer(emitter); layer?.addSublayer(overlay)
+        clip.masksToBounds = true; clip.addSublayer(emitter); layer?.addSublayer(clip); layer?.addSublayer(overlay)
     }
     public required init?(coder: NSCoder) { fatalError() }
 
@@ -335,22 +338,25 @@ public struct ParticleLook: Equatable, Codable, Sendable {
 
     private func rebuild() {
         guard bounds.width > 1, bounds.height > 1 else { return }   // a first layout at zero size would start the emitter dead
-        let key = "\(bounds.size)|\(String(describing: look))|\(boost)|\(ProcessInfo.processInfo.isLowPowerModeEnabled)"
+        let key = "\(bounds.size)|\(floor)|\(String(describing: look))|\(boost)|\(ProcessInfo.processInfo.isLowPowerModeEnabled)"
         guard key != applied else { return }
         let first = applied.isEmpty
         applied = key
         CATransaction.begin(); CATransaction.setDisableActions(true)
         overlay.frame = bounds
+        let fl = min(max(0, floor), bounds.height - 2)
+        clip.frame = CGRect(x: 0, y: fl, width: bounds.width, height: bounds.height - fl)
+        let area = clip.bounds.size
         if first || emitter.emitterCells == nil {
-            BunnParticles.configure(emitter, size: bounds.size, look: look, boost: boost)
+            BunnParticles.configure(emitter, size: area, look: look, boost: boost)
         } else {
             let old = emitter
             old.birthRate = 0
             let life = TimeInterval(old.emitterCells?.map(\.lifetime).max() ?? 0)
             DispatchQueue.main.asyncAfter(deadline: .now() + min(life, 30)) { old.removeFromSuperlayer() }
             emitter = CAEmitterLayer()
-            layer?.insertSublayer(emitter, below: overlay)
-            BunnParticles.configure(emitter, size: bounds.size, look: look, boost: boost)
+            clip.addSublayer(emitter)
+            BunnParticles.configure(emitter, size: area, look: look, boost: boost)
         }
         CATransaction.commit()
     }

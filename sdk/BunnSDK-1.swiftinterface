@@ -447,6 +447,10 @@ public struct ParticleLook : Swift::Equatable, Swift::Codable, Swift::Sendable {
 @objc @_inheritsConvenienceInitializers @_Concurrency::MainActor final public class ParticleCanvas : AppKit::NSView {
   @_Concurrency::MainActor final public let overlay: QuartzCore::CALayer
   @_Concurrency::MainActor final public var boost: CoreFoundation::CGFloat
+  @_Concurrency::MainActor final public var floor: CoreFoundation::CGFloat {
+    get
+    set
+  }
   @_Concurrency::MainActor @objc override dynamic public init(frame: Foundation::NSRect)
   @_Concurrency::MainActor @objc required dynamic public init?(coder: Foundation::NSCoder)
   @_Concurrency::MainActor final public func show(_ look: BunnSDK::ParticleLook?)
