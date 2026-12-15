@@ -4,6 +4,8 @@ import BunnSDK
 /// Bunnclock as a standard app: preinstalled, never removed, updated on its own from the store.
 @MainActor final class ClockModule: SuiteModule {
     let id = "clock", title = "Bunnclock", symbol = "timer"
+    static let logo = Mascot(breed: "grey", wear: ["alarmClock"])
+    var mascot: Mascot? { Self.logo }
     var localKeys: Set<String> { ClockData.local }
     func dataChanged(_ keys: Set<String>) { ClockStore.shared.reloadFromStore() }
     init() { Bunn.timers = ClockStore.shared }
@@ -37,7 +39,6 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 /// The Bunnclock card in Settings.
 struct ClockSettingsCard: View {
     var pal: Palette
-    @AppStorage("clockZones", store: ClockData.store) private var clockZones = ""
     @AppStorage("clockLabelMark", store: ClockData.store) private var clockMark = false
 
     var body: some View {
@@ -45,8 +46,6 @@ struct ClockSettingsCard: View {
             SettingsNote(text: "A timer, focus round or alarm within the hour gets a row in the menu bar panel and the Bunnclock widget.", palette: pal)
             BunnyToggle(isOn: $clockMark, title: "Timer in the menu bar", subtitle: "Shows the minutes left next to the temperature while a timer or focus round runs.")
                 .onChange(of: clockMark) { ClockStore.shared.refreshLabel() }
-            SettingsNote(text: clockZones.isEmpty ? "No extra time zones." : "Extra time zones are shown under the clock.", palette: pal)
-            Button("Remove extra time zones") { clockZones = "" }.buttonStyle(BunnyButtonStyle()).disabled(clockZones.isEmpty)
         }
     }
 }

@@ -6,6 +6,8 @@ import BunnSDK
 /// draws the menu bar label and pop-up, and offers places and forecasts to the other apps (`Bunn.places`).
 @MainActor final class WeatherModule: SuiteModule, PlacesService {
     let id = "weather", title = "Bunnweather", symbol = "cloud.sun.fill"
+    static let logo = Mascot(breed: "white", wear: ["umbrella", "scarf"])
+    var mascot: Mascot? { Self.logo }
     let store = PlacesStore()
     var followsSystemAppearance: Bool { true }
     func dataChanged(_ keys: Set<String>) { if keys.contains("placesShared") { store.reloadShared() } }
@@ -95,7 +97,8 @@ import BunnSDK
         guard let e = await forecast(lat: lat, lon: lon),
               let h = e.f.allHours.min(by: { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }),
               abs(h.time.timeIntervalSince(t)) <= 1800 else { return nil }
-        return BunnWeatherPoint(symbol: h.condition.symbol(isDay: isDaylight(t, e.f, e.tz)), temp: h.temp.mean)
+        return BunnWeatherPoint(symbol: h.condition.symbol(isDay: isDaylight(t, e.f, e.tz)), temp: h.temp.mean,
+                                wind: h.wind?.mean, windFrom: h.windDir, precip: h.precip?.mean)
     }
 
     func refresh() { Task { await store.refreshSelected() } }
@@ -124,52 +127,50 @@ struct WeatherSettingsCard: View {
     @AppStorage(Nudge.eveningTimeKey, store: WeatherData.store) private var eveningMinutes = 1200
     @Environment(PlacesStore.self) private var places
 
-    private var eveningTime: Binding<Date> {
-        Binding(get: { Calendar.current.date(bySettingHour: eveningMinutes / 60, minute: eveningMinutes % 60, second: 0, of: .now) ?? .now },
-                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); eveningMinutes = (c.hour ?? 20) * 60 + (c.minute ?? 0) })
-    }
-
-    private var briefingTime: Binding<Date> {
-        Binding(get: { Calendar.current.date(bySettingHour: briefingMinutes / 60, minute: briefingMinutes % 60, second: 0, of: .now) ?? .now },
-                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); briefingMinutes = (c.hour ?? 7) * 60 + (c.minute ?? 0) })
-    }
-
+    private func hhmm(_ m: Int) -> String { String(format: "%d:%02d", m / 60, m % 60) }
     private func row<C: View>(_ title: String, @ViewBuilder _ control: () -> C) -> some View { SettingsRow(title: title, control: control) }
+    private var comfortLabel: String { comfort < 0 ? "Runs cold" : comfort > 0 ? "Runs warm" : "Average" }
 
     var body: some View {
-        Card(title: "Bunnweather", symbol: "cloud.sun.fill", palette: pal) {
-            row("Temperature") { BunnyChips(options: [("c", "°C"), ("f", "°F")], selection: $tempUnit) }
-            row("Wind") { BunnyChips(options: [("ms", "m/s"), ("kmh", "km/h"), ("mph", "mph")], selection: $windUnit) }
-            row("Menu bar icon") { BunnyChips(options: [("bunny", "Bunny"), ("symbol", "Weather")], selection: Binding(get: { labelSymbol ? "symbol" : "bunny" }, set: { labelSymbol = $0 == "symbol" })) }
-            row("Pop-up starts with") {
-                Picker("", selection: $menuFirst) { ForEach(Bunn.host.appList) { Text($0.title).tag($0.id) } }.labelsHidden().fixedSize()
+        VStack(alignment: .leading, spacing: 14) {
+            Card(title: "Units", symbol: "thermometer.medium", palette: pal) {
+                row("Temperature") { BunnyChips(options: [("c", "°C"), ("f", "°F")], selection: $tempUnit) }
+                row("Wind") { BunnyChips(options: [("ms", "m/s"), ("kmh", "km/h"), ("mph", "mph")], selection: $windUnit) }
             }
-            row("Widget shows") {
-                Picker("", selection: $widgetPlace) {
-                    Text("Selected place").tag("")
-                    if places.here != nil { Text("Where I am").tag("here") }
-                    ForEach(places.places.filter { $0.isCurrent != true }) { Text($0.name).tag($0.id) }
-                }.labelsHidden().fixedSize()
-                .onChange(of: widgetPlace) { places.writeWidget() }
+            Card(title: "Menu bar and widget", symbol: "menubar.rectangle", palette: pal) {
+                row("Menu bar icon") { BunnyChips(options: [("bunny", "Bunny"), ("symbol", "Weather")], selection: Binding(get: { labelSymbol ? "symbol" : "bunny" }, set: { labelSymbol = $0 == "symbol" })) }
+                row("Pop-up starts with") { BunnyMenu(options: Bunn.host.appList.map { ($0.id, $0.title) }, selection: $menuFirst) }
+                row("Widget shows") {
+                    BunnyMenu(options: [("", "Selected place")]
+                              + (places.here != nil ? [("here", "Where I am")] : [])
+                              + places.places.filter { $0.isCurrent != true }.map { ($0.id, $0.name) }, selection: $widgetPlace)
+                        .onChange(of: widgetPlace) { places.writeWidget() }
+                }
             }
-            row("Runs \(comfort < 0 ? "cold" : comfort > 0 ? "warm" : "average") (\(String(format: "%+.1f", comfort))°)") {
-                Slider(value: $comfort, in: -5...5, step: 0.5).frame(width: 130)
-                Button("Reset") { comfort = 0 }.disabled(comfort == 0)
+            Card(title: "Alerts", symbol: "bell.badge", palette: pal) {
+                BunnyToggle(isOn: $rainNudges, title: "Rain and weather alerts")
+                    .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
+                BunnyToggle(isOn: $briefing, title: "Morning briefing", subtitle: "Sent for the selected place, even if Bunnsuite is closed.")
+                    .onChange(of: briefing) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
+                if briefing {
+                    row("Briefing time") { BunnyStepper(value: $briefingMinutes, in: 0...1425, step: 15, format: hhmm) }
+                        .onChange(of: briefingMinutes) { Nudge.reschedule() }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                BunnyToggle(isOn: $evening, title: "Tomorrow tonight", subtitle: "An evening note: warmer or colder, and what to wear.")
+                    .onChange(of: evening) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
+                if evening {
+                    row("Evening time") { BunnyStepper(value: $eveningMinutes, in: 0...1425, step: 15, format: hhmm) }
+                        .onChange(of: eveningMinutes) { Nudge.reschedule() }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
             }
-            BunnyToggle(isOn: $rainNudges, title: "Rain and weather alerts")
-                .onChange(of: rainNudges) { _, on in if on { Nudge.askPermission() } }
-            BunnyToggle(isOn: $briefing, title: "Morning briefing", subtitle: "Sent for the selected place, even if Bunnsuite is closed.")
-                .onChange(of: briefing) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
-            BunnyToggle(isOn: $evening, title: "Tomorrow tonight", subtitle: "An evening note: warmer or colder, and what to wear.")
-                .onChange(of: evening) { _, on in if on { Nudge.askPermission() }; Nudge.reschedule() }
-            if evening {
-                row("Evening time") { DatePicker("", selection: eveningTime, displayedComponents: .hourAndMinute).labelsHidden() }
-                    .onChange(of: eveningMinutes) { Nudge.reschedule() }
-            }
-            if briefing {
-                row("Briefing time") { DatePicker("", selection: briefingTime, displayedComponents: .hourAndMinute).labelsHidden() }
-                    .onChange(of: briefingMinutes) { Nudge.reschedule() }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+            Card(title: "Comfort", symbol: "figure.walk", palette: pal) {
+                row("\(comfortLabel) (\(String(format: "%+.1f", comfort))°)") {
+                    BunnyStepper(value: Binding(get: { Int((comfort * 2).rounded()) }, set: { comfort = Double($0) / 2 }), in: -10...10, format: { String(format: "%+.1f°", Double($0) / 2) })
+                    Button { comfort = 0 } label: { Image(systemName: "arrow.counterclockwise") }.buttonStyle(BunnyIconStyle(size: 26)).disabled(comfort == 0).accessibilityLabel("Reset")
+                }
+                SettingsNote(text: "Tells the bunny whether you feel the cold more or less than most people. It shifts outfits, alerts and the best time to go out.", palette: pal)
             }
         }
         .animation(.spring(duration: 0.32, bounce: 0.2), value: briefing)

@@ -5,6 +5,7 @@
 //   GET  ?action=check&room=R        -> 200 if the room exists, 404 if not
 //   PUT  ?room=R&who=a  body = blob  -> stores the encrypted photo
 //   GET  ?room=R&who=b               -> the encrypted photo, 404 if none
+//   PUT/GET ?room=R&who=list         -> Bunnbasket's shared list, one encrypted blob per room (64 KB, kept 90 days)
 //   POST ?action=expire              -> deletes photos not replaced for 7 days (hourly cron)
 // Requests for rooms that don't exist count as failed guesses: 20 per IP per hour.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -15,6 +16,8 @@ const ROOM = /^[0-9a-f]{64}$/;
 const MAX_BYTES = 5 * 1024 * 1024;
 const HOUR_MS = 3600 * 1000;
 const WEEK_MS = 7 * 24 * HOUR_MS;
+const LIST_MS = 90 * 24 * HOUR_MS;
+const MAX_LIST_BYTES = 64 * 1024;
 const LIMITS = { create: 5, miss: 20 } as const; // per IP per hour
 
 const text = (body: string, status: number) => new Response(body, { status });
@@ -51,7 +54,8 @@ async function expire(): Promise<Response> {
   for (const room of rooms ?? []) {
     const { data: files } = await sb.storage.from(BUCKET).list(room.name, { limit: 10 });
     for (const f of files ?? []) {
-      if (f.updated_at && Date.parse(f.updated_at) < cutoff) old.push(`${room.name}/${f.name}`);
+      const limit = f.name === "list.bin" ? Date.now() - LIST_MS : cutoff; // lists live longer than photos
+      if (f.updated_at && Date.parse(f.updated_at) < limit) old.push(`${room.name}/${f.name}`);
     }
   }
   if (old.length) await sb.storage.from(BUCKET).remove(old);
@@ -84,12 +88,12 @@ Deno.serve(async (req) => {
   if (req.method === "GET" && action === "check") return text("ok", 200);
 
   const who = url.searchParams.get("who");
-  if (who !== "a" && who !== "b") return text("bad who", 400);
+  if (who !== "a" && who !== "b" && who !== "list") return text("bad who", 400);
   const path = `${room}/${who}.bin`;
 
   if (req.method === "PUT") {
     const body = new Uint8Array(await req.arrayBuffer());
-    if (body.length > MAX_BYTES) return text("too big", 413);
+    if (body.length > (who === "list" ? MAX_LIST_BYTES : MAX_BYTES)) return text("too big", 413);
     const { error } = await sb.storage.from(BUCKET).upload(path, body, { contentType: "application/octet-stream", upsert: true });
     return error ? text(error.message, 500) : text("ok", 200);
   }

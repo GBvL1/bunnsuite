@@ -13,6 +13,7 @@ enum Suite {
     @MainActor static var available: [String] { builtIn + ModuleRegistry.shared.downloaded.filter { !ModuleRegistry.shared.isStandard($0) && ModuleRegistry.shared.module($0) != nil } }
     @MainActor static func title(_ id: String) -> String { ModuleRegistry.shared.module(id)?.title ?? id }
     @MainActor static func symbol(_ id: String) -> String { ModuleRegistry.shared.module(id)?.symbol ?? "app" }
+    @MainActor static func mascot(_ id: String) -> Mascot? { ModuleRegistry.shared.module(id)?.mascot }
     /// The lowercased host of a `bunnsuite://` link, nil for any other URL.
     static func host(_ url: URL) -> String? { url.scheme == "bunnsuite" ? url.host?.lowercased() : nil }
 }
@@ -191,6 +192,12 @@ struct SuiteRoot: View {
         if url.scheme == "bunnsuite", url.host?.lowercased() == "auth" { Task { await SyncEngine.shared.finishGoogle(url) }; return }
         guard let host = Suite.host(url) else { return }
         if host == Suite.storeID { overlay = .store; return }
+        if host == "settings" {   // bunnsuite://settings/partner
+            let pane = url.pathComponents.dropFirst().first ?? "general"
+            Bunn.shared.set(pane, forKey: SettingsPage.paneKey)
+            if overlay == .settings { NotificationCenter.default.post(name: SettingsPage.paneNote, object: pane) } else { overlay = .settings }
+            return
+        }
         if let m = registry.modules.first(where: { $0.id.lowercased() == host }) {
             raw = m.id; overlay = nil; m.handle(url: url)
         } else {

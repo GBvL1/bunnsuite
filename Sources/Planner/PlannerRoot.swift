@@ -25,6 +25,7 @@ struct PlannerRoot: View {
     @AppStorage("plannerMode", store: PlannerData.store) private var mode = "day"
     @State private var selected: PlannerEvent?
     @State private var adding = false
+    @State private var filtering = false
     @State private var pushing = false          // a day/week step slides; a Day/Week switch only fades
     @State private var forward = true
     @State private var hop = false
@@ -71,7 +72,7 @@ struct PlannerRoot: View {
         .foregroundStyle(p.ink)
         .background(LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom))
         .environment(\.colorScheme, .dark)
-        .sheet(item: $selected) { EventDetail(event: $0, palette: p, weather: store.weather[$0.id]) }
+        .sheet(item: $selected) { EventDetail(event: $0, palette: p, weather: store.weather[$0.id]).dismissOnOutsideClick() }
         .onAppear {
             store.startIfAuthorized()
             if store.wantsAdd { store.wantsAdd = false; adding = true }
@@ -88,7 +89,7 @@ struct PlannerRoot: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            BunnyView().frame(width: 28, height: 34).accessibilityHidden(true)
+            BunnyMascot(PlannerModule.logo).frame(width: 34, height: 41).accessibilityHidden(true)
             Text("Bunnplanner").font(.serif(26, .semibold))
             Spacer()
             if store.access == .granted { BunnyChips(options: [("day", "Day"), ("week", "Week")], selection: modeBinding) }
@@ -115,6 +116,9 @@ struct PlannerRoot: View {
                 }
                 Button { step(1) } label: { Image(systemName: "chevron.right") }
                     .buttonStyle(BunnyIconStyle()).keyboardShortcut(.rightArrow, modifiers: []).accessibilityLabel("Next \(week ? "week" : "day")")
+                Button { filtering = true } label: { Image(systemName: "line.3.horizontal.decrease.circle") }
+                    .buttonStyle(BunnyIconStyle()).accessibilityLabel("Choose calendars")
+                    .popover(isPresented: $filtering, arrowEdge: .bottom) { CalendarFilter() }
                 Button { adding = true } label: { Label("New", systemImage: "plus") }
                     .buttonStyle(BunnyButtonStyle(prominent: true)).accessibilityLabel("New event")
                     .popover(isPresented: $adding, arrowEdge: .bottom) { QuickAdd(palette: p) { adding = false } }
@@ -584,5 +588,23 @@ struct EventDetail: View {
                 Task { do { try await PlannerShare.send(e, weather: weather); sent = "ok" } catch { sent = "Couldn't send: \(error.localizedDescription)" } }
             }
         } message: { Text("It replaces the photo you last sent.") }
+    }
+}
+
+/// Which calendars the day and week show. Opened from the filter button in the header.
+private struct CalendarFilter: View {
+    @State private var store = CalendarStore.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Calendars shown").font(.serif(15, .medium))
+            if store.calendars.isEmpty { Text("No calendars yet. Allow Calendar access first.").font(.callout).opacity(0.7) }
+            ForEach(store.calendars, id: \.id) { c in
+                BunnyToggle(isOn: Binding(get: { !PlannerSettings.hidden.contains(c.id) },
+                                          set: { on in var h = PlannerSettings.hidden; if on { h.remove(c.id) } else { h.insert(c.id) }; PlannerSettings.hidden = h; store.reload() }),
+                            title: c.title)
+            }
+        }
+        .padding(16).frame(minWidth: 260)
+        .environment(\.colorScheme, .dark)
     }
 }

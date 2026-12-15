@@ -325,5 +325,5 @@ struct NextEventWidget: Widget {
 }
 
 @main struct BunnweatherWidgets: WidgetBundle {
-    var body: some Widget { BunnweatherWidget(); NextEventWidget(); PartnerPhotoWidget(); TravelWidget(); ClockWidget() }
+    var body: some Widget { BunnweatherWidget(); NextEventWidget(); PartnerPhotoWidget(); TravelWidget(); ClockWidget(); FallWidget(); CountWidget(); SkyWidget(); BasketWidget(); if #available(macOS 26, *) { FallControl() } }
 }

@@ -21,7 +21,7 @@ Moved out of the core into `Sources/SDK/` (the core then imports BunnSDK too, so
 |---|---|
 | Look | `Palette` (+ `make`, `gold`, `navy`, `creamBase`, `burgundy`, `blush`, fields), `TimeOfDay`, `Condition`, `Color(hex:)`, `Font.serif`, `clock(_:_:_:)` |
 | Pieces | `Card`, `Hairline`, `BunnyToggle`, `BunnyButtonStyle`, `BunnyField`, `PressStyle`, `SettingsNote`, `SettingsRow` |
-| Bunnies | `BunnyView` (all init parameters), `BunnyPose`, `BunnyAccessory`, `Breed` |
+| Bunnies | `BunnyView` (all init parameters), `BunnyPose`, `BunnyAccessory`, `Breed`, `Mascot`, `BunnyMascot`, `BunnyLogo` |
 | Suite | `SuiteModule`, `SuiteVisibility`, `Bunn` (below) |
 | Network | `HTTP` (`json`, `data`, `iso`), `ProviderError` |
 | Feeds | everything in `Sources/Shared/` (`WidgetFeed`, `TravelFeed`, `ClockFeed`, `EventFeed`, `Pairing`, `SharedPhoto`, `ShareUpload`, `jpegData`). These files are still also compiled straight into the widget extension. |
@@ -45,7 +45,7 @@ Apps never touch another app's classes. The core sets `Bunn.host` at launch to a
 }
 public struct BunnPlace: Equatable, Sendable { public var id: String; public var name: String; public var lat: Double; public var lon: Double }
 public enum Bunn {
-    public static let sdkVersion = "1.1"
+    public static let sdkVersion = "1.6"
     public static let appKey = "suiteApp"            // @AppStorage key of the selected rail app
     @MainActor public static var host: (any SuiteHost)!
     public static var check: (Bool, String) -> Void  // self-test assert, set by the core
@@ -70,7 +70,7 @@ Bunnclock and Bunnplanner are plugins like any other, but ship inside the app (`
 1. `Sources/<Dir>/`, every file `import BunnSDK` (never `BunnKit`).
 2. A `@MainActor final class XModule: SuiteModule` and
    `@_cdecl("bunnModule") public func bunnModule() -> UnsafeMutableRawPointer`.
-3. `scripts/store/<id>.json` with `id`, `dir`, `version`, title, subtitle, about, symbol, tint.
+3. `scripts/store/<id>.json` with `id`, `dir`, `version`, title, subtitle, about, symbol, tint, mascot (same as the module's `mascot`, see 1.5).
 4. `scripts/bundle.sh` builds it, `scripts/publish-apps.sh` publishes it.
 
 ## 1.2 (Weather as a standard app)
@@ -82,3 +82,25 @@ Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `S
 ## 1.4 (Bunnsuite 1.2)
 - `SuiteHost.walkWear(lat:lon:) async` and `PlacesService.walkWear(lat:lon:)`: the bunny's walk outfit for any coordinate, from the cached forecast of that place (default: empty). Added with defaults, so older Weather and apps keep working.
 - Cross-app link: `bunnsuite://commute/trip?lat=&lon=&name=&arrive=<unix>&title=` opens Bunntravel's planner filled in (My location to the place, connections that arrive in time, weather at arrival, walk outfit, leave timer). Bunnplanner's "Plan the trip" sends it.
+
+## 1.6 (particles, weather wind)
+- `ParticleKind`, `ParticleLook`, `BunnParticles.configure/alive/image/burst`, `ParticleCanvas`, `ParticleView(look:boost:cornerRadius:)`: Core Animation emitter particles (snow, leaves, blossom, rain, carrots, party, bunnies, fireflies, dandelion, bubbles, hearts, halloween) that the WindowServer animates, so an app runs no per-frame code. Gusts and sway are repeating keyframes on the cells' `xAcceleration`; a changed look crossfades. Bunnweather's sky and Bunnfall use it. Gotchas: `emissionLongitude` 0 points down on macOS; never configure at zero size; round the layer, never clip with SwiftUI (it freezes the emitter).
+- `ParticleCanvas.floor` (particles stop that far above the bottom edge, e.g. the Dock) and `ParticleCanvas.blockers` (rects the particles can't enter, e.g. windows; a layer mask, none when empty).
+- `BunnParticles.pileTile(_:)`: a seamless picture of a kind lying in a heap (leaves, petals, carrots, hearts) to fill a pile with; nil for kinds that don't settle.
+- House controls (`PressStyle`, `BunnyButtonStyle`, `BunnyIconStyle`, so also toggles, chips and steppers) lift slightly under the pointer; none with Reduce Motion.
+- `BunnWeatherPoint` gains optional `wind` (m/s), `windFrom` (degrees) and `precip` (mm/h) and a longer init; the old init still works.
+
+## 1.5 (mascots)
+- Every app has two looks: `symbol` (SF Symbol, in the left rail) and `mascot` (a bunny that is the app's logo in the App Store and sits in the app's header).
+- `Mascot` (Codable): `breed: String` and `wear: [String]`, names of `Breed` and `BunnyAccessory` cases. Unknown names are ignored.
+- `BunnyMascot(_ mascot: Mascot?)`: the header bunny. `BunnyLogo(_ mascot: Mascot?, colors:, size:)`: the store tile. `nil` draws a plain white bunny.
+- `SuiteModule.mascot: Mascot? { get }` (default `nil`).
+- New `BunnyAccessory` cases, held in both paws: `calendar`, `alarmClock`, `ticket`, `loveLetter`. A new app that needs a new prop adds a case on a new `case` line (minor bump).
+- `View.dismissOnOutsideClick()`: put it on a sheet's content and a click outside the sheet closes it (the system sheet only beeps). Every sheet in the suite and in every app uses it.
+- The store draws an app's logo from `"mascot"` in `scripts/store/<id>.json`, so apps not yet installed show their bunny. Keep it the same as the module's `mascot`.
+- House controls for settings: `BunnyStepper(value:in:step:format:)` (− value +, replaces `Stepper`, `Slider` and `DatePicker`), `BunnyMenu(options:selection:)` (a capsule pop-up for long lists), `BunnySecureField(placeholder:text:)`. Settings cards use these, never the system ones.
+
+## 1.7 (basket prop)
+- New `BunnyAccessory.basket` (name `"basket"` in `Mascot.wear`): a wicker basket with greens, held in both paws like the 1.5 props. Added on a new `case` line, so older apps keep working.
+- Page pieces (`Page.swift`): `BunnyPage(palette:header:content:)` (gradient, ink, `bunnyInk`, centred 900 pt scrolling column), `BunnyHeader(_:mascot:subtitle:palette:trailing:)`, `BunnyPair`, `BunnyHero(palette:bunny:text:)`, `View.bunnyGlass(_:radius:)`, `View.bunnyHop(_:)` (a hop when a value changes; none with Reduce Motion).
+- `BunnyDatePicker(selection:)`: a month grid in the house glass and gold that replaces the system graphical `DatePicker`.

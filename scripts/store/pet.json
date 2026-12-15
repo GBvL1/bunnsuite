@@ -1,0 +1,3 @@
+{"version": "1.0", "id": "pet", "dir": "Pet", "title": "Bunnpet", "symbol": "pawprint.fill", "mascot": {"breed": "lop", "wear": ["scarf"]}, "tint": ["E6A5B4", "6B4A58"],
+ "subtitle": "A little bunny who lives on your desktop.",
+ "about": "Let a bunny out onto your desktop. It hops along the Dock and up onto the tops of your windows, comes down when you move or close one, wears what Bunnweather would put on for the weather, and curls up asleep when you are away. Click it for a pat, or give it a carrot. Pick its breed and size. Clicks pass straight through everywhere except on the bunny, and it costs almost nothing: the Mac plays the hops, the app only wakes up between them."}

@@ -14,19 +14,21 @@ struct Sky: View {
             LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom)
                 .id("\(mood.time)\(mood.condition)")
                 .transition(.opacity)
+            if !reduceMotion, windowState != .inactive, let look = particleLook {
+                ParticleView(look: look)   // Core Animation emitter: the WindowServer animates it, no per-frame drawing here
+            }
             if true {
                 TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion || windowState == .inactive)) { tl in
                     Canvas { ctx, size in
                         let t = reduceMotion ? 0 : tl.date.timeIntervalSinceReferenceDate
                         if p.stars { stars(&ctx, size, t) }
                         switch mood.condition {
-                        case .rain: rain(&ctx, size, t)
-                        case .storm: rain(&ctx, size, t, heavy: true); lightning(&ctx, size, t)
-                        case .snow: snow(&ctx, size, t)
+                        case .rain, .snow: break
+                        case .storm: lightning(&ctx, size, t)
                         case .fog: fog(&ctx, size, t)
                         case .cloudy: clouds(&ctx, size, t, count: 7, opacity: 0.22)
                         case .partlyCloudy: clouds(&ctx, size, t, count: 3, opacity: 0.18)
-                        case .clear: if mood.time == .night { fireflies(&ctx, size, t) } else { sun(&ctx, size, t) }
+                        case .clear: if mood.time != .night { sun(&ctx, size, t) }
                         }
                         if windy { wind(&ctx, size, t) }
                     }
@@ -39,6 +41,17 @@ struct Sky: View {
     }
 
     /// Stable pseudo-random 0…1 per index.
+    /// What falls in this sky, drawn by the shared particle engine (SDK 1.6).
+    private var particleLook: ParticleLook? {
+        switch mood.condition {
+        case .rain: ParticleLook(kind: .rain, amount: 1.2, size: 0.9, wind: windy ? 0.45 : 0.15)
+        case .storm: ParticleLook(kind: .rain, amount: 2.4, size: 1, wind: 0.5)
+        case .snow: ParticleLook(kind: .snow, amount: 1.4, size: 0.7, wind: windy ? 0.5 : 0, sway: 0.5, depth: true)
+        case .clear where mood.time == .night: ParticleLook(kind: .fireflies, amount: 1)
+        default: nil
+        }
+    }
+
     private func r(_ i: Int, _ salt: Double) -> Double {
         let v = sin(Double(i) * 12.9898 + salt * 78.233) * 43758.5453
         return v - v.rounded(.down)
@@ -50,26 +63,6 @@ struct Sky: View {
             let twinkle = 0.35 + 0.5 * abs(sin(t * (0.2 + r(i, 4) * 0.6) + r(i, 5) * 6))
             let rect = CGRect(x: r(i, 1) * size.width, y: r(i, 2) * size.height * 0.75, width: d, height: d)
             ctx.fill(Path(ellipseIn: rect), with: .color(Palette.creamBase.opacity(twinkle)))
-        }
-    }
-
-    private func rain(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double, heavy: Bool = false) {
-        for i in 0..<(heavy ? 260 : 160) {
-            let y = (r(i, 2) + t * (0.7 + r(i, 3) * 0.4)).truncatingRemainder(dividingBy: 1) * (size.height + 30) - 20
-            let x = r(i, 1) * (size.width + 100) - y * (heavy ? 0.3 : windy ? 0.25 : 0.12)
-            var p = Path()
-            p.move(to: CGPoint(x: x, y: y))
-            p.addLine(to: CGPoint(x: x - (heavy ? 4 : 1.8), y: y + (heavy ? 18 : 14)))
-            ctx.stroke(p, with: .color(.white.opacity(heavy ? 0.3 : 0.22)), lineWidth: 1)
-        }
-    }
-
-    private func snow(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double) {
-        for i in 0..<120 {
-            let y = (r(i, 2) + t * (0.025 + r(i, 3) * 0.035)).truncatingRemainder(dividingBy: 1) * size.height
-            let x = r(i, 1) * size.width + sin(t * 0.6 + r(i, 4) * 6) * 12 + (windy ? y * 0.4 : 0)
-            let d = 1.5 + r(i, 5) * 3
-            ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(.white.opacity(0.75)))
         }
     }
 
@@ -116,16 +109,6 @@ struct Sky: View {
             let a = Double(i) * .pi / 4 + t * 0.03
             var ray = Path(); ray.move(to: CGPoint(x: c.x + cos(a) * 70, y: c.y + sin(a) * 70)); ray.addLine(to: CGPoint(x: c.x + cos(a) * 130, y: c.y + sin(a) * 130))
             ctx.stroke(ray, with: .color(Color(hex: 0xFFE9B0).opacity(0.18)), style: .init(lineWidth: 6, lineCap: .round))
-        }
-    }
-
-    private func fireflies(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double) {
-        for i in 0..<14 {
-            let x = r(i, 1) * size.width + sin(t * 0.4 + r(i, 2) * 6) * 30
-            let y = size.height * (0.55 + 0.4 * r(i, 3)) + cos(t * 0.3 + r(i, 4) * 6) * 20
-            let glow = 0.2 + 0.6 * max(0, sin(t * 0.8 + r(i, 5) * 6))
-            var c = ctx; c.addFilter(.blur(radius: 3))
-            c.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(Color(hex: 0xF7E7A0).opacity(glow)))
         }
     }
 

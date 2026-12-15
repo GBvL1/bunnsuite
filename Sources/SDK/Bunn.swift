@@ -34,7 +34,14 @@ public struct BunnDayWeather: Equatable, Sendable {
 public struct BunnWeatherPoint: Equatable, Sendable {
     public var symbol: String   // SF Symbol, day or night variant
     public var temp: Double     // °C
+    /// Since 1.6, nil when the provider has none: wind in m/s, the direction it blows from in degrees, precipitation in mm/h.
+    public var wind: Double? = nil
+    public var windFrom: Double? = nil
+    public var precip: Double? = nil
     public init(symbol: String, temp: Double) { self.symbol = symbol; self.temp = temp }
+    public init(symbol: String, temp: Double, wind: Double?, windFrom: Double?, precip: Double?) {
+        self.symbol = symbol; self.temp = temp; self.wind = wind; self.windFrom = windFrom; self.precip = precip
+    }
 }
 
 /// What the core offers apps, so an app never touches another app's classes. The core sets `Bunn.host` at launch.
@@ -119,7 +126,7 @@ public extension SuiteHost {
 
 public enum Bunn {
     /// "major.minor". Same major and an app minor not above this = the app loads. See docs/sdk.md.
-    public static let sdkVersion = "1.4"
+    public static let sdkVersion = "1.7"
     /// `@AppStorage` key of the app selected in the rail.
     public static let appKey = "suiteApp"
     /// Where an app keeps its settings and saved data: `~/Library/Preferences/app.bunnsuite.<app>.plist` ("suite" holds what every

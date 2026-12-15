@@ -1,3 +1,3 @@
-{"version": "1.4", "id": "pictureSwap", "dir": "PictureSwap", "title": "Bunnshare", "symbol": "photo.on.rectangle.angled", "tint": ["E7A9A0", "7A2531"],
+{"version": "1.5", "id": "pictureSwap", "dir": "PictureSwap", "title": "Bunnshare", "symbol": "photo.on.rectangle.angled", "mascot": {"breed": "lop", "wear": ["loveLetter"]}, "tint": ["E7A9A0", "7A2531"],
  "subtitle": "Swap one private photo a day with someone you love.",
  "about": "Pair two Macs with a short code and send each other a photo and a note. Photos are sealed with a key only the two of you have, so the server never sees them. The latest one shows in the menu bar panel and on a desktop widget."}

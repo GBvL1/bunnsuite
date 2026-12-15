@@ -4,8 +4,14 @@ import BunnSDK
 /// `--bunnies out.png` renders every breed × pose for design review.
 enum BunnySheet {
     @MainActor static func render(to path: String) {
-        let poses: [(BunnyPose, [BunnyAccessory])] = [(.sit, []), (.leap, []), (.sleep, [.nightcap]), (.sit, [.umbrella, .boots]), (.sit, [.scarf, .earmuffs, .mittens, .snowball]), (.sit, [.scarf, .beanie, .cocoa]), (.sit, [.rainHat, .boots]), (.sit, [.boater, .sunglasses, .iceCream]), (.sit, [.scarf, .lantern]), (.sit, [.kite]), (.sit, [.santaHat]), (.sit, [.candleCrown]), (.sit, [.partyHat]), (.sit, [.wreath])]
+        let poses: [(BunnyPose, [BunnyAccessory])] = [(.sit, []), (.leap, []), (.sleep, [.nightcap]), (.sit, [.umbrella, .boots]), (.sit, [.scarf, .earmuffs, .mittens, .snowball]), (.sit, [.scarf, .beanie, .cocoa]), (.sit, [.rainHat, .boots]), (.sit, [.boater, .sunglasses, .iceCream]), (.sit, [.scarf, .lantern]), (.sit, [.kite]), (.sit, [.santaHat]), (.sit, [.candleCrown]), (.sit, [.partyHat]), (.sit, [.wreath]), (.sit, [.calendar]), (.sit, [.alarmClock]), (.sit, [.ticket]), (.sit, [.loveLetter])]
         let view = VStack(spacing: 4) {
+            // App logos from scripts/store/*.json (run from the repo root), at store size and small.
+            HStack(spacing: 16) {
+                ForEach(storeMascots(), id: \.0) { m in
+                    VStack(spacing: 6) { BunnyLogo(m.1, colors: m.2, size: 128); BunnyLogo(m.1, colors: m.2, size: 40); BunnyMascot(m.1).frame(width: 34, height: 41) }
+                }
+            }.padding(.bottom, 12)
             ForEach(Breed.allCases, id: \.self) { b in
                 HStack(spacing: 4) {
                     ForEach(0..<poses.count, id: \.self) { i in
@@ -25,6 +31,17 @@ enum BunnySheet {
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { print("render failed"); return }
         try? png.write(to: URL(fileURLWithPath: path))
         print("wrote \(path)")
+    }
+
+    private static func storeMascots() -> [(String, Mascot?, [Color])] {
+        let dir = URL(fileURLWithPath: "scripts/store")
+        let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.sorted { $0.path < $1.path }
+        return files.compactMap { f in
+            guard let d = try? Data(contentsOf: f), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+            let mascot = (o["mascot"]).flatMap { try? JSONSerialization.data(withJSONObject: $0) }.flatMap { try? JSONDecoder().decode(Mascot.self, from: $0) }
+            let tint = (o["tint"] as? [String])?.compactMap { UInt32($0, radix: 16) }.map { Color(hex: $0) } ?? [.gray, .black]
+            return (f.lastPathComponent, mascot, tint)
+        }
     }
 }
 
