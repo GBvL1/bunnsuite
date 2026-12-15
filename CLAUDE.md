@@ -24,7 +24,7 @@ Bunnsuite is a suite of bunny-themed everyday Mac apps in one app (SwiftUI, plai
 - Never print or commit `scripts/apps.key` (store and Sparkle signing key; back it up in iCloud Drive `Bunnsuite-keys/`). Never put real passwords anywhere. Test users in Supabase are throwaway: delete them after.
 
 ## Versioning (decided 2026-12-14)
-Small updates use three parts (1.2.1, 1.2.2); larger ones are 1.3, 2.0. Each app has its own `version` in `scripts/store/<id>.json` (bump it only when releasing that app). Current: Bunnsuite 1.2.1, SDK 1.4.
+Small updates use three parts (1.2.1, 1.2.2); larger ones are 1.3, 2.0. Each app has its own `version` in `scripts/store/<id>.json` (bump it only when releasing that app). Current: Bunnsuite 1.3, SDK 1.7.
 
 ## Todo list (the user's, in order)
 1. **Google Calendar direct, the user chooses** (last item). Code is built and dormant: `Sources/Planner/GoogleCalendar.swift`, the Apple | Google switch in Settings. It only shows when `scripts/google.env` (gitignored, template `scripts/google.env.example`) gives `bundle.sh` a client ID. Open: Google Cloud desktop OAuth client, app verification above 100 users, where to keep the secret, no push refresh without a server.

@@ -68,3 +68,9 @@ Small updates use three parts (1.1.1, 1.1.2); larger ones are 1.2, 2.0. Three pa
 
 
 - **Bunnfall innovation round (built, not released), SDK 1.6:** particle engine moved into the SDK (`ParticleView`); Bunnweather's sky uses it instead of the 20 fps Canvas; weather points carry wind and precipitation. Bunnfall: presets (built-in and saved), kind tiles, mix of two kinds, gusts/sway/depth, 5 new kinds (fireflies, dandelion, bubbles, hearts, halloween), schedule, holidays, real-weather Auto (amount, wind, melting piles), rest when covered/full screen/battery, big-display cap, menu bar drift, brush-off, desktop snow bunny with a click spot and carrot hop, widget and Control Center control. App versions in `scripts/store/*.json` not bumped (release rule).
+
+## Bunnsuite 1.3 (SDK 1.7, released 2026-12-15)
+- New apps (all 1.0): Bunnfall, Bunnawake (keep-awake coffee bunny), Bunncount (countdowns, holidays, birthdays from Contacts, dated Bunntravel trips), Bunnsky (moon, light, stargazing, meteors, aurora), Bunnpet (a bunny on the desktop), Bunnbasket (shared list over the Bunnshare pairing and relay, `who=list` slot).
+- SDK 1.5-1.7: mascots, settings sidebar, particle engine, page pieces (`BunnyPage`, `BunnyHeader`, `BunnyHero`, `BunnyPair`, `bunnyGlass`, `bunnyHop`), `BunnyDatePicker`, `basket` accessory, `Pairing.changed`.
+- Settings has a Partner pane (create or enter a code, name, change partner) shared by Bunnshare, Bunnbasket and any app using `Pairing`. The pairing syncs through the account via the `partner` defaults domain (`Pairing.startMirroring`, `adoptSynced`); the privacy page says so.
+- App versions: Bunnweather 1.3, Bunnclock 1.4, Bunntravel 1.5, Bunnplanner 1.4, Bunnshare 1.5. Relay redeployed (version 3) before the release.
