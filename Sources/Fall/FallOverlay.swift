@@ -39,6 +39,11 @@ import BunnSDK
         tearDown()
     }
 
+    /// Behind: just above the desktop icons, so every window covers the snow. In front: above everything, the menu bar included.
+    static func level(behind: Bool) -> NSWindow.Level {
+        behind ? NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) : .statusBar
+    }
+
     /// What falls right now (nil = at rest).
     func effective(_ s: FallSettings) -> FallKind? { s.kind == .auto ? autoKind : s.kind }
 
@@ -58,6 +63,7 @@ import BunnSDK
             let entry = wins[id] ?? make(for: sc)
             wins[id] = entry
             entry.window.setFrame(sc.frame, display: false)
+            entry.window.level = Self.level(behind: s.behind)
             entry.canvas.apply(kind: kind, settings: s)
             entry.window.orderFrontRegardless()
             list.append((id, sc, entry.canvas))
@@ -70,7 +76,6 @@ import BunnSDK
         let w = NSWindow(contentRect: sc.frame, styleMask: .borderless, backing: .buffered, defer: false)
         w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false
         w.ignoresMouseEvents = true                       // clicks and drags go straight through
-        w.level = .statusBar
         w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         w.isReleasedWhenClosed = false
         let c = FallCanvas(frame: NSRect(origin: .zero, size: sc.frame.size))

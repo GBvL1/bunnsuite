@@ -28,11 +28,12 @@ struct FallRoot: View {
     @AppStorage(FallData.Key.settle, store: FallData.store) private var settle = true
     @AppStorage(FallData.Key.bottom, store: FallData.store) private var bottom = true
     @AppStorage(FallData.Key.all, store: FallData.store) private var allScreens = true
+    @AppStorage(FallData.Key.behind, store: FallData.store) private var behind = false
     @State private var autoNow: FallKind?
 
     private var kind: FallKind { FallKind(rawValue: kindRaw) ?? .snow }
     private var shown: FallKind? { kind == .auto ? autoNow : kind }
-    private var settings: FallSettings { FallSettings(on: true, kind: kind, amount: amount, speed: speed, size: size, wind: wind, settle: settle, bottom: bottom, allScreens: allScreens) }
+    private var settings: FallSettings { FallSettings(on: true, kind: kind, amount: amount, speed: speed, size: size, wind: wind, settle: settle, bottom: bottom, allScreens: allScreens, behind: behind) }
 
     var body: some View {
         ScrollView {
@@ -53,6 +54,7 @@ struct FallRoot: View {
                     SettingsRow(title: "Wind") { BunnyChips(options: [(-2, "◀◀"), (-1, "◀"), (0, "Calm"), (1, "▶"), (2, "▶▶")], selection: $wind) }
                 }
                 Card(title: "Where", symbol: "macwindow", palette: pal) {
+                    SettingsRow(title: "Falls") { BunnyChips(options: [(false, "In front"), (true, "Behind windows")], selection: $behind) }
                     BunnyToggle(isOn: $settle, title: "Settle on windows", subtitle: "Snow, leaves, blossom and carrots pile up on window tops and slide off when you move them.")
                     BunnyToggle(isOn: $bottom, title: "Pile up along the bottom", subtitle: "Just above the Dock.")
                     BunnyToggle(isOn: $allScreens, title: "On every display", subtitle: "Off: only the main display.")
@@ -96,7 +98,11 @@ struct FallRoot: View {
 struct FallPeekRow: View {
     var palette: Palette
     @AppStorage(FallData.Key.on, store: FallData.store) private var on = false
+    @AppStorage(FallData.Key.behind, store: FallData.store) private var behind = false
     var body: some View {
-        BunnyToggle(isOn: $on, title: "Bunnfall", subtitle: on ? "Falling over your desktop" : "Let it fall")
+        VStack(alignment: .leading, spacing: 6) {
+            BunnyToggle(isOn: $on, title: "Bunnfall", subtitle: on ? (behind ? "Falling behind your windows" : "Falling over your desktop") : "Let it fall")
+            if on { BunnyChips(options: [(false, "In front"), (true, "Behind")], selection: $behind) }
+        }
     }
 }

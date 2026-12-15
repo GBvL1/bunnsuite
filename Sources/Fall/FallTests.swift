@@ -15,6 +15,13 @@ import BunnSDK
         check(FallGeometry.visibleSpans(0...100, y: 50, over: [CGRect(x: 0, y: 60, width: 100, height: 40)]) == [0...100], "fall: a window below does not")
         check(FallGeometry.visibleSpans(0...100, y: 50, over: [CGRect(x: 10, y: 0, width: 90, height: 100)]).isEmpty, "fall: narrow leftovers are dropped")
 
+        // Behind sits under normal windows, in front sits over them; the setting round-trips.
+        check(FallController.level(behind: true) < .normal && FallController.level(behind: false) > .normal, "fall: behind is under windows, in front is over them")
+        let bd = FallData.store, oldB = bd.object(forKey: FallData.Key.behind)
+        bd.set(true, forKey: FallData.Key.behind)
+        check(FallSettings.load().behind, "fall: behind setting is read")
+        if let oldB { bd.set(oldB, forKey: FallData.Key.behind) } else { bd.removeObject(forKey: FallData.Key.behind) }
+
         // Emitter: every kind except Auto makes cells, and Auto and a missing kind make none.
         let e = CAEmitterLayer()
         for k in FallKind.allCases where k != .auto {

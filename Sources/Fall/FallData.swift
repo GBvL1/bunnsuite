@@ -7,7 +7,7 @@ enum FallData {
     static let local: Set<String> = [Key.on]
     enum Key {
         static let on = "fall.on", kind = "fall.kind", amount = "fall.amount", speed = "fall.speed", size = "fall.size"
-        static let wind = "fall.wind", settle = "fall.settle", bottom = "fall.bottom", all = "fall.allScreens"
+        static let wind = "fall.wind", settle = "fall.settle", bottom = "fall.bottom", all = "fall.allScreens", behind = "fall.behind"
     }
 }
 
@@ -42,6 +42,7 @@ struct FallSettings: Equatable {
     var settle = true
     var bottom = true
     var allScreens = true
+    var behind = false  // true: below every window, above the desktop icons
 
     static func load() -> FallSettings {
         let d = FallData.store
@@ -50,7 +51,7 @@ struct FallSettings: Equatable {
         return FallSettings(on: bool(FallData.Key.on, false), kind: FallKind(rawValue: d.string(forKey: FallData.Key.kind) ?? "") ?? .snow,
                             amount: int(FallData.Key.amount, 1, 0...3), speed: int(FallData.Key.speed, 1, 0...2), size: int(FallData.Key.size, 1, 0...2),
                             wind: int(FallData.Key.wind, 0, -2...2), settle: bool(FallData.Key.settle, true), bottom: bool(FallData.Key.bottom, true),
-                            allScreens: bool(FallData.Key.all, true))
+                            allScreens: bool(FallData.Key.all, true), behind: bool(FallData.Key.behind, false))
     }
 }
 
