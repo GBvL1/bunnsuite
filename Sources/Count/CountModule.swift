@@ -1,6 +1,7 @@
 import SwiftUI
 @preconcurrency import UserNotifications
 import WidgetKit
+import Contacts
 import BunnSDK
 
 /// Bunncount: days until the things you look forward to, with a bunny who gets more excited as the day nears.
@@ -16,6 +17,7 @@ import BunnSDK
     }
     func labelMark() -> AnyView? { nil }
     func settingsCard(_ palette: Palette) -> AnyView? { nil }
+    var localKeys: Set<String> { [CountModel.contactsKey] }   // the Contacts switch is per Mac: the permission is
     func launch() async { CountModel.shared.start() }
     func menuOpened() {}
     func stop() { CountModel.shared.stop() }
@@ -35,7 +37,16 @@ typealias CountItem = CountFeed.Item
 @MainActor @Observable final class CountModel {
     static let shared = CountModel()
     static let key = "count.items"
-    private(set) var items: [CountItem] = []
+    /// The user's own countdowns (synced, editable).
+    private(set) var own: [CountItem] = []
+    /// Birthdays from Contacts and dated Bunntravel trips: rebuilt from their sources, never saved here.
+    private(set) var contacts: [CountItem] = []
+    private(set) var trips: [CountItem] = []
+    var items: [CountItem] { own + contacts + trips }
+    static func isLive(_ i: CountItem) -> Bool { i.id.hasPrefix("contact-") || i.id.hasPrefix("trip-") }
+    static let contactsKey = "count.contacts"
+    var contactsOn: Bool { store.bool(forKey: Self.contactsKey) }
+    private(set) var contactsDenied = false
     /// Bumped at midnight, so views that count days redraw.
     private(set) var today = Date()
     var upcoming: [(item: CountItem, days: Int)] { _ = today; return CountFeed.upcoming(items) }
@@ -43,14 +54,20 @@ typealias CountItem = CountFeed.Item
 
     @ObservationIgnored private let store = Bunn.defaults(for: "count")
     @ObservationIgnored private var dayWatch: NSObjectProtocol?
+    @ObservationIgnored private var sourceWatches: [NSObjectProtocol] = []
     // The bare .build binary has no bundle, and UNUserNotificationCenter crashes without one.
     private static var center: UNUserNotificationCenter? { Bundle.main.bundleIdentifier == nil ? nil : .current() }
 
-    init() { items = Self.decode(store.data(forKey: Self.key)) }
+    init() { own = Self.decode(store.data(forKey: Self.key)) }
 
     func start() {
         reload()
         guard dayWatch == nil else { return }
+        let nc = NotificationCenter.default
+        sourceWatches = [
+            nc.addObserver(forName: .CNContactStoreDidChange, object: nil, queue: .main) { _ in MainActor.assumeIsolated { CountModel.shared.loadContacts() } },
+            nc.addObserver(forName: Notification.Name("app.bunnsuite.datedTrips"), object: nil, queue: .main) { _ in MainActor.assumeIsolated { CountModel.shared.loadTrips() } },
+        ]
         dayWatch = NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { CountModel.shared.today = Date(); CountModel.shared.publish() }
         }
@@ -59,6 +76,8 @@ typealias CountItem = CountFeed.Item
     /// Removed in the store: no widget data, no notifications left behind.
     func stop() {
         if let w = dayWatch { NotificationCenter.default.removeObserver(w); dayWatch = nil }
+        for w in sourceWatches { NotificationCenter.default.removeObserver(w) }
+        sourceWatches = []
         guard let center = Self.center else { return }
         center.getPendingNotificationRequests { reqs in
             center.removePendingNotificationRequests(withIdentifiers: reqs.map(\.identifier).filter { $0.hasPrefix("count.") })
@@ -66,19 +85,61 @@ typealias CountItem = CountFeed.Item
     }
 
     /// Synced from another Mac, or at launch.
-    func reload() { items = Self.decode(store.data(forKey: Self.key)); publish() }
+    func reload() { own = Self.decode(store.data(forKey: Self.key)); loadTrips(); loadContacts(); publish() }
 
     func save(_ item: CountItem) {
-        if items.isEmpty { Self.center?.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
-        if let i = items.firstIndex(where: { $0.id == item.id }) { items[i] = item } else { items.append(item) }
+        if own.isEmpty { Self.center?.requestAuthorization(options: [.alert, .sound]) { _, _ in } }
+        if let i = own.firstIndex(where: { $0.id == item.id }) { own[i] = item } else { own.append(item) }
         persist()
     }
 
-    func remove(_ id: String) { items.removeAll { $0.id == id }; persist() }
+    func remove(_ id: String) { own.removeAll { $0.id == id }; persist() }
 
     private func persist() {
-        store.set(try? JSONEncoder().encode(items), forKey: Self.key)
+        store.set(try? JSONEncoder().encode(own), forKey: Self.key)
         publish()
+    }
+
+    // MARK: Live sources
+
+    /// The switch in the page. Turning it on asks for Contacts access once.
+    func setContacts(_ on: Bool) {
+        store.set(on, forKey: Self.contactsKey)
+        guard on else { contacts = []; contactsDenied = false; publish(); return }
+        CNContactStore().requestAccess(for: .contacts) { granted, _ in
+            Task { @MainActor in CountModel.shared.contactsDenied = !granted; CountModel.shared.loadContacts() }
+        }
+    }
+
+    /// Everyone with a birthday. Never prompts: without access (or with the switch off) the list is empty. A birthday without a year counts from 2000.
+    func loadContacts() {
+        guard contactsOn, CNContactStore.authorizationStatus(for: .contacts) == .authorized else {
+            if !contacts.isEmpty { contacts = []; publish() }
+            contactsDenied = contactsOn && CNContactStore.authorizationStatus(for: .contacts) != .notDetermined
+            return
+        }
+        contactsDenied = false
+        Task.detached(priority: .utility) {
+            var found: [CountItem] = []
+            let req = CNContactFetchRequest(keysToFetch: [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey, CNContactBirthdayKey] as [CNKeyDescriptor])
+            try? CNContactStore().enumerateContacts(with: req) { c, _ in
+                guard let b = c.birthday, let m = b.month, let d = b.day else { return }
+                let name = c.nickname.isEmpty ? [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ") : c.nickname
+                guard !name.isEmpty else { return }
+                found.append(CountItem(id: "contact-" + c.identifier, title: "\(name)'s birthday", emoji: "🎂", day: String(format: "%04d-%02d-%02d", b.year ?? 2000, m, d), yearly: true))
+            }
+            let list = found
+            await MainActor.run { CountModel.shared.contacts = list; CountModel.shared.publish() }
+        }
+    }
+
+    /// Bunntravel writes its trips that have a travel date to `dated-trips.json` (`[{id, title, day}]`) and posts "app.bunnsuite.datedTrips".
+    private struct DatedTrip: Codable { var id: String; var title: String; var day: String }
+    func loadTrips() {
+        let file = WidgetFeed.folder.appendingPathComponent("dated-trips.json")
+        let list = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([DatedTrip].self, from: $0) } ?? []
+        let new = list.map { CountItem(id: "trip-" + $0.id, title: $0.title, emoji: "🚆", day: $0.day, yearly: false) }
+        if new != trips { trips = new; publish() }
     }
 
     /// Widget file, widget reload, and one notification at 9:00 on each day that is still ahead.
@@ -103,13 +164,11 @@ typealias CountItem = CountFeed.Item
 
     private static func decode(_ d: Data?) -> [CountItem] { d.flatMap { try? JSONDecoder().decode([CountItem].self, from: $0) } ?? [] }
 
-    /// Holidays offered as one-tap countdowns (fixed dates only).
-    static let holidays: [(title: String, emoji: String, month: Int, day: Int)] = [
-        ("Christmas Eve", "🎄", 12, 24), ("New Year's Eve", "🎆", 12, 31), ("Valentine's Day", "💌", 2, 14), ("Halloween", "🎃", 10, 31),
-    ]
-    static func holiday(_ h: (title: String, emoji: String, month: Int, day: Int)) -> CountItem {
-        let y = Calendar.current.component(.year, from: Date())
-        return CountItem(title: h.title, emoji: h.emoji, day: String(format: "%04d-%02d-%02d", y, h.month, h.day), yearly: true)
+    /// A one-tap holiday as a countdown of its own: new id, and the day set to its next date.
+    static func holiday(_ h: CountItem) -> CountItem {
+        var i = h; i.id = UUID().uuidString
+        if let n = h.next() { i.day = CountItem.dayString(n) }
+        return i
     }
 
     static func runTests(_ check: (Bool, String) -> Void) {
@@ -128,5 +187,16 @@ typealias CountItem = CountFeed.Item
         let order = CountFeed.upcoming([past, gone, xmas, today], now: now, cal: cal).map(\.item.title)
         check(order == ["Today", "Xmas", "Bday"], "count: upcoming is soonest first without passed ones")
         check(CountItem.dayString(cal.date(from: DateComponents(year: 2027, month: 1, day: 5))!, cal: cal) == "2027-01-05", "count: day string round trip")
+        func rule(_ r: String) -> String? { CountItem(title: r, emoji: "x", day: "2000-01-01", yearly: true, rule: r).next(after: now, cal: cal).map { CountItem.dayString($0, cal: cal) } }
+        check(rule("easter") == "2027-03-28", "count: Easter 2027 is 28 March")
+        check(rule("goodFriday") == "2027-03-26", "count: Good Friday 2027 is 26 March")
+        check(rule("midsummerEve") == "2027-06-25", "count: Midsummer Eve 2027 is 25 June")
+        check(rule("mothersDay") == "2027-05-30", "count: Mother's Day 2027 is 30 May")
+        check(rule("fathersDay") == "2027-11-14", "count: Father's Day 2027 is 14 November")
+        func ruleDay(_ r: String, _ y: Int) -> String? { CountFeed.ruleDate(r, year: y, cal: cal).map { CountItem.dayString($0, cal: cal) } }
+        check(ruleDay("easter", 2026) == "2026-04-05" && ruleDay("easter", 2024) == "2024-03-31", "count: Easter 2026 and 2024")
+        check(ruleDay("midsummerEve", 2026) == "2026-06-19" && ruleDay("mothersDay", 2026) == "2026-05-31" && ruleDay("fathersDay", 2026) == "2026-11-08", "count: 2026 edge dates (19 June, 31 May, 8 November)")
+        check(CountFeed.holidays.allSatisfy { $0.next(after: now, cal: cal) != nil }, "count: every one-tap holiday has a next date")
+        check(CountFeed.upcoming([xmas], now: now, cal: cal).first?.days == 9 && (try? JSONDecoder().decode(CountFeed.Item.self, from: Data(#"{"id":"1","title":"t","emoji":"x","day":"2026-12-24","yearly":false}"#.utf8))) != nil, "count: items saved before rules existed still decode")
     }
 }

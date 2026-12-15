@@ -8,6 +8,7 @@ struct SavedTrip: Codable, Identifiable, Hashable {
     var from: CommuteStop
     var to: CommuteStop
     var name: String?
+    var date: Date?
     var route: String { "\(from.name) → \(to.name)" }
     var title: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? route }
 }
@@ -107,6 +108,25 @@ final class CommuteModel {
         stops = d.data(forKey: Self.stopsKey).flatMap { try? JSONDecoder().decode([CommuteStop].self, from: $0) } ?? []
         trips = d.data(forKey: Self.tripsKey).flatMap { try? JSONDecoder().decode([SavedTrip].self, from: $0) } ?? []
         filters = d.data(forKey: Self.filtersKey).flatMap { try? JSONDecoder().decode([String: StopFilter].self, from: $0) } ?? [:]
+        writeDatedTrips()
+    }
+
+    private struct DatedTrip: Codable { var id: String; var title: String; var day: String }
+
+    /// Dated trips (today or later) for Bunncount, as a small file in the shared widget folder; rewritten only when it changed.
+    private func writeDatedTrips() {
+        let cal = Calendar.current, today = cal.startOfDay(for: Date())
+        let list: [DatedTrip] = trips.compactMap { t in
+            guard let d = t.date, cal.startOfDay(for: d) >= today else { return nil }
+            let c = cal.dateComponents([.year, .month, .day], from: d)
+            return DatedTrip(id: t.id.uuidString, title: t.title, day: String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0))
+        }
+        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+        let url = WidgetFeed.folder.appendingPathComponent("dated-trips.json")
+        guard let data = try? enc.encode(list), data != (try? Data(contentsOf: url)) else { return }
+        try? FileManager.default.createDirectory(at: WidgetFeed.folder, withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+        NotificationCenter.default.post(name: Notification.Name("app.bunnsuite.datedTrips"), object: nil)
     }
 
     private func save() {
@@ -114,6 +134,7 @@ final class CommuteModel {
         d.set(try? JSONEncoder().encode(stops), forKey: Self.stopsKey)
         d.set(try? JSONEncoder().encode(trips), forKey: Self.tripsKey)
         d.set(try? JSONEncoder().encode(filters.filter { $0.value.isOn }), forKey: Self.filtersKey)
+        writeDatedTrips()
     }
 
     // MARK: Editing
@@ -143,6 +164,11 @@ final class CommuteModel {
     func rename(_ t: SavedTrip, to name: String) {
         guard let i = trips.firstIndex(where: { $0.id == t.id }) else { return }
         trips[i].name = name.trimmingCharacters(in: .whitespaces); save()
+    }
+
+    func setDate(_ t: SavedTrip, to date: Date?) {
+        guard let i = trips.firstIndex(where: { $0.id == t.id }) else { return }
+        trips[i].date = date; save()
     }
 
     /// Home → Work becomes Work → Home, name and all (a custom name is kept as typed).

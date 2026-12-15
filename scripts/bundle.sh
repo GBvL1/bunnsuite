@@ -130,6 +130,7 @@ cat > "$APP/Info.plist" <<PLIST
   <key>NSCalendarsFullAccessUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
   <key>NSRemindersFullAccessUsageDescription</key><string>Shows the reminders due today next to your day.</string>
   <key>NSCalendarsUsageDescription</key><string>Shows your day and next event, and the forecast where it happens.</string>
+  <key>NSContactsUsageDescription</key><string>Counts down to your contacts' birthdays.</string>
   <key>NSLocationUsageDescription</key><string>Shows the weather where you are.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Shows the weather where you are.</string>
 </dict></plist>

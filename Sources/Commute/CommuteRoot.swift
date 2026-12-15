@@ -455,11 +455,15 @@ private struct SavedTripCard: View {
     var model: CommuteModel
     @State private var renaming = false
     @State private var draft = ""
+    @State private var dating = false
 
     var body: some View {
         TimelineView(.everyMinute) { ctx in
             let results = model.upcoming(trip, now: ctx.date).prefix(4)
             Card(title: trip.title, symbol: "arrow.triangle.turn.up.right.diamond", palette: pal) {
+                if let d = trip.date {
+                    Text(d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))).font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(pal.inkSoft)
+                }
                 if results.isEmpty {
                     Text(model.tripResults[trip.id.uuidString] == nil ? "Loading…" : "No connections found").font(.callout).foregroundStyle(pal.inkSoft)
                 }
@@ -482,9 +486,22 @@ private struct SavedTripCard: View {
             CardMenu(pinned: model.isPinned(trip), pin: { model.togglePin(trip) }, earlier: { model.moveTrip(trip, by: -1) },
                      later: { model.moveTrip(trip, by: 1) }, remove: { model.remove(trip) }) {
                 Button("Rename…", systemImage: "pencil") { draft = trip.name ?? ""; renaming = true }
+                Button("Travel date…", systemImage: "calendar") { dating = true }
                 Button("Reverse direction", systemImage: "arrow.left.arrow.right") { model.reverse(trip) }
             }
             .padding(12)
+            .popover(isPresented: $dating, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Travel date").font(.serif(15, .semibold))
+                    DatePicker("Travel date", selection: Binding(get: { trip.date ?? Date() }, set: { model.setDate(trip, to: $0) }),
+                               in: Date()..., displayedComponents: .date).labelsHidden()
+                    HStack {
+                        if trip.date != nil { Button("Clear") { model.setDate(trip, to: nil); dating = false }.buttonStyle(BunnyButtonStyle()) }
+                        Spacer()
+                        Button("Done") { if trip.date == nil { model.setDate(trip, to: Date()) }; dating = false }.buttonStyle(BunnyButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
+                    }
+                }.padding(16).frame(width: 270).foregroundStyle(pal.ink).environment(\.colorScheme, .dark)
+            }
             .popover(isPresented: $renaming, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Name this trip").font(.serif(15, .semibold))
