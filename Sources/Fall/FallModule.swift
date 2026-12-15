@@ -15,7 +15,8 @@ import BunnSDK
     func menuOpened() {}
     func stop() { FallController.shared.stop() }
     func dataChanged(_ keys: Set<String>) { FallController.shared.refresh() }
-    func handle(url: URL) {}
+    /// `bunnsuite://fall/toggle` (from the widget or Control Center) flips it; `bunnsuite://fall` just opens the page.
+    func handle(url: URL) { if url.pathComponents.contains("toggle") { FallData.store.set(!FallData.store.bool(forKey: FallData.Key.on), forKey: FallData.Key.on) } }
     func runTests(_ check: (Bool, String) -> Void) { FallTests.run(check) }
 }
 

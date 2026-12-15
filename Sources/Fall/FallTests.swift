@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import BunnSDK
 
 @MainActor enum FallTests {
@@ -7,7 +8,7 @@ import BunnSDK
         check(FallAuto.pick(symbol: "cloud.snow.fill", month: 7, lat: 50) == .snow, "fall: snow weather gives snow")
         check(FallAuto.pick(symbol: "cloud.bolt.rain.fill", month: 1, lat: 50) == .rain, "fall: rain weather gives rain")
         check(FallAuto.pick(symbol: "sun.max.fill", month: 10, lat: 59) == .leaves && FallAuto.pick(symbol: nil, month: 4, lat: 59) == .blossom, "fall: autumn leaves, spring blossom")
-        check(FallAuto.pick(symbol: nil, month: 7, lat: 59) == nil && FallAuto.pick(symbol: nil, month: 7, lat: -33) == .snow, "fall: summer rests, southern winter snows")
+        check(FallAuto.pick(symbol: nil, month: 7, lat: 59) == .dandelion && FallAuto.pick(symbol: nil, month: 7, lat: -33) == .snow, "fall: summer dandelion, southern winter snows")
 
         // Window tops: what a window in front hides is cut out.
         let spans = FallGeometry.visibleSpans(0...100, y: 50, over: [CGRect(x: 40, y: 0, width: 20, height: 100)])
@@ -22,14 +23,54 @@ import BunnSDK
         check(FallSettings.load().behind, "fall: behind setting is read")
         if let oldB { bd.set(oldB, forKey: FallData.Key.behind) } else { bd.removeObject(forKey: FallData.Key.behind) }
 
-        // Emitter: every kind except Auto makes cells, and Auto and a missing kind make none.
+        // Every kind makes cells (the SDK engine); rest makes none; a mix has both kinds' cells; gust adds a push animation.
         let e = CAEmitterLayer()
-        for k in FallKind.allCases where k != .auto {
-            FallEmitter.configure(e, size: CGSize(width: 800, height: 500), kind: k, s: FallSettings())
+        for k in ParticleKind.allCases {
+            BunnParticles.configure(e, size: CGSize(width: 800, height: 500), look: ParticleLook(kind: k))
             check((e.emitterCells?.count ?? 0) > 0, "fall: \(k.label) has particles")
         }
-        FallEmitter.configure(e, size: CGSize(width: 800, height: 500), kind: nil, s: FallSettings())
+        BunnParticles.configure(e, size: CGSize(width: 800, height: 500), look: nil)
         check(e.emitterCells == nil, "fall: rest has no particles")
+        BunnParticles.configure(e, size: CGSize(width: 800, height: 500), look: ParticleLook(kind: .snow))
+        let one = e.emitterCells?.count ?? 0
+        BunnParticles.configure(e, size: CGSize(width: 800, height: 500), look: ParticleLook(kind: .snow, second: .leaves, gust: 1))
+        check((e.emitterCells?.count ?? 0) > one && e.animationKeys()?.isEmpty == false, "fall: a mix has both, gusts animate")
+        BunnParticles.configure(e, size: CGSize(width: 800, height: 500), look: ParticleLook(kind: .snow, depth: true))
+        check((e.emitterCells?.count ?? 0) == one * 2, "fall: depth adds a far layer")
+        check(BunnParticles.alive(.snow, ParticleLook(kind: .snow, amount: 3, maxAlive: 100), area: 4_000_000) <= 100, "fall: big displays are capped")
+
+        // Auto: holidays, then weather, then the season; and the summer night.
+        check(FallAuto.pick(symbol: nil, month: 2, lat: 50, day: 14) == .hearts && FallAuto.pick(symbol: nil, month: 10, lat: 50, day: 31) == .halloween, "fall: holidays")
+        var noHol = FallSettings(); noHol.halloween = false
+        check(FallAuto.pick(symbol: nil, month: 10, lat: 50, day: 31, s: noHol) == .leaves, "fall: a holiday can be switched off")
+        check(FallAuto.pick(symbol: nil, month: 7, lat: 50, day: 3, hour: 23) == .fireflies && FallAuto.pick(symbol: nil, month: 7, lat: 50, day: 3, hour: 13) == .dandelion, "fall: summer night fireflies, day dandelion")
+
+        // Schedule: hours wrap past midnight, weekends, only when snowing.
+        var sc = FallSettings(); sc.schedule = 1; sc.from = 22; sc.to = 6
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ h: Int, day: Int = 2) -> Date { cal.date(from: DateComponents(year: 2026, month: 3, day: day, hour: h))! }   // 2 March 2026 is a Monday
+        check(FallSchedule.active(sc, at: at(23), snowing: false, calendar: cal) && FallSchedule.active(sc, at: at(3), snowing: false, calendar: cal) && !FallSchedule.active(sc, at: at(12), snowing: false, calendar: cal), "fall: hours wrap past midnight")
+        sc.schedule = 2
+        check(!FallSchedule.active(sc, at: at(12), snowing: false, calendar: cal) && FallSchedule.active(sc, at: at(12, day: 7), snowing: false, calendar: cal), "fall: weekends only")
+        sc.schedule = 3
+        check(FallSchedule.active(sc, at: at(12), snowing: true, calendar: cal) && !FallSchedule.active(sc, at: at(12), snowing: false, calendar: cal), "fall: only while it snows")
+
+        // Battery, brush, weather-true look, bunny stages.
+        check(FallBattery.verdict(mode: 2, level: 10, onBattery: true, threshold: 20) == .stop && FallBattery.verdict(mode: 1, level: 10, onBattery: true, threshold: 20) == .fewer
+              && FallBattery.verdict(mode: 2, level: 10, onBattery: false, threshold: 20) == .normal && FallBattery.verdict(mode: 2, level: 50, onBattery: true, threshold: 20) == .normal, "fall: battery rule")
+        check(FallBrush.hits(point: CGPoint(x: 50, y: 100), speed: 900, edgeY: 104, height: 8, xs: 0...200) && !FallBrush.hits(point: CGPoint(x: 50, y: 100), speed: 100, edgeY: 104, height: 8, xs: 0...200)
+              && !FallBrush.hits(point: CGPoint(x: 50, y: 300), speed: 900, edgeY: 104, height: 8, xs: 0...200), "fall: a quick sweep along a pile brushes it off")
+        var au = FallSettings(); au.kind = .auto
+        let heavy = FallLook.make(au, kind: .rain, weather: FallWeather(symbol: "cloud.rain.fill", temp: 8, wind: 10, windFrom: 270, precip: 5), fewer: false, area: 0)
+        check(heavy.amount > 2 && heavy.wind > 0, "fall: Auto follows heavy rain and a westerly wind (blows east)")
+        check(FallBunny.stage(minutes: 0, speed: 1) == 0 && FallBunny.stage(minutes: 25, speed: 1) == 2 && FallBunny.stage(minutes: 999, speed: 1) == FallBunny.stages, "fall: the snow bunny is built in stages")
+
+        // Presets: the built-in ones are distinct and a saved one restores every look.
+        check(Set(FallPreset.builtIn.map(\.name)).count == FallPreset.builtIn.count, "fall: built-in presets are unique")
+        let sd = FallData.store, oldP = sd.object(forKey: FallData.Key.presets)
+        FallPreset.save([FallPreset(name: "t", look: FallPreset.builtIn[3].look)])
+        check(FallPreset.saved().first?.look == FallPreset.builtIn[3].look, "fall: a saved preset round-trips")
+        if let oldP { sd.set(oldP, forKey: FallData.Key.presets) } else { sd.removeObject(forKey: FallData.Key.presets) }
 
         // Settings: stored values come back clamped.
         let d = FallData.store, old = d.object(forKey: FallData.Key.amount)

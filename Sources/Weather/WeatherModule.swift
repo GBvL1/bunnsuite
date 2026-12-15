@@ -97,7 +97,8 @@ import BunnSDK
         guard let e = await forecast(lat: lat, lon: lon),
               let h = e.f.allHours.min(by: { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }),
               abs(h.time.timeIntervalSince(t)) <= 1800 else { return nil }
-        return BunnWeatherPoint(symbol: h.condition.symbol(isDay: isDaylight(t, e.f, e.tz)), temp: h.temp.mean)
+        return BunnWeatherPoint(symbol: h.condition.symbol(isDay: isDaylight(t, e.f, e.tz)), temp: h.temp.mean,
+                                wind: h.wind?.mean, windFrom: h.windDir, precip: h.precip?.mean)
     }
 
     func refresh() { Task { await store.refreshSelected() } }

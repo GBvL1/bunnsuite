@@ -45,7 +45,7 @@ Apps never touch another app's classes. The core sets `Bunn.host` at launch to a
 }
 public struct BunnPlace: Equatable, Sendable { public var id: String; public var name: String; public var lat: Double; public var lon: Double }
 public enum Bunn {
-    public static let sdkVersion = "1.5"
+    public static let sdkVersion = "1.6"
     public static let appKey = "suiteApp"            // @AppStorage key of the selected rail app
     @MainActor public static var host: (any SuiteHost)!
     public static var check: (Bool, String) -> Void  // self-test assert, set by the core
@@ -82,6 +82,10 @@ Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `S
 ## 1.4 (Bunnsuite 1.2)
 - `SuiteHost.walkWear(lat:lon:) async` and `PlacesService.walkWear(lat:lon:)`: the bunny's walk outfit for any coordinate, from the cached forecast of that place (default: empty). Added with defaults, so older Weather and apps keep working.
 - Cross-app link: `bunnsuite://commute/trip?lat=&lon=&name=&arrive=<unix>&title=` opens Bunntravel's planner filled in (My location to the place, connections that arrive in time, weather at arrival, walk outfit, leave timer). Bunnplanner's "Plan the trip" sends it.
+
+## 1.6 (particles, weather wind)
+- `ParticleKind`, `ParticleLook`, `BunnParticles.configure/alive/image/burst`, `ParticleCanvas`, `ParticleView(look:boost:cornerRadius:)`: Core Animation emitter particles (snow, leaves, blossom, rain, carrots, party, bunnies, fireflies, dandelion, bubbles, hearts, halloween) that the WindowServer animates, so an app runs no per-frame code. Gusts and sway are repeating keyframes on the cells' `xAcceleration`; a changed look crossfades. Bunnweather's sky and Bunnfall use it. Gotchas: `emissionLongitude` 0 points down on macOS; never configure at zero size; round the layer, never clip with SwiftUI (it freezes the emitter).
+- `BunnWeatherPoint` gains optional `wind` (m/s), `windFrom` (degrees) and `precip` (mm/h) and a longer init; the old init still works.
 
 ## 1.5 (mascots)
 - Every app has two looks: `symbol` (SF Symbol, in the left rail) and `mascot` (a bunny that is the app's logo in the App Store and sits in the app's header).

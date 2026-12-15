@@ -3,6 +3,7 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 import ImageIO
+import QuartzCore
 import Swift
 import SwiftUI
 import UniformTypeIdentifiers
@@ -37,7 +38,11 @@ public struct BunnDayWeather : Swift::Equatable, Swift::Sendable {
 public struct BunnWeatherPoint : Swift::Equatable, Swift::Sendable {
   public var symbol: Swift::String
   public var temp: Swift::Double
+  public var wind: Swift::Double?
+  public var windFrom: Swift::Double?
+  public var precip: Swift::Double?
   public init(symbol: Swift::String, temp: Swift::Double)
+  public init(symbol: Swift::String, temp: Swift::Double, wind: Swift::Double?, windFrom: Swift::Double?, precip: Swift::Double?)
   public static func == (a: BunnSDK::BunnWeatherPoint, b: BunnSDK::BunnWeatherPoint) -> Swift::Bool
 }
 @_Concurrency::MainActor public protocol SuiteHost : AnyObject {
@@ -385,6 +390,79 @@ public let bunnMenuGlyph: AppKit::NSImage
 extension SwiftUICore::View {
   @_Concurrency::MainActor @preconcurrency public func dismissOnOutsideClick() -> some SwiftUICore::View
   
+}
+public enum ParticleKind : Swift::String, Swift::CaseIterable, Swift::Codable, Swift::Sendable, Swift::Identifiable {
+  case snow, leaves, blossom, rain, carrots, party, bunnies, fireflies, dandelion, bubbles, hearts, halloween
+  public var id: Swift::String {
+    get
+  }
+  public var label: Swift::String {
+    get
+  }
+  public var symbol: Swift::String {
+    get
+  }
+  public var rises: Swift::Bool {
+    get
+  }
+  public var settles: Swift::Bool {
+    get
+  }
+  public var pileRGB: (CoreFoundation::CGFloat, CoreFoundation::CGFloat, CoreFoundation::CGFloat) {
+    get
+  }
+  public init?(rawValue: Swift::String)
+  public typealias AllCases = [BunnSDK::ParticleKind]
+  public typealias ID = Swift::String
+  public typealias RawValue = Swift::String
+  nonisolated public static var allCases: [BunnSDK::ParticleKind] {
+    get
+  }
+  public var rawValue: Swift::String {
+    get
+  }
+}
+public struct ParticleLook : Swift::Equatable, Swift::Codable, Swift::Sendable {
+  public var kind: BunnSDK::ParticleKind
+  public var second: BunnSDK::ParticleKind?
+  public var amount: Swift::Double
+  public var speed: Swift::Double
+  public var size: Swift::Double
+  public var wind: Swift::Double
+  public var gust: Swift::Double
+  public var sway: Swift::Double
+  public var depth: Swift::Bool
+  public var maxAlive: Swift::Double?
+  public init(kind: BunnSDK::ParticleKind, second: BunnSDK::ParticleKind? = nil, amount: Swift::Double = 1, speed: Swift::Double = 1, size: Swift::Double = 1, wind: Swift::Double = 0, gust: Swift::Double = 0, sway: Swift::Double = 0, depth: Swift::Bool = false, maxAlive: Swift::Double? = nil)
+  public static func == (a: BunnSDK::ParticleLook, b: BunnSDK::ParticleLook) -> Swift::Bool
+  public func encode(to encoder: any Swift::Encoder) throws
+  public init(from decoder: any Swift::Decoder) throws
+}
+@_Concurrency::MainActor public enum BunnParticles {
+  @_Concurrency::MainActor public static func image(_ key: Swift::String) -> CoreGraphics::CGImage?
+  @_Concurrency::MainActor public static func alive(_ kind: BunnSDK::ParticleKind, _ look: BunnSDK::ParticleLook, area: CoreFoundation::CGFloat) -> Swift::Double
+  @_Concurrency::MainActor public static func configure(_ e: QuartzCore::CAEmitterLayer, size: CoreFoundation::CGSize, look: BunnSDK::ParticleLook?, boost: CoreFoundation::CGFloat = 1)
+  @_Concurrency::MainActor public static func burst(in layer: QuartzCore::CALayer, kind: BunnSDK::ParticleKind, along rect: CoreFoundation::CGRect, count: Swift::Int = 40)
+}
+@objc @_inheritsConvenienceInitializers @_Concurrency::MainActor final public class ParticleCanvas : AppKit::NSView {
+  @_Concurrency::MainActor final public let overlay: QuartzCore::CALayer
+  @_Concurrency::MainActor final public var boost: CoreFoundation::CGFloat
+  @_Concurrency::MainActor @objc override dynamic public init(frame: Foundation::NSRect)
+  @_Concurrency::MainActor @objc required dynamic public init?(coder: Foundation::NSCoder)
+  @_Concurrency::MainActor final public func show(_ look: BunnSDK::ParticleLook?)
+  @_Concurrency::MainActor @objc override final public func layout()
+  @objc deinit
+}
+@_Concurrency::MainActor @preconcurrency public struct ParticleView : SwiftUI::NSViewRepresentable {
+  @_Concurrency::MainActor @preconcurrency public var look: BunnSDK::ParticleLook?
+  @_Concurrency::MainActor @preconcurrency public var boost: CoreFoundation::CGFloat
+  @_Concurrency::MainActor @preconcurrency public var cornerRadius: CoreFoundation::CGFloat
+  @_Concurrency::MainActor @preconcurrency public init(look: BunnSDK::ParticleLook?, boost: CoreFoundation::CGFloat = 1, cornerRadius: CoreFoundation::CGFloat = 0)
+  @_Concurrency::MainActor @preconcurrency public func makeNSView(context: BunnSDK::ParticleView.SwiftUI::Context) -> BunnSDK::ParticleCanvas
+  @_Concurrency::MainActor @preconcurrency public func updateNSView(_ c: BunnSDK::ParticleCanvas, context: BunnSDK::ParticleView.SwiftUI::Context)
+  public typealias Body = Swift::Never
+  public typealias Coordinator = Swift::Void
+  public typealias NSViewType = BunnSDK::ParticleCanvas
 }
 @_Concurrency::MainActor @preconcurrency public struct SettingsNote : SwiftUICore::View {
   @_Concurrency::MainActor @preconcurrency public var text: Swift::String
@@ -797,6 +875,11 @@ extension BunnSDK::BunnySecureField : Swift::Sendable {}
 extension BunnSDK::Condition : Swift::Equatable {}
 extension BunnSDK::Condition : Swift::Hashable {}
 extension BunnSDK::Condition : Swift::RawRepresentable {}
+extension BunnSDK::ParticleKind : Swift::Equatable {}
+extension BunnSDK::ParticleKind : Swift::Hashable {}
+extension BunnSDK::ParticleKind : Swift::RawRepresentable {}
+extension BunnSDK::BunnParticles : Swift::Sendable {}
+extension BunnSDK::ParticleView : Swift::Sendable {}
 extension BunnSDK::SettingsNote : Swift::Sendable {}
 extension BunnSDK::SettingsRow : Swift::Sendable {}
 extension BunnSDK::Hairline : Swift::Sendable {}

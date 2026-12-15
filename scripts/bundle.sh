@@ -35,7 +35,7 @@ mark() { printf '%s' "$2" > ".build/stamps/$1"; }
 hashof() { shasum "$@" | shasum | cut -c1-40; }
 SDKH=$(hashof $SDK_SRC)$(printf '%s' "$SDK" | shasum | cut -c1-8)
 COREH=$(hashof $CORE_SRC .build/StoreKey.swift scripts/main.swift)
-WIDGETH=$(hashof Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift)
+WIDGETH=$(hashof Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift Sources/Fall/FallFeed.swift)
 printf '%s' "$SDKH" > .build/stamps/sdk-src   # apps.sh rebuilds a plugin when this changes
 build_arch() {
   ARCH=$1
@@ -64,7 +64,7 @@ build_arch() {
   # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
   if ! fresh "widget-$ARCH" "$WIDGETH" ".build/BunnsuiteWidget-$ARCH"; then
     swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
-      -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift -o ".build/BunnsuiteWidget-$ARCH"
+      -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift Sources/Fall/FallFeed.swift -o ".build/BunnsuiteWidget-$ARCH"
     mark "widget-$ARCH" "$WIDGETH"
   fi
 }
