@@ -6,3 +6,4 @@ Bunnsuite.app/
 .claude/worktrees/
 scripts/google.env
 scripts/apps.key
+supabase/
