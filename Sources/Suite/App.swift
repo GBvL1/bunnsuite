@@ -14,6 +14,9 @@ enum Entry {
         if let i = args.firstIndex(of: "--icon-legacy"), i + 1 < args.count {
             MainActor.assumeIsolated { AppIcon.render(to: args[i + 1], legacy: true) }; return
         }
+        if let i = args.firstIndex(of: "--logos"), i + 1 < args.count {
+            MainActor.assumeIsolated { BunnySheet.renderLogos(to: args[i + 1]) }; return
+        }
         if let i = args.firstIndex(of: "--bunnies"), i + 1 < args.count {
             MainActor.assumeIsolated { BunnySheet.render(to: args[i + 1]) }; return
         }

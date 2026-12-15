@@ -33,6 +33,17 @@ enum BunnySheet {
         print("wrote \(path)")
     }
 
+    /// `--logos dir` writes each app's store logo as `<id>.png` (256 px), for the README. Run from the repo root.
+    @MainActor static func renderLogos(to dir: String) {
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        for m in storeMascots() {
+            let r = ImageRenderer(content: BunnyLogo(m.1, colors: m.2, size: 128).padding(4)); r.scale = 2
+            guard let t = r.nsImage?.tiffRepresentation, let png = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) else { continue }
+            try? png.write(to: URL(fileURLWithPath: dir + "/" + m.0.replacingOccurrences(of: ".json", with: "") + ".png"))
+        }
+        print("wrote logos to \(dir)")
+    }
+
     private static func storeMascots() -> [(String, Mascot?, [Color])] {
         let dir = URL(fileURLWithPath: "scripts/store")
         let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.sorted { $0.path < $1.path }
