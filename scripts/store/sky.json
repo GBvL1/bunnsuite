@@ -1,0 +1,3 @@
+{"version": "1.0", "id": "sky", "dir": "Sky", "title": "Bunnsky", "symbol": "moon.stars.fill", "mascot": {"breed": "blackTan", "wear": ["nightcap"]}, "tint": ["4B4F9E", "141A3F"],
+ "subtitle": "The moon, the golden hour and what's up tonight.",
+ "about": "See the moon's real phase, sunrise and sunset with golden and blue hour, and whether tonight is worth looking up: clear, dark, or washed out by a bright moon. Meteor showers count down to their peak, the aurora chance appears where it can reach you, and an optional notification after sunset tells you when the stars are out. A desktop widget shows the moon. It uses the place you set in Bunnweather, and the moon and sun are worked out on your Mac."}

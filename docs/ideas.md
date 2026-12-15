@@ -1,4 +1,6 @@
-# New app ideas (not started)
+# New app ideas
+
+Built so far (2026-12-15): Bunnawake, Bunncount, Bunnsky. Still ideas: Bunnpet, Bunnbasket.
 
 Five candidate apps, picked 2026-12-15. Weather-only ideas live in `docs/feature-ideas.md`. Each app needs both looks (rail `symbol`, bunny `mascot` in `SuiteModule.mascot` and `scripts/store/<id>.json`), uses house controls, and adds a menu bar row only where noted. Paths checked against the code on 2026-12-15.
 
@@ -25,7 +27,9 @@ Bunnawake (smallest) → Bunncount → Bunnsky → Bunnpet → Bunnbasket (needs
 - **Later:** import from Apple Calendar (`Bunn.calendar`) or a trip's dates.
 - **Risks:** birthdays from Contacts need the Contacts framework (not used anywhere yet) and a new permission prompt; ad-hoc signing means it asks again after each hand install (say so in release notes). MVP can skip Contacts.
 
-## Bunnsky: moon and stars
+## Bunnsky: moon and stars (built, `Sources/Sky/`)
+Shipped with the nightcap bunny (no new prop), meteor showers, NOAA aurora guide (cached 3 h), a "look up tonight" notification and a desktop widget. The stargazing call is a simple rule on Bunnweather's night symbol and the moon's brightness, not a calibrated forecast.
+
 - **Look:** symbol `moon.stars.fill`, blackTan bunny with `nightcap` and a new `telescope` prop. Subtitle: "The moon, the golden hour and what's up tonight."
 - **MVP:** moon phase and illumination, days to full moon, sunrise and sunset, golden and blue hour, "good night for stargazing" from cloud cover; sky drawn with the existing night stars.
 - **Reuses:** `Moon` (phase, illumination, name, `daysToFull`) and `Sun.times` in `Sources/SDK/Sun.swift`; `TimeOfDay` and `Palette` in `Sources/SDK/Theme.swift`; `Sky` in `Sources/Weather/Views/Sky.swift`; places and cloud forecasts through `Bunn.places`. Golden/blue hour is new maths on top of `Sun`.
