@@ -8,7 +8,7 @@ SDK=$(ls -d /Library/Developer/CommandLineTools/SDKs/MacOSX26*.sdk 2>/dev/null |
 [ -n "$SDK" ] || SDK=$(xcrun --show-sdk-path)
 mkdir -p .build
 # Store signing key: made once. The public half is compiled into the app; the private half (scripts/apps.key, never in git) signs the downloadable apps.
-swiftc -O -sdk "$SDK" scripts/sign.swift -o .build/sign
+[ .build/sign -nt scripts/sign.swift ] || swiftc -O -sdk "$SDK" scripts/sign.swift -o .build/sign
 [ -f scripts/apps.key ] || .build/sign keygen scripts/apps.key scripts/apps.pub
 sh scripts/sparkle.sh
 # Three layers. BunnSDK (Sources/SDK + the shared feed files) is the stable library downloaded apps link to; it is built with
@@ -20,32 +20,68 @@ CORE_SRC=$(find Sources -name '*.swift' -not -path 'Sources/Commute/*' -not -pat
 printf 'enum StoreKey { static let publicKey = "%s" }\n' "$(cat scripts/apps.pub)" > .build/StoreKey.swift
 SDKV=$(sed -n 's/.*sdkVersion = "\(.*\)".*/\1/p' Sources/SDK/Bunn.swift)
 printf '%s' "$SDKV" > .build/sdk-version.txt
-for ARCH in arm64 x86_64; do
+# Incremental: each step is skipped when a hash of its inputs matches the stamp from its last successful run (.build/stamps).
+# BUNN_CLEAN=1 ignores the stamps (releases always do). Both chips build at the same time.
+T_START=$(date +%s)
+[ -z "$BUNN_CLEAN" ] || rm -rf .build/stamps
+mkdir -p .build/stamps
+fresh() {   # fresh <step> <hash> <output files...>: true when the stamp matches and every output still exists
+  [ -z "$BUNN_CLEAN" ] || return 1
+  [ "$(cat ".build/stamps/$1" 2>/dev/null)" = "$2" ] || return 1
+  shift 2
+  for o in "$@"; do [ -e "$o" ] || return 1; done
+}
+mark() { printf '%s' "$2" > ".build/stamps/$1"; }
+hashof() { shasum "$@" | shasum | cut -c1-40; }
+SDKH=$(hashof $SDK_SRC)$(printf '%s' "$SDK" | shasum | cut -c1-8)
+COREH=$(hashof $CORE_SRC .build/StoreKey.swift scripts/main.swift)
+WIDGETH=$(hashof Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift)
+printf '%s' "$SDKH" > .build/stamps/sdk-src   # apps.sh rebuilds a plugin when this changes
+build_arch() {
+  ARCH=$1
   mkdir -p ".build/mod-$ARCH" ".build/lib-$ARCH"
-  swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-    -module-name BunnSDK -emit-library -emit-module -emit-module-path ".build/mod-$ARCH/BunnSDK.swiftmodule" \
-    -enable-library-evolution -emit-module-interface-path ".build/mod-$ARCH/BunnSDK.swiftinterface" \
-    -Xlinker -install_name -Xlinker @rpath/libBunnSDK.dylib \
-    $SDK_SRC -o ".build/lib-$ARCH/libBunnSDK.dylib"
-  swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
-    -module-name BunnKit -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnSDK -F .build/sparkle -framework Sparkle \
-    -Xlinker -rpath -Xlinker @loader_path \
-    -Xlinker -install_name -Xlinker @rpath/libBunnKit.dylib \
-    -emit-module -emit-module-path ".build/mod-$ARCH/BunnKit.swiftmodule" \
-    $CORE_SRC .build/StoreKey.swift -o ".build/lib-$ARCH/libBunnKit.dylib"
-  swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit -lBunnSDK -F .build/sparkle \
-    -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
-    scripts/main.swift -o .build/Bunnsuite-$ARCH
+  if ! fresh "sdk-$ARCH" "$SDKH" ".build/lib-$ARCH/libBunnSDK.dylib" ".build/mod-$ARCH/BunnSDK.swiftmodule"; then
+    swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
+      -module-name BunnSDK -emit-library -emit-module -emit-module-path ".build/mod-$ARCH/BunnSDK.swiftmodule" \
+      -enable-library-evolution -emit-module-interface-path ".build/mod-$ARCH/BunnSDK.swiftinterface" \
+      -Xlinker -install_name -Xlinker @rpath/libBunnSDK.dylib \
+      $SDK_SRC -o ".build/lib-$ARCH/libBunnSDK.dylib"
+    mark "sdk-$ARCH" "$SDKH"
+  fi
+  KH="$SDKH$COREH"   # the core and the executable also depend on the SDK it links
+  if ! fresh "core-$ARCH" "$KH" ".build/lib-$ARCH/libBunnKit.dylib" ".build/Bunnsuite-$ARCH"; then
+    swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" \
+      -module-name BunnKit -emit-library -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnSDK -F .build/sparkle -framework Sparkle \
+      -Xlinker -rpath -Xlinker @loader_path \
+      -Xlinker -install_name -Xlinker @rpath/libBunnKit.dylib \
+      -emit-module -emit-module-path ".build/mod-$ARCH/BunnKit.swiftmodule" \
+      $CORE_SRC .build/StoreKey.swift -o ".build/lib-$ARCH/libBunnKit.dylib"
+    swiftc -O -swift-version 5 -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -I ".build/mod-$ARCH" -L ".build/lib-$ARCH" -lBunnKit -lBunnSDK -F .build/sparkle \
+      -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -rpath -Xlinker @executable_path \
+      scripts/main.swift -o ".build/Bunnsuite-$ARCH"
+    mark "core-$ARCH" "$KH"
+  fi
   # Desktop widget: a WidgetKit extension that reads what the app writes (Sources/Shared/WidgetFeed.swift).
-  swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
-    -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift -o .build/BunnsuiteWidget-$ARCH
-done
+  if ! fresh "widget-$ARCH" "$WIDGETH" ".build/BunnsuiteWidget-$ARCH"; then
+    swiftc -O -swift-version 5 -parse-as-library -sdk "$SDK" -target "$ARCH-apple-macosx14.0" -application-extension \
+      -Xlinker -e -Xlinker _NSExtensionMain Widget/*.swift Sources/Shared/*.swift Sources/Clock/ClockFeed.swift -o ".build/BunnsuiteWidget-$ARCH"
+    mark "widget-$ARCH" "$WIDGETH"
+  fi
+}
+build_arch arm64 > .build/build-arm64.log 2>&1 & P1=$!
+build_arch x86_64 > .build/build-x86_64.log 2>&1 & P2=$!
+OK=1; wait $P1 || OK=0; wait $P2 || OK=0
+if [ $OK = 0 ]; then cat .build/build-arm64.log .build/build-x86_64.log; echo "bundle.sh: build failed"; exit 1; fi
+grep -h "error:" .build/build-arm64.log .build/build-x86_64.log || true
+echo "[time] core, SDK and widget: $(( $(date +%s) - T_START ))s"
 lipo -create .build/Bunnsuite-arm64 .build/Bunnsuite-x86_64 -output .build/Bunnsuite
 for L in BunnKit BunnSDK; do lipo -create .build/lib-arm64/lib$L.dylib .build/lib-x86_64/lib$L.dylib -output .build/lib$L.dylib; done   # next to .build/Bunnsuite for dev runs
 lipo -create .build/BunnsuiteWidget-arm64 .build/BunnsuiteWidget-x86_64 -output .build/BunnsuiteWidget
 sh scripts/abi-guard.sh   # BunnSDK may only grow within a major version
 # Downloadable apps and their signed local catalog (.build/apps).
+T_APPS=$(date +%s)
 SDK="$SDK" VERSION="$VERSION" sh scripts/apps.sh
+echo "[time] apps: $(( $(date +%s) - T_APPS ))s"
 APP=Bunnsuite.app/Contents
 rm -rf Bunnsuite.app
 mkdir -p "$APP/MacOS"
@@ -108,4 +144,4 @@ codesign --force --deep --sign - "$APP/Frameworks/Sparkle.framework"
 codesign --force --sign - "$APP/Frameworks/libBunnSDK.dylib"
 codesign --force --sign - "$APP/Frameworks/libBunnKit.dylib"
 codesign --force --sign - Bunnsuite.app
-echo "Built $(pwd)/Bunnsuite.app"
+echo "Built $(pwd)/Bunnsuite.app in $(( $(date +%s) - T_START ))s"

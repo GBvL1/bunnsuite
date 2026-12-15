@@ -159,11 +159,11 @@ struct MainView: View {
         let f = r.forecast
         if !r.warnings.isEmpty { WarningsBanner(warnings: r.warnings, tz: r.timezone, palette: p) }
         HourlyCard(f: f, tz: r.timezone, mood: mood, ensemble: r.ensemble).frame(height: 188)
-        BestTimeCard(f: f, tz: r.timezone, palette: p)
         HStack(alignment: .top, spacing: 14) {
             DailyCard(f: f, tz: r.timezone, palette: p, detail: $detail).fixedSize(horizontal: false, vertical: true)
             SourcesCard(f: f, palette: p, track: r.track).fixedSize(horizontal: false, vertical: true).frame(width: 250)
         }
+        BestTimeCard(f: f, tz: r.timezone, palette: p)
         FactsGrid(f: f, tz: r.timezone, palette: p, air: r.air, marine: r.marine)
         if let place = store.selected, Radar.covers(place) { RadarCard(palette: p) }
         DiaryCard(palette: p, refreshed: r.fetched)
