@@ -68,7 +68,7 @@ apps = []
 for it in items:
     spec, zipname, sig, version = it.split("|")
     s = json.load(open(spec))
-    apps.append({"id": s["id"], "title": s["title"], "subtitle": s["subtitle"], "about": s["about"], "symbol": s["symbol"], "tint": s["tint"],
+    apps.append({"id": s["id"], "title": s["title"], "subtitle": s["subtitle"], "about": s["about"], "symbol": s["symbol"], "tint": s["tint"], "mascot": s.get("mascot"),
                  "version": version, "coreBuild": core, "sdk": sdk, "file": zipname, "size": os.path.getsize(".build/apps/" + zipname), "sig": sig})
 json.dump({"schema": 1, "apps": apps}, open(".build/apps/apps.json", "w"), indent=1)
 PY

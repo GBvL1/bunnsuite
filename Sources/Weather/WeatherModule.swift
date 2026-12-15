@@ -6,6 +6,8 @@ import BunnSDK
 /// draws the menu bar label and pop-up, and offers places and forecasts to the other apps (`Bunn.places`).
 @MainActor final class WeatherModule: SuiteModule, PlacesService {
     let id = "weather", title = "Bunnweather", symbol = "cloud.sun.fill"
+    static let logo = Mascot(breed: "white", wear: ["umbrella", "scarf"])
+    var mascot: Mascot? { Self.logo }
     let store = PlacesStore()
     var followsSystemAppearance: Bool { true }
     func dataChanged(_ keys: Set<String>) { if keys.contains("placesShared") { store.reloadShared() } }

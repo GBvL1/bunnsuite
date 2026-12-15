@@ -34,8 +34,8 @@ struct CommuteRoot: View {
         .foregroundStyle(pal.ink)
         .environment(\.colorScheme, .dark)
         .animation(house(reduce), value: isEmpty)
-        .sheet(item: $adding) { AddSheet(model: model, trip: $0 == .trip) }
-        .sheet(isPresented: $planning, onDismiss: { model.pendingTrip = nil }) { PlanSheet(model: model, request: model.pendingTrip) }
+        .sheet(item: $adding) { AddSheet(model: model, trip: $0 == .trip).dismissOnOutsideClick() }
+        .sheet(isPresented: $planning, onDismiss: { model.pendingTrip = nil }) { PlanSheet(model: model, request: model.pendingTrip).dismissOnOutsideClick() }
         .onChange(of: model.pendingTrip) { _, r in if r != nil { planning = true } }
         .onAppear { if model.pendingTrip != nil { planning = true } }
         // Id changes with visibility: hidden window cancels the loop, showing it again restarts it.
@@ -46,7 +46,7 @@ struct CommuteRoot: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            BunnyView(wear: [.tuxedo]).frame(width: 28, height: 34)
+            BunnyMascot(CommuteModule.logo).frame(width: 34, height: 41)
             Text("Bunntravel").font(.serif(26, .semibold))
             Spacer()
             if model.offline {

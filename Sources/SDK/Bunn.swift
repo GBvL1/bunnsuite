@@ -119,7 +119,7 @@ public extension SuiteHost {
 
 public enum Bunn {
     /// "major.minor". Same major and an app minor not above this = the app loads. See docs/sdk.md.
-    public static let sdkVersion = "1.4"
+    public static let sdkVersion = "1.5"
     /// `@AppStorage` key of the app selected in the rail.
     public static let appKey = "suiteApp"
     /// Where an app keeps its settings and saved data: `~/Library/Preferences/app.bunnsuite.<app>.plist` ("suite" holds what every

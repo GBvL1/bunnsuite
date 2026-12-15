@@ -193,7 +193,7 @@ struct ClockRoot: View {
 
     private func header(_ tab: ClockTab) -> some View {
         HStack(spacing: 12) {
-            BunnyView().frame(width: 28, height: 34)
+            BunnyMascot(ClockModule.logo).frame(width: 34, height: 41)
             Text("Bunnclock").font(.serif(26, .semibold))
             Spacer()
             BunnyChips(options: ClockTab.allCases.map { (id: $0.rawValue, label: $0.rawValue) },
@@ -705,7 +705,7 @@ private struct AlarmsView: View {
             }
             ForEach(store.alarms) { a in card(a) }
         }
-        .sheet(item: $editing) { a in AlarmEditor(alarm: a) { editing = nil } }
+        .sheet(item: $editing) { a in AlarmEditor(alarm: a) { editing = nil }.dismissOnOutsideClick() }
     }
 
     private var newButton: some View {

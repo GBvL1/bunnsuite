@@ -34,10 +34,10 @@ Read this first. It says where things live and how to do the usual jobs. Rules a
 - `dmg.sh`, `apps.sh` (called by bundle.sh), `publish-apps.sh`, `appcast.sh`, `release.sh`, `verify-live.sh`: release only, never without the user's go-ahead.
 
 ## How to
-- **Build and run:** `scripts/bundle.sh`, quit and reopen `Bunnsuite.app`. Preview one tab: `BUNN_APP=clock BUNN_SNAPSHOT=out.png .build/Bunnsuite`.
+- **Build and run:** `scripts/bundle.sh`, quit and reopen `Bunnsuite.app`. Preview one tab: `BUNN_APP=clock BUNN_SNAPSHOT=out.png .build/Bunnsuite`. Preview the store logos: `.build/Bunnsuite --bunnies out.png` (from the repo root) draws them all at the top of the bunny sheet.
 - **Quick check:** `scripts/check.sh`.
 - **Add an SDK hook:** add it to the protocol and give it a default in the extension (same file, `Bunn.swift`), bump the minor of `sdkVersion`, `sh scripts/abi-guard.sh --update`, document it in `docs/sdk.md`, bump the versions of the apps that use it in `scripts/store/*.json`.
-- **Add an app:** a `Sources/<Dir>/` folder with a `SuiteModule` and `@_cdecl("bunnModule")`, plus `scripts/store/<id>.json`.
+- **Add an app:** a `Sources/<Dir>/` folder with a `SuiteModule` and `@_cdecl("bunnModule")`, plus `scripts/store/<id>.json`. It needs a `symbol` (rail) and a `mascot` (a `mascot` property on the module and the same `mascot` in its store json).
 - **Synced vs local data:** an app's settings live in `Bunn.defaults(for: "<app>")`. Everything is synced except the keys in the module's `localKeys` (current location, caches, device-specific things). React to synced changes in `dataChanged(_:)`.
 - **Cross-app link:** register `handle(url:)` in the target module; open it with `NSWorkspace.shared.open(URL("bunnsuite://<app>/..."))`. Never import another app's types; use `Bunn.host`, `Bunn.places`, `Bunn.timers`, `Bunn.calendar`.
 - **Test sync live:** create two throwaway users with SQL on the Supabase project (`gwwuwdssxsjbmpdhggfd`), run `BUNN_SYNC_TEST=1 BUNN_SYNC_A=<email> BUNN_SYNC_B=<email> BUNN_SYNC_PW=<pw> .build/Bunnsuite --selftest`, delete the users. Two-instance test: run `Bunnsuite.app/Contents/MacOS/Bunnsuite` twice with `BUNN_PREFS=ta|tb BUNN_SYNC_ALWAYS=1 BUNN_SYNC_AUTOLOGIN=email:pw` and stop them by PID.

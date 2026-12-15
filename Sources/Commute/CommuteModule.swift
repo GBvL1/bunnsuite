@@ -5,6 +5,8 @@ import BunnSDK
 /// Bunntravel as a downloadable app: everything the core needs from it, behind `SuiteModule`.
 @MainActor final class CommuteModule: SuiteModule {
     let id = "commute", title = "Bunntravel", symbol = "tram.fill"
+    static let logo = Mascot(breed: "fawn", wear: ["ticket"])
+    var mascot: Mascot? { Self.logo }
     func root() -> AnyView { AnyView(CommuteRoot()) }
     func peekRow(_ palette: Palette) -> AnyView? { AnyView(CommutePeekRow(palette: palette)) }
     func labelMark() -> AnyView? {

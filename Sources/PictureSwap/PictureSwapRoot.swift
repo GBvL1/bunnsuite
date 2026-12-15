@@ -122,7 +122,7 @@ struct PictureSwapRoot: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            BunnyView().frame(width: 28, height: 34)
+            BunnyMascot(PictureSwapModule.logo).frame(width: 34, height: 41)
             Text("Bunnshare").font(.serif(26, .semibold))
             Spacer()
             if model.code != nil {

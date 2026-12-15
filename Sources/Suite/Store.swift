@@ -16,6 +16,7 @@ struct CatalogApp: Codable, Identifiable, Hashable {
     var size: Int
     var sig: String         // base64 Ed25519 over `StoreCrypto.message`
     var tint: [String]?     // two hex colours for the card art
+    var mascot: Mascot?     // the app's logo bunny (SDK 1.5); nil draws the plain white bunny
 }
 /// `schema` 1 = this format. The published catalog keeps every older entry, so Macs on an older core keep their matching apps.
 struct Catalog: Codable { var schema: Int?; var apps: [CatalogApp] }

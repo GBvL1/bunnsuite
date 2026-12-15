@@ -120,6 +120,7 @@ public enum BunnyPose {
 }
 public enum BunnyAccessory {
   case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath
+  case calendar, alarmClock, ticket, loveLetter
   public static func == (a: BunnSDK::BunnyAccessory, b: BunnSDK::BunnyAccessory) -> Swift::Bool
   public func hash(into hasher: inout Swift::Hasher)
   public var hashValue: Swift::Int {
@@ -158,6 +159,43 @@ public enum Breed : Swift::Int, Swift::CaseIterable {
   }
   @_Concurrency::MainActor @preconcurrency public init(breed: BunnSDK::Breed = .white, pose: BunnSDK::BunnyPose = .sit, wear: [BunnSDK::BunnyAccessory] = [], earTwitch: Swift::Double = 0, stretch: Swift::Double = 0, facingLeft: Swift::Bool = false, earDroop: Swift::Double = 0)
   public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK9BunnyViewV4bodyQrvp", 0) __
+}
+public struct Mascot : Swift::Codable, Swift::Hashable, Swift::Sendable {
+  public var breed: Swift::String
+  public var wear: [Swift::String]
+  public init(breed: Swift::String = "white", wear: [Swift::String] = [])
+  public static let plain: BunnSDK::Mascot
+  public var bunnyBreed: BunnSDK::Breed {
+    get
+  }
+  public var accessories: [BunnSDK::BunnyAccessory] {
+    get
+  }
+  public static func == (a: BunnSDK::Mascot, b: BunnSDK::Mascot) -> Swift::Bool
+  public func encode(to encoder: any Swift::Encoder) throws
+  public func hash(into hasher: inout Swift::Hasher)
+  public var hashValue: Swift::Int {
+    get
+  }
+  public init(from decoder: any Swift::Decoder) throws
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyMascot : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var mascot: BunnSDK::Mascot
+  @_Concurrency::MainActor @preconcurrency public init(_ mascot: BunnSDK::Mascot?)
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK11BunnyMascotV4bodyQrvp", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyLogo : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var mascot: BunnSDK::Mascot
+  @_Concurrency::MainActor @preconcurrency public var colors: [SwiftUICore::Color]
+  @_Concurrency::MainActor @preconcurrency public var size: CoreFoundation::CGFloat
+  @_Concurrency::MainActor @preconcurrency public init(_ mascot: BunnSDK::Mascot?, colors: [SwiftUICore::Color], size: CoreFoundation::CGFloat = 56)
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK9BunnyLogoV4bodyQrvp", 0) __
 }
 public func bunnySpring(_ reduce: Swift::Bool) -> SwiftUICore::Animation?
 @_Concurrency::MainActor @preconcurrency public struct BunnyToggle : SwiftUICore::View {
@@ -287,6 +325,10 @@ public enum HTTP {
   public static let iso: Foundation::ISO8601DateFormatter
 }
 public let bunnMenuGlyph: AppKit::NSImage
+extension SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public func dismissOnOutsideClick() -> some SwiftUICore::View
+  
+}
 @_Concurrency::MainActor @preconcurrency public struct SettingsNote : SwiftUICore::View {
   @_Concurrency::MainActor @preconcurrency public var text: Swift::String
   @_Concurrency::MainActor @preconcurrency public var palette: BunnSDK::Palette
@@ -348,6 +390,7 @@ extension SwiftUICore::Font {
   @_Concurrency::MainActor func notificationTapped(_ info: [Swift::AnyHashable : Any], action: Swift::String) -> Swift::Bool
   @_Concurrency::MainActor var localKeys: Swift::Set<Swift::String> { get }
   @_Concurrency::MainActor func dataChanged(_ keys: Swift::Set<Swift::String>)
+  @_Concurrency::MainActor var mascot: BunnSDK::Mascot? { get }
 }
 extension BunnSDK::SuiteModule {
   @_Concurrency::MainActor public func menuLabel() -> SwiftUICore::AnyView?
@@ -361,6 +404,9 @@ extension BunnSDK::SuiteModule {
     get
   }
   @_Concurrency::MainActor public func dataChanged(_ keys: Swift::Set<Swift::String>)
+  @_Concurrency::MainActor public var mascot: BunnSDK::Mascot? {
+    get
+  }
 }
 public struct MenuExtras {
   public var peek: @_Concurrency::MainActor (_ app: Swift::String, _ palette: BunnSDK::Palette) -> SwiftUICore::AnyView
@@ -680,6 +726,8 @@ extension BunnSDK::Breed : Swift::Equatable {}
 extension BunnSDK::Breed : Swift::Hashable {}
 extension BunnSDK::Breed : Swift::RawRepresentable {}
 extension BunnSDK::BunnyView : Swift::Sendable {}
+extension BunnSDK::BunnyMascot : Swift::Sendable {}
+extension BunnSDK::BunnyLogo : Swift::Sendable {}
 extension BunnSDK::BunnyToggle : Swift::Sendable {}
 extension BunnSDK::BunnyChips : Swift::Sendable {}
 extension BunnSDK::BunnyButtonStyle : Swift::Sendable {}

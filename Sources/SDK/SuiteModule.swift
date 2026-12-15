@@ -42,6 +42,8 @@ import UserNotifications
     /// Sync wrote these keys into this app's `Bunn.defaults(for:)` from another Mac; re-read whatever was loaded once at launch.
     /// `@AppStorage` views update on their own. Since 1.3.
     func dataChanged(_ keys: Set<String>)
+    /// The app's logo bunny: the store tile and the header of its page (the rail keeps `symbol`). nil = the plain white bunny. Since 1.5.
+    var mascot: Mascot? { get }
 }
 
 public extension SuiteModule {
@@ -52,6 +54,7 @@ public extension SuiteModule {
     func notificationTapped(_ info: [AnyHashable: Any], action: String) -> Bool { false }
     var localKeys: Set<String> { [] }
     func dataChanged(_ keys: Set<String>) {}
+    var mascot: Mascot? { nil }
 }
 
 /// What the core hands an app that draws the whole menu bar pop-up. Since 1.2.

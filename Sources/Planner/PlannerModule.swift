@@ -4,6 +4,8 @@ import BunnSDK
 /// Bunnplanner as a standard app: preinstalled, never removed, updated on its own from the store.
 @MainActor final class PlannerModule: SuiteModule {
     let id = "planner", title = "Bunnplanner", symbol = "calendar"
+    static let logo = Mascot(breed: "dutch", wear: ["calendar"])
+    var mascot: Mascot? { Self.logo }
     init() { Bunn.calendar = CalendarStore.shared }
     func root() -> AnyView { AnyView(PlannerRoot()) }
     func peekRow(_ palette: Palette) -> AnyView? { AnyView(PlannerPeekRow(palette: palette)) }

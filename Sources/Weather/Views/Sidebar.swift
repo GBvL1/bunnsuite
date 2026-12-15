@@ -35,7 +35,7 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                BunnyView().frame(width: 28, height: 34)
+                BunnyMascot(WeatherModule.logo).frame(width: 30, height: 36)
                 Text("Bunnweather").font(.serif(16, .semibold)).foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 Button { showCompare.toggle() } label: { Image(systemName: "rectangle.split.2x1").font(.system(size: 13, weight: .medium)) }

@@ -1,7 +1,10 @@
 import SwiftUI
 
 public enum BunnyPose { case sit, leap, sleep }
-public enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath }
+public enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath
+    // Since 1.5: app mascot props, held in both paws in front of the tummy.
+    case calendar, alarmClock, ticket, loveLetter
+}
 
 /// Coats, loosely after real rabbit breeds.
 public enum Breed: Int, CaseIterable {
@@ -182,7 +185,7 @@ private struct BunnyArt {
 
         for p in g.paws { paw(&ctx, p.0, p.1) }
         if has(.mittens) { for p in g.paws { mitten(&ctx, p.0, p.1) } }
-        if pose == .sit { held(&ctx) }
+        if pose == .sit { held(&ctx); carried(&ctx) }
 
         face(&ctx, g)
         if plush { stitches(&ctx, g) }
@@ -477,6 +480,85 @@ private struct BunnyArt {
             ctx.fill(blob(x, y - 4, 11, 11, seed: 43, wobble: 0), with: .color(Palette.gold.opacity(0.25)))
             outlined(&ctx, blob(x, y - 4, 3.8, 5, seed: 44, wobble: 0.02), Color(hex: 0xF7E3A0))
         }
+    }
+
+    /// Mascot props (since 1.5): held in both paws in front of the tummy, paws drawn again over the edges.
+    private func carried(_ base: inout GraphicsContext) {
+        let c = CGPoint(x: 50, y: 78)
+        // A touch larger than life, so the prop still reads on a 40 pt logo.
+        var ctx = base
+        ctx.translateBy(x: c.x, y: c.y); ctx.scaleBy(x: 1.2, y: 1.2); ctx.translateBy(x: -c.x, y: -c.y)
+        var drew = true
+        if has(.loveLetter) {
+            var t = ctx; t.translateBy(x: c.x, y: c.y); t.rotate(by: .degrees(-6))
+            let env = Path(roundedRect: CGRect(x: -13, y: -8.5, width: 26, height: 17), cornerRadius: 1.8)
+            outlined(&t, env, Palette.creamBase)
+            var flap = Path(); flap.move(to: CGPoint(x: -12.5, y: -8)); flap.addLine(to: CGPoint(x: 0, y: 1.5)); flap.addLine(to: CGPoint(x: 12.5, y: -8))
+            t.stroke(flap, with: .color(ink), style: .init(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+            outlined(&t, heart(CGPoint(x: 0, y: 2), 4.6), Color(hex: 0xD2443A), 1.1)
+        } else if has(.calendar) {
+            let page = Path(roundedRect: CGRect(x: c.x - 11, y: c.y - 10, width: 22, height: 21), cornerRadius: 2.2)
+            outlined(&ctx, page, .white)
+            var c2 = ctx; c2.clip(to: page)
+            c2.fill(Path(CGRect(x: c.x - 11, y: c.y - 10, width: 22, height: 6.5)), with: .color(Color(hex: 0xD2443A)))
+            ctx.stroke(page, with: .color(ink), lineWidth: 1.4)
+            for dx: CGFloat in [-5.5, 5.5] {
+                outlined(&ctx, Path(roundedRect: CGRect(x: c.x + dx - 1.1, y: c.y - 13, width: 2.2, height: 5.5), cornerRadius: 1.1), Palette.gold, 0.9)
+            }
+            for r in 0..<2 { for col in 0..<3 {
+                let x = c.x - 7 + CGFloat(col) * 5.2, y = c.y - 0.5 + CGFloat(r) * 5
+                let today = r == 1 && col == 1
+                ctx.fill(Path(roundedRect: CGRect(x: x, y: y, width: 3.6, height: 3.2), cornerRadius: 0.8),
+                         with: .color(today ? Color(hex: 0xD2443A) : ink.opacity(0.35)))
+            } }
+        } else if has(.alarmClock) {
+            let o = CGPoint(x: c.x, y: c.y - 1)
+            for (dx, rot) in [(-7.5, -0.6), (7.5, 0.6)] {
+                outlined(&ctx, blob(o.x + dx, o.y - 9, 4.6, 3.4, rot: rot, seed: 60, wobble: 0.02), Palette.gold, 1.2)
+            }
+            for dx: CGFloat in [-6, 6] {
+                var leg = Path(); leg.move(to: CGPoint(x: o.x + dx * 0.9, y: o.y + 8)); leg.addLine(to: CGPoint(x: o.x + dx * 1.2, y: o.y + 12))
+                ctx.stroke(leg, with: .color(ink), style: .init(lineWidth: 1.8, lineCap: .round))
+            }
+            outlined(&ctx, blob(o.x, o.y, 11, 11, seed: 61, wobble: 0.01), Color(hex: 0x3C5A9A))
+            outlined(&ctx, blob(o.x, o.y, 8, 8, seed: 62, wobble: 0.01), Palette.creamBase, 1)
+            var hands = Path(); hands.move(to: CGPoint(x: o.x, y: o.y - 5.5)); hands.addLine(to: o); hands.addLine(to: CGPoint(x: o.x + 4, y: o.y + 1.5))
+            ctx.stroke(hands, with: .color(ink), style: .init(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
+            ctx.fill(blob(o.x, o.y, 1.1, 1.1, seed: 63, wobble: 0), with: .color(Color(hex: 0xD2443A)))
+        } else if has(.ticket) {
+            var t = ctx; t.translateBy(x: c.x, y: c.y); t.rotate(by: .degrees(-8))
+            var tk = Path(roundedRect: CGRect(x: -14, y: -8, width: 28, height: 16), cornerRadius: 2)
+            for y: CGFloat in [-8, 8] { tk.addEllipse(in: CGRect(x: 4.5, y: y - 2.2, width: 4.4, height: 4.4)) }
+            let shape = tk.normalized(eoFill: true)
+            t.fill(shape, with: .color(Color(hex: 0xF2C94C)))
+            t.stroke(shape, with: .color(ink), lineWidth: 1.4)
+            var perf = Path(); perf.move(to: CGPoint(x: 6.7, y: -5)); perf.addLine(to: CGPoint(x: 6.7, y: 5))
+            t.stroke(perf, with: .color(ink.opacity(0.7)), style: .init(lineWidth: 1, dash: [1.6, 1.6]))
+            // A little tram: body, window, wheels.
+            outlined(&t, Path(roundedRect: CGRect(x: -10.5, y: -4.5, width: 12, height: 8), cornerRadius: 2), Color(hex: 0x4FA3A5), 1)
+            t.fill(Path(roundedRect: CGRect(x: -8.5, y: -3, width: 8, height: 3), cornerRadius: 0.8), with: .color(.white.opacity(0.9)))
+            for x: CGFloat in [-7.5, -1.5] { t.fill(blob(x, 4.2, 1.2, 1.2, seed: 64, wobble: 0), with: .color(ink)) }
+        } else { drew = false }
+        if drew { for (x, y) in [(c.x - 11, c.y + 4), (c.x + 11, c.y + 4)] { pawFront(&ctx, x, y) } }
+    }
+
+    /// A paw seen from the front, wrapped over the edge of something held.
+    private func pawFront(_ ctx: inout GraphicsContext, _ x: CGFloat, _ y: CGFloat) {
+        outlined(&ctx, blob(x, y, 4.6, 4, seed: 65 + Double(x), wobble: 0.04), fur, 1.3)
+        var toes = Path()
+        for dx: CGFloat in [-1.4, 1.4] { toes.move(to: CGPoint(x: x + dx, y: y + 0.6)); toes.addLine(to: CGPoint(x: x + dx, y: y + 2.6)) }
+        ctx.stroke(toes, with: .color(ink.opacity(0.7)), style: .init(lineWidth: 0.9, lineCap: .round))
+    }
+
+    private func heart(_ c: CGPoint, _ r: CGFloat) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: c.x, y: c.y + r))
+        p.addCurve(to: CGPoint(x: c.x - r, y: c.y - r * 0.25), control1: CGPoint(x: c.x - r * 0.4, y: c.y + r * 0.6), control2: CGPoint(x: c.x - r, y: c.y + r * 0.3))
+        p.addArc(center: CGPoint(x: c.x - r / 2, y: c.y - r * 0.3), radius: r / 2, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+        p.addArc(center: CGPoint(x: c.x + r / 2, y: c.y - r * 0.3), radius: r / 2, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+        p.addCurve(to: CGPoint(x: c.x, y: c.y + r), control1: CGPoint(x: c.x + r, y: c.y + r * 0.3), control2: CGPoint(x: c.x + r * 0.4, y: c.y + r * 0.6))
+        p.closeSubpath()
+        return p
     }
 
     /// Kite flying from the raised paw on a string.

@@ -13,6 +13,7 @@ enum Suite {
     @MainActor static var available: [String] { builtIn + ModuleRegistry.shared.downloaded.filter { !ModuleRegistry.shared.isStandard($0) && ModuleRegistry.shared.module($0) != nil } }
     @MainActor static func title(_ id: String) -> String { ModuleRegistry.shared.module(id)?.title ?? id }
     @MainActor static func symbol(_ id: String) -> String { ModuleRegistry.shared.module(id)?.symbol ?? "app" }
+    @MainActor static func mascot(_ id: String) -> Mascot? { ModuleRegistry.shared.module(id)?.mascot }
     /// The lowercased host of a `bunnsuite://` link, nil for any other URL.
     static func host(_ url: URL) -> String? { url.scheme == "bunnsuite" ? url.host?.lowercased() : nil }
 }

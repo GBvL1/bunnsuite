@@ -4,6 +4,8 @@ import BunnSDK
 /// Bunnclock as a standard app: preinstalled, never removed, updated on its own from the store.
 @MainActor final class ClockModule: SuiteModule {
     let id = "clock", title = "Bunnclock", symbol = "timer"
+    static let logo = Mascot(breed: "grey", wear: ["alarmClock"])
+    var mascot: Mascot? { Self.logo }
     var localKeys: Set<String> { ClockData.local }
     func dataChanged(_ keys: Set<String>) { ClockStore.shared.reloadFromStore() }
     init() { Bunn.timers = ClockStore.shared }

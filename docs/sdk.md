@@ -21,7 +21,7 @@ Moved out of the core into `Sources/SDK/` (the core then imports BunnSDK too, so
 |---|---|
 | Look | `Palette` (+ `make`, `gold`, `navy`, `creamBase`, `burgundy`, `blush`, fields), `TimeOfDay`, `Condition`, `Color(hex:)`, `Font.serif`, `clock(_:_:_:)` |
 | Pieces | `Card`, `Hairline`, `BunnyToggle`, `BunnyButtonStyle`, `BunnyField`, `PressStyle`, `SettingsNote`, `SettingsRow` |
-| Bunnies | `BunnyView` (all init parameters), `BunnyPose`, `BunnyAccessory`, `Breed` |
+| Bunnies | `BunnyView` (all init parameters), `BunnyPose`, `BunnyAccessory`, `Breed`, `Mascot`, `BunnyMascot`, `BunnyLogo` |
 | Suite | `SuiteModule`, `SuiteVisibility`, `Bunn` (below) |
 | Network | `HTTP` (`json`, `data`, `iso`), `ProviderError` |
 | Feeds | everything in `Sources/Shared/` (`WidgetFeed`, `TravelFeed`, `ClockFeed`, `EventFeed`, `Pairing`, `SharedPhoto`, `ShareUpload`, `jpegData`). These files are still also compiled straight into the widget extension. |
@@ -45,7 +45,7 @@ Apps never touch another app's classes. The core sets `Bunn.host` at launch to a
 }
 public struct BunnPlace: Equatable, Sendable { public var id: String; public var name: String; public var lat: Double; public var lon: Double }
 public enum Bunn {
-    public static let sdkVersion = "1.1"
+    public static let sdkVersion = "1.5"
     public static let appKey = "suiteApp"            // @AppStorage key of the selected rail app
     @MainActor public static var host: (any SuiteHost)!
     public static var check: (Bool, String) -> Void  // self-test assert, set by the core
@@ -70,7 +70,7 @@ Bunnclock and Bunnplanner are plugins like any other, but ship inside the app (`
 1. `Sources/<Dir>/`, every file `import BunnSDK` (never `BunnKit`).
 2. A `@MainActor final class XModule: SuiteModule` and
    `@_cdecl("bunnModule") public func bunnModule() -> UnsafeMutableRawPointer`.
-3. `scripts/store/<id>.json` with `id`, `dir`, `version`, title, subtitle, about, symbol, tint.
+3. `scripts/store/<id>.json` with `id`, `dir`, `version`, title, subtitle, about, symbol, tint, mascot (same as the module's `mascot`, see 1.5).
 4. `scripts/bundle.sh` builds it, `scripts/publish-apps.sh` publishes it.
 
 ## 1.2 (Weather as a standard app)
@@ -82,3 +82,12 @@ Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `S
 ## 1.4 (Bunnsuite 1.2)
 - `SuiteHost.walkWear(lat:lon:) async` and `PlacesService.walkWear(lat:lon:)`: the bunny's walk outfit for any coordinate, from the cached forecast of that place (default: empty). Added with defaults, so older Weather and apps keep working.
 - Cross-app link: `bunnsuite://commute/trip?lat=&lon=&name=&arrive=<unix>&title=` opens Bunntravel's planner filled in (My location to the place, connections that arrive in time, weather at arrival, walk outfit, leave timer). Bunnplanner's "Plan the trip" sends it.
+
+## 1.5 (mascots)
+- Every app has two looks: `symbol` (SF Symbol, in the left rail) and `mascot` (a bunny that is the app's logo in the App Store and sits in the app's header).
+- `Mascot` (Codable): `breed: String` and `wear: [String]`, names of `Breed` and `BunnyAccessory` cases. Unknown names are ignored.
+- `BunnyMascot(_ mascot: Mascot?)`: the header bunny. `BunnyLogo(_ mascot: Mascot?, colors:, size:)`: the store tile. `nil` draws a plain white bunny.
+- `SuiteModule.mascot: Mascot? { get }` (default `nil`).
+- New `BunnyAccessory` cases, held in both paws: `calendar`, `alarmClock`, `ticket`, `loveLetter`. A new app that needs a new prop adds a case on a new `case` line (minor bump).
+- `View.dismissOnOutsideClick()`: put it on a sheet's content and a click outside the sheet closes it (the system sheet only beeps). Every sheet in the suite and in every app uses it.
+- The store draws an app's logo from `"mascot"` in `scripts/store/<id>.json`, so apps not yet installed show their bunny. Keep it the same as the module's `mascot`.

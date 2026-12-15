@@ -4,6 +4,8 @@ import BunnSDK
 /// Bunnshare as a downloadable app.
 @MainActor final class PictureSwapModule: SuiteModule {
     let id = "pictureSwap", title = "Bunnshare", symbol = "photo.on.rectangle.angled"
+    static let logo = Mascot(breed: "lop", wear: ["loveLetter"])
+    var mascot: Mascot? { Self.logo }
     func root() -> AnyView { AnyView(PictureSwapRoot()) }
     func peekRow(_ palette: Palette) -> AnyView? { AnyView(SharePeekRow(palette: palette)) }
     func labelMark() -> AnyView? {

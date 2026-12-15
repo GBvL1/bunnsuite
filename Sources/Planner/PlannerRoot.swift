@@ -71,7 +71,7 @@ struct PlannerRoot: View {
         .foregroundStyle(p.ink)
         .background(LinearGradient(colors: [p.top, p.bottom], startPoint: .top, endPoint: .bottom))
         .environment(\.colorScheme, .dark)
-        .sheet(item: $selected) { EventDetail(event: $0, palette: p, weather: store.weather[$0.id]) }
+        .sheet(item: $selected) { EventDetail(event: $0, palette: p, weather: store.weather[$0.id]).dismissOnOutsideClick() }
         .onAppear {
             store.startIfAuthorized()
             if store.wantsAdd { store.wantsAdd = false; adding = true }
@@ -88,7 +88,7 @@ struct PlannerRoot: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            BunnyView().frame(width: 28, height: 34).accessibilityHidden(true)
+            BunnyMascot(PlannerModule.logo).frame(width: 34, height: 41).accessibilityHidden(true)
             Text("Bunnplanner").font(.serif(26, .semibold))
             Spacer()
             if store.access == .granted { BunnyChips(options: [("day", "Day"), ("week", "Week")], selection: modeBinding) }
