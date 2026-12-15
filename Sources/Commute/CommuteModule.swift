@@ -54,28 +54,25 @@ struct CommuteSettingsCard: View {
     var body: some View {
         let model = CommuteModel.shared
         Card(title: "Bunntravel", symbol: "tram.fill", palette: pal) {
-            SettingsNote(text: "Pin one stop or trip: it gets a row in the menu bar panel, the Bunntravel widget and the alerts below. Departures refresh only while the tab is showing, or in the hours you pick for the pinned item.", palette: pal)
-            SettingsRow(title: "Pinned") {
-                Picker("", selection: $pinnedTrip) {
-                    Text("None").tag("")
-                    ForEach(model.stops) { Text($0.name).tag("stop:\($0.id)") }
-                    ForEach(model.trips) { Text($0.title).tag("trip:\($0.id.uuidString)") }
-                }.labelsHidden().fixedSize()
-            }
-            if !pinnedTrip.isEmpty {
+            SettingsNote(text: "The pinned stop or trip gets a row in the menu bar panel, the Bunntravel widget and the alerts below. Departures refresh only while the tab is showing, or in the hours you pick here.", palette: pal)
+            let pinnedName = model.stops.first { "stop:\($0.id)" == pinnedTrip }?.name ?? model.trips.first { "trip:\($0.id.uuidString)" == pinnedTrip }?.title
+            Label(pinnedName.map { "Pinned: \($0)" } ?? "Nothing pinned. Pin a stop or trip from its card in the Bunntravel tab.", systemImage: pinnedName == nil ? "pin.slash" : "pin.fill")
+                .font(.callout.weight(.medium)).foregroundStyle(pinnedName == nil ? pal.inkSoft : Palette.gold)
+            if pinnedName != nil {
                 BunnyToggle(isOn: $alwaysOn, title: "Follow it all day")
                 if !alwaysOn {
-                    SettingsRow(title: "From") { Stepper("\(hourFrom):00", value: $hourFrom, in: 0...23).fixedSize() }
-                    SettingsRow(title: "Until") { Stepper("\(hourTo):00", value: $hourTo, in: 0...23).fixedSize() }
+                    SettingsRow(title: "From") { BunnyStepper(value: $hourFrom, in: 0...23) { "\($0):00" } }
+                    SettingsRow(title: "Until") { BunnyStepper(value: $hourTo, in: 0...23) { "\($0):00" } }
                     BunnyToggle(isOn: $weekdaysOnly, title: "Weekdays only")
                 }
-                SettingsRow(title: "Walk to the stop") { Stepper("\(walkMin) min", value: $walkMin, in: 0...30).fixedSize() }
+                SettingsRow(title: "Walk to the stop") { BunnyStepper(value: $walkMin, in: 0...30) { "\($0) min" } }
                 BunnyToggle(isOn: $leaveAlert, title: "“Leave now” alert", subtitle: "Sent even if Bunnsuite is closed.")
                     .onChange(of: leaveAlert) { _, on in if on { CommuteAlerts.askPermission() } }
                 BunnyToggle(isOn: $delayAlert, title: "Delay and cancellation alerts", subtitle: "Checked in the background while Bunnsuite is open.")
                     .onChange(of: delayAlert) { _, on in if on { CommuteAlerts.askPermission() } }
             }
         }
+        .animation(.spring(duration: 0.32, bounce: 0.2), value: alwaysOn)
         .onChange(of: pinnedTrip) { CommuteBackground.plan(); CommuteModel.shared.publish(); Task { await CommuteModel.shared.refreshPinned() } }
         .onChange(of: hourFrom) { CommuteBackground.plan() }
         .onChange(of: hourTo) { CommuteBackground.plan() }

@@ -68,6 +68,7 @@ struct PlannerSettingsCard: View {
                 }
                 if let e = store.googleError { SettingsNote(text: "Google: \(e)", palette: pal) }
             }
+            SettingsNote(text: "Choose which calendars show with the filter button in the Bunnplanner tab.", palette: pal)
             Button("Open Calendar privacy settings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!)
             }.buttonStyle(BunnyButtonStyle())
@@ -75,8 +76,8 @@ struct PlannerSettingsCard: View {
             BunnyToggle(isOn: $plannerLeave, title: "Time-to-leave alerts", subtitle: "For events with a place. Sent even if Bunnsuite is closed.")
                 .onChange(of: plannerLeave) { _, on in if on { PlannerAlerts.askPermission() }; store.reload() }
             if plannerLeave {
-                SettingsRow(title: "Alert before the start") {
-                    Picker("", selection: $plannerLead) { ForEach([10, 20, 30, 45, 60], id: \.self) { Text("\($0) min").tag($0) } }.labelsHidden().fixedSize()
+                SettingsRow(title: "Alert minutes before") {
+                    BunnyChips(options: [10, 20, 30, 45, 60].map { ($0, "\($0)") }, selection: $plannerLead)
                 }
                 .onChange(of: plannerLead) { store.reload() }
             }
@@ -84,14 +85,6 @@ struct PlannerSettingsCard: View {
                 .onChange(of: plannerReminders) { _, on in
                     Task { if on, !(await store.requestReminders()) { plannerReminders = false } else { store.loadReminders() } }
                 }
-            if !store.calendars.isEmpty {
-                SettingsNote(text: "Calendars shown", palette: pal)
-                ForEach(store.calendars, id: \.id) { c in
-                    BunnyToggle(isOn: Binding(get: { !PlannerSettings.hidden.contains(c.id) },
-                                              set: { on in var h = PlannerSettings.hidden; if on { h.remove(c.id) } else { h.insert(c.id) }; PlannerSettings.hidden = h; store.reload() }),
-                                title: c.title)
-                }
-            }
         }
     }
 }

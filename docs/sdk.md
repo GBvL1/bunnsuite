@@ -91,3 +91,4 @@ Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `S
 - New `BunnyAccessory` cases, held in both paws: `calendar`, `alarmClock`, `ticket`, `loveLetter`. A new app that needs a new prop adds a case on a new `case` line (minor bump).
 - `View.dismissOnOutsideClick()`: put it on a sheet's content and a click outside the sheet closes it (the system sheet only beeps). Every sheet in the suite and in every app uses it.
 - The store draws an app's logo from `"mascot"` in `scripts/store/<id>.json`, so apps not yet installed show their bunny. Keep it the same as the module's `mascot`.
+- House controls for settings: `BunnyStepper(value:in:step:format:)` (− value +, replaces `Stepper`, `Slider` and `DatePicker`), `BunnyMenu(options:selection:)` (a capsule pop-up for long lists), `BunnySecureField(placeholder:text:)`. Settings cards use these, never the system ones.

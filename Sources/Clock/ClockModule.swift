@@ -39,7 +39,6 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 /// The Bunnclock card in Settings.
 struct ClockSettingsCard: View {
     var pal: Palette
-    @AppStorage("clockZones", store: ClockData.store) private var clockZones = ""
     @AppStorage("clockLabelMark", store: ClockData.store) private var clockMark = false
 
     var body: some View {
@@ -47,8 +46,6 @@ struct ClockSettingsCard: View {
             SettingsNote(text: "A timer, focus round or alarm within the hour gets a row in the menu bar panel and the Bunnclock widget.", palette: pal)
             BunnyToggle(isOn: $clockMark, title: "Timer in the menu bar", subtitle: "Shows the minutes left next to the temperature while a timer or focus round runs.")
                 .onChange(of: clockMark) { ClockStore.shared.refreshLabel() }
-            SettingsNote(text: clockZones.isEmpty ? "No extra time zones." : "Extra time zones are shown under the clock.", palette: pal)
-            Button("Remove extra time zones") { clockZones = "" }.buttonStyle(BunnyButtonStyle()).disabled(clockZones.isEmpty)
         }
     }
 }

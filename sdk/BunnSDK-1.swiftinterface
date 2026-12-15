@@ -291,6 +291,63 @@ extension SwiftUICore::EnvironmentValues {
     set
   }
 }
+@_Concurrency::MainActor @preconcurrency public struct BunnyStepper : SwiftUICore::View {
+  @SwiftUICore::Binding @_projectedValueProperty($value) @_Concurrency::MainActor @preconcurrency public var value: Swift::Int {
+    get
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating set
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating _modify
+  }
+  @_Concurrency::MainActor @preconcurrency public var $value: SwiftUICore::Binding<Swift::Int> {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public var range: Swift::ClosedRange<Swift::Int>
+  @_Concurrency::MainActor @preconcurrency public var step: Swift::Int
+  @_Concurrency::MainActor @preconcurrency public var format: (Swift::Int) -> Swift::String
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(value: SwiftUICore::Binding<Swift::Int>, in range: Swift::ClosedRange<Swift::Int>, step: Swift::Int = 1, format: @escaping (Swift::Int) -> Swift::String = { "\($0)" })
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK12BunnyStepperV4bodyQrvp", 0) __
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnyMenu<ID> : SwiftUICore::View where ID : Swift::Hashable {
+  @_Concurrency::MainActor @preconcurrency public var options: [(id: ID, label: Swift::String)]
+  @SwiftUICore::Binding @_projectedValueProperty($selection) @_Concurrency::MainActor @preconcurrency public var selection: ID {
+    get
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating set
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating _modify
+  }
+  @_Concurrency::MainActor @preconcurrency public var $selection: SwiftUICore::Binding<ID> {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(options: [(id: ID, label: Swift::String)], selection: SwiftUICore::Binding<ID>)
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK9BunnyMenuV4bodyQrvp", 0) __<ID>
+}
+@_Concurrency::MainActor @preconcurrency public struct BunnySecureField : SwiftUICore::View {
+  @_Concurrency::MainActor @preconcurrency public var placeholder: Swift::String
+  @SwiftUICore::Binding @_projectedValueProperty($text) @_Concurrency::MainActor @preconcurrency public var text: Swift::String {
+    get
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating set
+    @available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 6.0, *)
+    nonmutating _modify
+  }
+  @_Concurrency::MainActor @preconcurrency public var $text: SwiftUICore::Binding<Swift::String> {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public var onSubmit: () -> Swift::Void
+  @_Concurrency::MainActor @preconcurrency public var body: some SwiftUICore::View {
+    get
+  }
+  @_Concurrency::MainActor @preconcurrency public init(placeholder: Swift::String, text: SwiftUICore::Binding<Swift::String>, onSubmit: @escaping () -> Swift::Void = {})
+  public typealias Body = @_opaqueReturnTypeOf("$s7BunnSDK16BunnySecureFieldV4bodyQrvp", 0) __
+}
 public enum Condition : Swift::String, Swift::CaseIterable, Swift::Codable {
   case clear, partlyCloudy, cloudy, rain, snow, fog, storm
   public init(wmo code: Swift::Int)
@@ -734,6 +791,9 @@ extension BunnSDK::BunnyButtonStyle : Swift::Sendable {}
 extension BunnSDK::BunnyField : Swift::Sendable {}
 extension BunnSDK::BunnyIconStyle : Swift::Sendable {}
 extension BunnSDK::PressStyle : Swift::Sendable {}
+extension BunnSDK::BunnyStepper : Swift::Sendable {}
+extension BunnSDK::BunnyMenu : Swift::Sendable {}
+extension BunnSDK::BunnySecureField : Swift::Sendable {}
 extension BunnSDK::Condition : Swift::Equatable {}
 extension BunnSDK::Condition : Swift::Hashable {}
 extension BunnSDK::Condition : Swift::RawRepresentable {}

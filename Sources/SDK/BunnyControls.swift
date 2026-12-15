@@ -198,3 +198,85 @@ extension EnvironmentValues {
     /// The text/glass colour the bunny controls draw in. White on the suite's navy pages; Bunnweather passes its sky's ink.
     public var bunnyInk: Color { get { self[InkKey.self] } set { self[InkKey.self] = newValue } }
 }
+
+/// `−  value  +` in the house glass. Replaces the system Stepper. Since 1.5.
+public struct BunnyStepper: View {
+    @Binding public var value: Int
+    public var range: ClosedRange<Int>
+    public var step: Int
+    public var format: (Int) -> String
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.bunnyInk) private var ink
+
+    public var body: some View {
+        HStack(spacing: 8) {
+            Button { move(-step) } label: { Image(systemName: "minus") }
+                .buttonStyle(BunnyIconStyle(size: 26)).disabled(value <= range.lowerBound).accessibilityLabel("Less")
+            Text(format(value))
+                .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(ink).frame(minWidth: 56)
+                .contentTransition(.numericText(value: Double(value)))
+            Button { move(step) } label: { Image(systemName: "plus") }
+                .buttonStyle(BunnyIconStyle(size: 26)).disabled(value >= range.upperBound).accessibilityLabel("More")
+        }
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityValue(format(value))
+    }
+    private func move(_ d: Int) { withAnimation(bunnySpring(reduce)) { value = min(max(value + d, range.lowerBound), range.upperBound) } }
+    public init(value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1, format: @escaping (Int) -> String = { "\($0)" }) {
+        self._value = value; self.range = range; self.step = step; self.format = format
+    }
+}
+
+/// A pop-up list in a house capsule, for choices too long for `BunnyChips`. Since 1.5.
+public struct BunnyMenu<ID: Hashable>: View {
+    public var options: [(id: ID, label: String)]
+    @Binding public var selection: ID
+    @Environment(\.bunnyInk) private var ink
+
+    public var body: some View {
+        Menu {
+            ForEach(options, id: \.id) { o in
+                Button { selection = o.id } label: { if o.id == selection { Label(o.label, systemImage: "checkmark") } else { Text(o.label) } }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(options.first { $0.id == selection }?.label ?? "Choose").lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .bold)).opacity(0.6)
+            }
+            .font(.system(size: 13, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .foregroundStyle(ink.opacity(0.92))
+            .background(Capsule().fill(ink.opacity(0.11)))
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button).buttonStyle(PressStyle(scale: 0.96)).menuIndicator(.hidden).fixedSize()
+    }
+    public init(options: [(id: ID, label: String)], selection: Binding<ID>) { self.options = options; self._selection = selection }
+}
+
+/// `BunnyField` for passwords. Since 1.5.
+public struct BunnySecureField: View {
+    public var placeholder: String
+    @Binding public var text: String
+    public var onSubmit: () -> Void = {}
+    @FocusState private var focused: Bool
+    @Environment(\.bunnyInk) private var ink
+
+    public var body: some View {
+        SecureField(placeholder, text: $text)
+            .textFieldStyle(.plain)
+            .font(.system(size: 13, weight: .medium, design: .rounded))
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .foregroundStyle(ink)
+            .background(Capsule().fill(ink.opacity(focused ? 0.14 : 0.09)))
+            .overlay(Capsule().strokeBorder(Palette.gold.opacity(focused ? 0.9 : 0), lineWidth: 1.5))
+            .focused($focused)
+            .animation(.easeOut(duration: 0.15), value: focused)
+            .onSubmit(onSubmit)
+    }
+    public init(placeholder: String, text: Binding<String>, onSubmit: @escaping () -> Void = {}) {
+        self.placeholder = placeholder; self._text = text; self.onSubmit = onSubmit
+    }
+}
