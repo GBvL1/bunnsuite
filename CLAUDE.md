@@ -30,7 +30,8 @@ Small updates use three parts (1.2.1, 1.2.2); larger ones are 1.3, 2.0. Each app
 1. **Google Calendar direct, the user chooses** (last item). Code is built and dormant: `Sources/Planner/GoogleCalendar.swift`, the Apple | Google switch in Settings. It only shows when `scripts/google.env` (gitignored, template `scripts/google.env.example`) gives `bundle.sh` a client ID. Open: Google Cloud desktop OAuth client, app verification above 100 users, where to keep the secret, no push refresh without a server.
 2. **Rust, only if we go cross-platform.** Not a rewrite: widgets stay Swift, UI stays SwiftUI; move the platform-free core (transit parsing, Bunnshare crypto, feed formats) into a Rust library. Until then keep `Sources/Shared/` and provider parsing free of Apple APIs. Ask the user before starting.
 3. **Reminders for the user:** custom SMTP for sign-in emails (default sender is rate limited); a stable Apple Developer ID would stop the repeated permission prompts and Gatekeeper warnings; weather at a trip's destination on saved trip cards (planner sheet has it already).
-4. Done and recorded in `docs/history.md`: store, SDK, standard apps as plugins, Sparkle, accounts and sync, cross-app links, saved-trip leave timer.
+4. **New app ideas** (Bunnawake, Bunncount, Bunnsky, Bunnpet, Bunnbasket): see `docs/ideas.md`, not started; ask the user which first.
+5. Done and recorded in `docs/history.md`: store, SDK, standard apps as plugins, Sparkle, accounts and sync, cross-app links, saved-trip leave timer.
 
 ## Where things are
 `docs/map.md`. Supabase project "Personal Projects" (`gwwuwdssxsjbmpdhggfd`), privacy page https://gbvl1.github.io/bunnsuite/privacy.html, catalog https://gbvl1.github.io/bunnsuite/apps/apps.json, appcast https://gbvl1.github.io/bunnsuite/appcast.xml, repo GBvL1/bunnsuite.

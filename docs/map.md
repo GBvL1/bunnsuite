@@ -1,6 +1,6 @@
 # Bunnsuite map
 
-Read this first. It says where things live and how to do the usual jobs. Rules are in `CLAUDE.md`; release history is in `docs/history.md`; the plugin API is in `docs/sdk.md`.
+Read this first. It says where things live and how to do the usual jobs. Rules are in `CLAUDE.md`; release history is in `docs/history.md`; the plugin API is in `docs/sdk.md`; ideas for new apps are in `docs/ideas.md`.
 
 ## Layers
 | Layer | Where | Built as | Notes |
