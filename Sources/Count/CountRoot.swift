@@ -27,15 +27,14 @@ struct CountRoot: View {
     private var m: CountModel { CountModel.shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header
+        BunnyPage(palette: pal) {
+            BunnyHeader("Bunncount", mascot: CountModule.logo, palette: pal) {
+                Button { add() } label: { Label("Add", systemImage: "plus") }
+                    .buttonStyle(BunnyButtonStyle(prominent: true)).keyboardShortcut("n", modifiers: .command)
+            }
+        } content: {
             if m.items.isEmpty { empty } else { list }
         }
-        .padding(.top, 34)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
-        .foregroundStyle(pal.ink)
-        .environment(\.colorScheme, pal.isLight ? .light : .dark)
         .sheet(item: $editing) { i in CountEditor(item: i, isNew: isNew) { editing = nil }.dismissOnOutsideClick() }
     }
 
@@ -50,64 +49,49 @@ struct CountRoot: View {
         isNew = true; editing = i
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            BunnyMascot(CountModule.logo).frame(width: 34, height: 41)
-            Text("Bunncount").font(.serif(26, .semibold))
-            Spacer()
-            Button { add() } label: { Label("Add", systemImage: "plus") }
-                .buttonStyle(BunnyButtonStyle(prominent: true)).keyboardShortcut("n", modifiers: .command)
-        }
-        .padding(.horizontal, 24)
-    }
-
     private var empty: some View {
         VStack(spacing: 14) {
-            CountBunny(days: nil).frame(width: 120, height: 144)
-            Text("Nothing to count down to yet").font(.serif(19, .medium))
-            Text("Add a birthday, a trip or a holiday, and the bunny will count the days with you.")
-                .font(.system(size: 13, design: .rounded)).foregroundStyle(pal.inkSoft).multilineTextAlignment(.center)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
-                ForEach(CountFeed.holidays, id: \.title) { h in
-                    Button("\(h.emoji) \(h.title)") { withAnimation(bunnySpring(reduce)) { m.save(CountModel.holiday(h)) } }.buttonStyle(BunnyButtonStyle())
+            BunnyHero(palette: pal) {
+                CountBunny(days: nil)
+            } text: {
+                Text("Nothing to count down to yet").font(.serif(24, .semibold)).fixedSize(horizontal: false, vertical: true)
+                Text("Add a birthday, a trip or a holiday, and the bunny will count the days with you.")
+                    .font(.system(size: 13, design: .rounded)).foregroundStyle(pal.inkSoft).fixedSize(horizontal: false, vertical: true)
+            }
+            Card(title: "One tap", symbol: "sparkles", palette: pal) {
+                FlowLayout(spacing: 8) {
+                    ForEach(CountFeed.holidays, id: \.title) { h in
+                        Button("\(h.emoji) \(h.title)") { withAnimation(bunnySpring(reduce)) { m.save(CountModel.holiday(h)) } }.buttonStyle(BunnyButtonStyle())
+                    }
                 }
             }
-            .frame(maxWidth: 520)
-            contactsRow.frame(maxWidth: 520)
+            contactsRow
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 60)
     }
 
     private var list: some View {
         let up = m.upcoming
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let first = up.first { hero(first.item, first.days) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 12)], spacing: 12) {
-                    ForEach(up.dropFirst(), id: \.item.id) { row($0.item, $0.days) }
-                    ForEach(m.past) { row($0, nil) }
-                }
-                contactsRow
+        return VStack(alignment: .leading, spacing: 14) {
+            if let first = up.first { hero(first.item, first.days) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
+                ForEach(up.dropFirst(), id: \.item.id) { row($0.item, $0.days).transition(.scale(scale: 0.96).combined(with: .opacity)) }
+                ForEach(m.past) { row($0, nil).transition(.opacity) }
             }
-            .padding(.horizontal, 24).padding(.bottom, 24)
+            contactsRow
         }
         .animation(bunnySpring(reduce), value: m.items)
     }
 
     private func hero(_ i: CountItem, _ days: Int) -> some View {
         Button { tap(i) } label: {
-            HStack(spacing: 22) {
-                CountBunny(days: days).frame(width: 100, height: 120)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(days == 0 ? "Today!" : "\(days)").font(.serif(days == 0 ? 44 : 64, .semibold)).contentTransition(.numericText())
-                    if days > 0 { Text(days == 1 ? "day until" : "days until").font(.serif(15)).foregroundStyle(pal.inkSoft) }
-                    Text("\(i.emoji) \(i.title)").font(.serif(22, .medium)).lineLimit(2)
-                    Text(dateText(i)).font(.system(size: 12, design: .rounded)).foregroundStyle(pal.inkSoft)
-                }
-                Spacer(minLength: 0)
+            BunnyHero(palette: pal) {
+                CountBunny(days: days).bunnyHop(days)
+            } text: {
+                Text(days == 0 ? "Today!" : "\(days)").font(.serif(days == 0 ? 44 : 64, .semibold)).contentTransition(.numericText())
+                if days > 0 { Text(days == 1 ? "day until" : "days until").font(.serif(15)).foregroundStyle(pal.inkSoft) }
+                Text("\(i.emoji) \(i.title)").font(.serif(22, .medium)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(dateText(i)).font(.system(size: 12, design: .rounded)).foregroundStyle(pal.inkSoft)
             }
-            .padding(20)
-            .background(glass(22))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.99))
@@ -124,10 +108,10 @@ struct CountRoot: View {
                 }
                 Spacer(minLength: 4)
                 Text(days.map(daysText) ?? "Passed").font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(days == nil ? pal.inkSoft : pal.ink)
+                    .foregroundStyle(days == nil ? pal.inkSoft : pal.ink).contentTransition(.numericText())
             }
             .padding(14)
-            .background(glass(16))
+            .bunnyGlass(pal, radius: 16)
             .opacity(days == nil ? 0.6 : 1)
             .contentShape(Rectangle())
         }
@@ -139,12 +123,7 @@ struct CountRoot: View {
     private var contactsRow: some View {
         BunnyToggle(isOn: Binding(get: { m.contactsOn }, set: { m.setContacts($0) }), title: "Birthdays from Contacts",
                     subtitle: m.contactsDenied ? "Allow Contacts for Bunnsuite in System Settings > Privacy & Security." : "Shows everyone with a birthday. Kept up to date, stays on this Mac.")
-            .padding(14).background(glass(16))
-    }
-
-    private func glass(_ r: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
-        return ZStack { shape.fill(.ultraThinMaterial.opacity(0.35)); shape.fill(pal.glass); shape.strokeBorder(pal.ink.opacity(0.1), lineWidth: 0.5) }
+            .padding(14).bunnyGlass(pal, radius: 16)
     }
 }
 
@@ -159,7 +138,7 @@ private struct CountEditor: View {
         VStack(spacing: 16) {
             Text(isNew ? "New countdown" : "Edit countdown").font(.serif(20, .semibold))
             if isNew {
-                HStack(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     Button("🎂 Birthday") { item.emoji = "🎂"; item.yearly = true; if item.title.isEmpty { item.title = "Birthday" } }
                     ForEach(CountFeed.holidays, id: \.title) { h in
                         Button(h.emoji) { let x = CountModel.holiday(h); item.title = x.title; item.emoji = x.emoji; item.yearly = true; item.rule = x.rule; date = x.date() ?? date }
@@ -173,7 +152,7 @@ private struct CountEditor: View {
                 BunnyField(placeholder: "🎉", text: $item.emoji, centered: true).frame(width: 56)
                 BunnyField(placeholder: "What are you counting down to?", text: $item.title, autofocus: true)
             }
-            DatePicker("Day", selection: $date, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden()
+            BunnyDatePicker(selection: $date)
             BunnyToggle(isOn: $item.yearly, title: "Every year", subtitle: "For birthdays and anniversaries.")
             HStack {
                 if !isNew {
@@ -195,7 +174,7 @@ private struct CountEditor: View {
         }
         .padding(24).frame(width: 400)
         .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
-        .foregroundStyle(pal.ink).environment(\.colorScheme, pal.isLight ? .light : .dark)
+                .foregroundStyle(pal.ink).environment(\.bunnyInk, pal.ink).environment(\.colorScheme, pal.isLight ? .light : .dark)
         .onAppear { date = item.date() ?? Date() }
     }
 }

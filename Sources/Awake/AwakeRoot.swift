@@ -19,17 +19,25 @@ struct AwakeRoot: View {
     private var c: AwakeController { AwakeController.shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header
-            VStack(spacing: 6) {
-                BunnyView(breed: .brown, pose: c.isOn ? .sit : .sleep, wear: c.isOn ? [.cocoa] : [.nightcap])
-                    .frame(width: 120, height: 144)
-                    .animation(bunnySpring(reduce), value: c.isOn)
-                Text(status(c)).font(.serif(17, .medium)).contentTransition(.opacity)
+        BunnyPage(palette: pal) {
+            BunnyHeader("Bunnawake", mascot: AwakeModule.logo, palette: pal) {
+                Button { withAnimation(bunnySpring(reduce)) { c.isOn ? c.stop() : c.start(minutes: minutes) } } label: {
+                    Label(c.isOn ? "Let it sleep" : "Stay awake", systemImage: c.isOn ? "moon.zzz.fill" : "cup.and.saucer.fill")
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(BunnyButtonStyle(prominent: true))
             }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            HStack(alignment: .top, spacing: 14) {
+        } content: {
+            BunnyHero(palette: pal) {
+                BunnyView(breed: .brown, pose: c.isOn ? .sit : .sleep, wear: c.isOn ? [.cocoa] : [.nightcap])
+                    .bunnyHop(c.isOn)
+            } text: {
+                Text(c.isOn ? "Wide awake" : "Sleeping").font(.serif(13)).foregroundStyle(pal.inkSoft).contentTransition(.opacity)
+                Text(status(c)).font(.serif(26, .semibold)).contentTransition(.opacity).fixedSize(horizontal: false, vertical: true)
+                Text(c.isOn ? "Your Mac will not sleep until then." : "Pick how long, then press Stay awake.")
+                    .font(.system(size: 12, design: .rounded)).foregroundStyle(pal.inkSoft).contentTransition(.opacity)
+            }
+            BunnyPair {
                 Card(title: "How long", symbol: "clock", palette: pal) {
                     BunnyChips(options: AwakeData.choices, selection: Binding(get: { minutes }, set: { m in
                         minutes = m
@@ -38,6 +46,7 @@ struct AwakeRoot: View {
                     BunnyToggle(isOn: Binding(get: { screen }, set: { screen = $0; c.screenChanged() }),
                                 title: "Keep the screen on too", subtitle: "Otherwise only the Mac stays awake; the screen may dim.")
                 }
+            } _: {
                 Card(title: "Until an app quits", symbol: "app.badge.checkmark", palette: pal) {
                     Text("Good for a long download, an export or a backup.")
                         .font(.system(size: 12, design: .rounded)).foregroundStyle(pal.inkSoft)
@@ -46,37 +55,15 @@ struct AwakeRoot: View {
                             Button(app.localizedName ?? app.bundleIdentifier ?? "App") { c.start(untilQuit: app) }
                         }
                     } label: {
-                        Label("Choose an app", systemImage: "chevron.up.chevron.down")
+                        Label(c.appName ?? "Choose an app", systemImage: "chevron.up.chevron.down")
                     }
-                    .menuStyle(.button).buttonStyle(BunnyButtonStyle())
+                    .menuStyle(.button).menuIndicator(.hidden).buttonStyle(BunnyButtonStyle())
                     .fixedSize()
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 24)
-            Spacer(minLength: 0)
         }
-        .padding(.top, 34)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
-        .foregroundStyle(pal.ink)
-        .environment(\.colorScheme, .dark)
         .animation(bunnySpring(reduce), value: c.isOn)
         .onAppear { apps = Self.regularApps() }
-    }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            BunnyMascot(AwakeModule.logo).frame(width: 34, height: 41)
-            Text("Bunnawake").font(.serif(26, .semibold))
-            Spacer()
-            Button { withAnimation(bunnySpring(reduce)) { c.isOn ? c.stop() : c.start(minutes: minutes) } } label: {
-                Label(c.isOn ? "Let it sleep" : "Stay awake", systemImage: c.isOn ? "moon.zzz.fill" : "cup.and.saucer.fill")
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(BunnyButtonStyle(prominent: true))
-        }
-        .padding(.horizontal, 24)
     }
 
     /// Apps in the Dock, without Bunnsuite itself.

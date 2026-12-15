@@ -8,58 +8,46 @@ struct SkyRoot: View {
     private var m: SkyModel { SkyModel.shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            header
+        BunnyPage(palette: pal) {
+            BunnyHeader("Bunnsky", mascot: SkyModule.logo, subtitle: m.place?.name, palette: pal) {
+                if m.place != nil {
+                    Button { Task { await m.refresh(force: true) } } label: { Image(systemName: "arrow.clockwise") }
+                        .buttonStyle(BunnyIconStyle()).accessibilityLabel("Refresh the sky")
+                }
+            }
+        } content: {
             if m.place == nil { empty } else { content }
         }
-        .padding(.top, 34)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
-        .foregroundStyle(pal.ink)
-        .environment(\.colorScheme, .dark)
+        .animation(bunnySpring(reduce), value: m.rating)
         .task { await m.refresh() }
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            BunnyMascot(SkyModule.logo).frame(width: 34, height: 41)
-            Text("Bunnsky").font(.serif(26, .semibold))
-            Spacer()
-            if let p = m.place {
-                Label(p.name, systemImage: "location.fill").font(.system(size: 12, weight: .medium, design: .rounded)).foregroundStyle(pal.inkSoft)
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-
     private var empty: some View {
-        VStack(spacing: 14) {
-            BunnyView(breed: .blackTan, pose: .sleep, wear: [.nightcap]).frame(width: 120, height: 144)
-            Text("Which sky?").font(.serif(19, .medium))
+        BunnyHero(palette: pal) {
+            BunnyView(breed: .blackTan, pose: .sleep, wear: [.nightcap]).bunnyHop(m.loading)
+        } text: {
+            Text("Which sky?").font(.serif(24, .semibold))
             Text("Bunnsky looks at the sky over your place in Bunnweather. Open Bunnweather and add or allow a place, then come back.")
-                .font(.system(size: 13, design: .rounded)).foregroundStyle(pal.inkSoft).multilineTextAlignment(.center).frame(maxWidth: 380)
+                .font(.system(size: 13, design: .rounded)).foregroundStyle(pal.inkSoft).fixedSize(horizontal: false, vertical: true)
             Button { Task { await m.refresh(force: true) } } label: { Label("Try again", systemImage: "arrow.clockwise") }
-                .buttonStyle(BunnyButtonStyle(prominent: true))
+                .buttonStyle(BunnyButtonStyle(prominent: true)).padding(.top, 6)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 60)
     }
 
     // MARK: With a place
 
     private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                banner
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
-                    lightCard
-                    moonCard
-                    if let s = m.shower { showerCard(s) }
-                    if let level = m.auroraLevel { auroraCard(level) }
-                    settingsCard
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            banner
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
+                lightCard
+                moonCard
+                if let s = m.shower { showerCard(s) }
+                if let level = m.auroraLevel { auroraCard(level) }
+                settingsCard
             }
-            .padding(.horizontal, 24).padding(.bottom, 24)
         }
+        .transition(.opacity)
     }
 
     private var banner: some View {

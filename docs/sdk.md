@@ -102,3 +102,5 @@ Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `S
 
 ## 1.7 (basket prop)
 - New `BunnyAccessory.basket` (name `"basket"` in `Mascot.wear`): a wicker basket with greens, held in both paws like the 1.5 props. Added on a new `case` line, so older apps keep working.
+- Page pieces (`Page.swift`): `BunnyPage(palette:header:content:)` (gradient, ink, `bunnyInk`, centred 900 pt scrolling column), `BunnyHeader(_:mascot:subtitle:palette:trailing:)`, `BunnyPair`, `BunnyHero(palette:bunny:text:)`, `View.bunnyGlass(_:radius:)`, `View.bunnyHop(_:)` (a hop when a value changes; none with Reduce Motion).
+- `BunnyDatePicker(selection:)`: a month grid in the house glass and gold that replaces the system graphical `DatePicker`.
