@@ -137,7 +137,7 @@ private struct FallLookTab: View {
     var body: some View {
         Column {
             VStack(alignment: .leading, spacing: 8) {
-                FallDesktop(look: visibility.visible ? previewLook : nil, empty: shown == nil, behind: $behind,
+                FallDesktop(look: visibility.visible ? previewLook : nil, kind: shown, empty: shown == nil, behind: $behind,
                             settles: settle && (shown?.settles ?? false), dock: bottom && (shown?.settles ?? false),
                             bunnyStage: bunny && shown == .snow ? max(1, FallBunny.stage(minutes: bunnyMinutes, speed: bunnySpeed)) : 0)
                 Text(on ? FallController.shared.status : "Off · press Let it fall to start")
@@ -278,6 +278,7 @@ private struct FallLookTab: View {
 /// A little desktop: two windows, a Dock, the piles and the snow bunny, with the particles in front or behind, so each setting shows.
 private struct FallDesktop: View {
     var look: ParticleLook?
+    var kind: ParticleKind?
     var empty: Bool
     @Binding var behind: Bool
     var settles: Bool
@@ -285,6 +286,11 @@ private struct FallDesktop: View {
     var bunnyStage: Int
     @Environment(\.accessibilityReduceMotion) private var reduce
     private let snow = Color(hex: 0xF4F8FF)
+    /// Snow is white; other kinds pile up as a heap of themselves.
+    private var heap: AnyShapeStyle {
+        guard let k = kind, k != .snow, let t = BunnParticles.pileTile(k) else { return AnyShapeStyle(snow) }
+        return AnyShapeStyle(ImagePaint(image: Image(decorative: t, scale: 2)))
+    }
 
     var body: some View {
         ZStack {
@@ -317,7 +323,7 @@ private struct FallDesktop: View {
                 HStack(spacing: 4) { ForEach([0xFF6B5E, 0xF5BD4F, 0x61C454], id: \.self) { Circle().fill(Color(hex: UInt32($0))).frame(width: 6, height: 6) } }.padding(8)
             }
             .overlay(alignment: .top) {
-                if settles { Mound().fill(snow).frame(width: width - 10, height: 8).offset(y: -7).transition(.scale(scale: 0.2, anchor: .bottom).combined(with: .opacity)) }
+                if settles { Mound().fill(heap).frame(width: width - 10, height: 8).offset(y: -7).transition(.scale(scale: 0.2, anchor: .bottom).combined(with: .opacity)) }
             }
             .frame(width: width, height: height)
             .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
@@ -328,7 +334,7 @@ private struct FallDesktop: View {
         VStack(spacing: 0) {
             Spacer()
             ZStack(alignment: .bottomTrailing) {
-                if dock { Mound().fill(snow).frame(height: 9).padding(.horizontal, 2).transition(.opacity) }
+                if dock { Mound().fill(heap).frame(height: 9).padding(.horizontal, 2).transition(.opacity) }
                 if bunnyStage > 0 { snowBunny.padding(.trailing, 56).offset(y: -2).transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity)) }
             }
             .frame(height: 40, alignment: .bottom)

@@ -10,6 +10,9 @@ import BunnSDK
         check(FallAuto.pick(symbol: "sun.max.fill", month: 10, lat: 59) == .leaves && FallAuto.pick(symbol: nil, month: 4, lat: 59) == .blossom, "fall: autumn leaves, spring blossom")
         check(FallAuto.pick(symbol: nil, month: 7, lat: 59) == .dandelion && FallAuto.pick(symbol: nil, month: 7, lat: -33) == .snow, "fall: summer dandelion, southern winter snows")
 
+        // Piles are made of what falls.
+        check(ParticleKind.allCases.filter(\.settles).allSatisfy { BunnParticles.pileTile($0) != nil } && BunnParticles.pileTile(.rain) == nil, "fall: every settling kind has a pile picture")
+
         // Where snow lands: the window with the highest top over each column, else the ground.
         let wA = CGRect(x: 0, y: 100, width: 100, height: 300), wB = CGRect(x: 50, y: 40, width: 100, height: 100)   // B is higher (smaller y)
         check(FallGeometry.landing(xs: [25, 75, 125, 200], windows: [wA, wB]) == [0, 1, 1, -1], "fall: the highest window catches the snow, else the ground")

@@ -440,6 +440,7 @@ public struct ParticleLook : Swift::Equatable, Swift::Codable, Swift::Sendable {
 }
 @_Concurrency::MainActor public enum BunnParticles {
   @_Concurrency::MainActor public static func image(_ key: Swift::String) -> CoreGraphics::CGImage?
+  @_Concurrency::MainActor public static func pileTile(_ kind: BunnSDK::ParticleKind) -> CoreGraphics::CGImage?
   @_Concurrency::MainActor public static func alive(_ kind: BunnSDK::ParticleKind, _ look: BunnSDK::ParticleLook, area: CoreFoundation::CGFloat) -> Swift::Double
   @_Concurrency::MainActor public static func configure(_ e: QuartzCore::CAEmitterLayer, size: CoreFoundation::CGSize, look: BunnSDK::ParticleLook?, boost: CoreFoundation::CGFloat = 1)
   @_Concurrency::MainActor public static func burst(in layer: QuartzCore::CALayer, kind: BunnSDK::ParticleKind, along rect: CoreFoundation::CGRect, count: Swift::Int = 40)

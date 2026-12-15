@@ -295,20 +295,25 @@ enum FallBrush {
 
     private func render() {
         guard let k = kind else { return }
-        let (r, g, b) = k.pileRGB
-        let color = CGColor(red: r, green: g, blue: b, alpha: 0.96)
+        let color = Self.fill(k)
         for c in screens { c.pile.fillColor = color; c.pile.path = path(for: c) }
+    }
+
+    /// Snow piles are white; leaves, petals, carrots and hearts pile up as a heap of themselves (a repeating picture).
+    static func fill(_ k: ParticleKind) -> CGColor {
+        let (r, g, b) = k.pileRGB
+        guard k != .snow, let tile = BunnParticles.pileTile(k) else { return CGColor(red: r, green: g, blue: b, alpha: 0.96) }
+        return NSColor(patternImage: NSImage(cgImage: tile, size: NSSize(width: 64, height: 40))).cgColor
     }
 
     /// A pile whose window moved, closed or was brushed slides off in a puff of its own particles.
     private func fall(_ p: Pile) {
         guard p.h >= 1, let k = kind else { return }
-        let (r, g, b) = k.pileRGB
         for c in screens {
             let path = path(for: c, only: p)
             guard !path.isEmpty, let host = c.canvas.layer else { continue }
             let l = CAShapeLayer()
-            l.frame = host.bounds; l.path = path; l.fillColor = CGColor(red: r, green: g, blue: b, alpha: 0.96)
+            l.frame = host.bounds; l.path = path; l.fillColor = Self.fill(k)
             host.addSublayer(l)
             CATransaction.begin()
             CATransaction.setCompletionBlock { l.removeFromSuperlayer() }

@@ -157,6 +157,46 @@ public struct ParticleLook: Equatable, Codable, Sendable {
 
     // MARK: Cells
 
+    /// A seamless tile of the kind lying in a heap (leaves, petals, carrots, hearts), to fill a pile with. nil for kinds that
+    /// don't settle; snow is plain. 128 × 80 px, meant for 2× (64 × 40 pt). Since 1.6.
+    public static func pileTile(_ kind: ParticleKind) -> CGImage? {
+        guard kind.settles else { return nil }
+        let key = "pile.\(kind.rawValue)"
+        if let i = cache[key] { return i }
+        let (r, g, b) = kind.pileRGB
+        let w = 128, h = 80
+        let tile = draw(w, h) { c in
+            let dim: CGFloat = kind == .snow ? 1 : 0.6
+            c.setFillColor(CGColor(red: r * dim, green: g * dim, blue: b * dim, alpha: 1))
+            c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            guard kind != .snow else { return }
+            let sp = specs(kind)
+            var seed: UInt64 = 0x9E3779B97F4A7C15
+            func rnd() -> CGFloat { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return CGFloat(seed >> 33) / CGFloat(UInt32.max >> 1) }
+            for i in 0..<18 {
+                let s = sp[i % sp.count]
+                guard let img = image(s.image) else { continue }
+                let side = CGFloat(kind == .carrots ? 30 : 26) * (0.8 + 0.4 * rnd())
+                let ratio = CGFloat(img.height) / CGFloat(img.width)
+                let iw = ratio > 1 ? side / ratio : side, ih = iw * ratio   // `side` is the longer edge
+                let rect = CGRect(x: -iw / 2, y: -ih / 2, width: iw, height: ih)
+                let x = rnd() * CGFloat(w), y = rnd() * CGFloat(h), turn = rnd() * 2 * .pi
+                let tint = s.color.components.map { $0.prefix(3).allSatisfy { $0 > 0.99 } } != true
+                for dx in [-w, 0, w] { for dy in [-h, 0, h] {     // drawn wrapped, so the tile repeats without seams
+                    c.saveGState()
+                    c.translateBy(x: x + CGFloat(dx), y: y + CGFloat(dy)); c.rotate(by: turn)
+                    c.beginTransparencyLayer(in: rect, auxiliaryInfo: nil)
+                    c.draw(img, in: rect)
+                    if tint { c.setBlendMode(.sourceAtop); c.setFillColor(s.color.copy(alpha: 1) ?? s.color); c.fill(rect) }
+                    c.endTransparencyLayer()
+                    c.restoreGState()
+                } }
+            }
+        }
+        cache[key] = tile
+        return tile
+    }
+
     struct Spec { var image: String; var color: CGColor; var scale: CGFloat; var spin: CGFloat; var weight: Double }
     private static func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(red: r, green: g, blue: b, alpha: a) }
 
