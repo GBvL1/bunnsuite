@@ -86,12 +86,16 @@ struct BasketRoot: View {
 
     private var sharing: some View {
         Card(title: "Sharing", symbol: "person.2.fill", palette: pal) {
-            if BasketSync.paired {
+            if m.paired {
                 BunnyToggle(isOn: Binding(get: { m.notify }, set: { m.setNotify($0) }), title: "Tell me when they add or tick things",
                             subtitle: "One notification per update.")
+                Button { NSWorkspace.shared.open(URL(string: "bunnsuite://settings/partner")!) } label: { Label("Partner settings", systemImage: "person.2.fill") }
+                    .buttonStyle(BunnyButtonStyle())
             } else {
-                Text("Pair in Bunnshare with the one you shop with, and this list is shared with them. Until then it is just yours.")
+                Text("Choose your partner in Settings and this list is shared with them. Until then it is just yours.")
                     .font(.system(size: 13, design: .rounded)).foregroundStyle(pal.inkSoft).fixedSize(horizontal: false, vertical: true)
+                Button { NSWorkspace.shared.open(URL(string: "bunnsuite://settings/partner")!) } label: { Label("Set up your partner", systemImage: "person.2.fill") }
+                    .buttonStyle(BunnyButtonStyle())
             }
         }
     }

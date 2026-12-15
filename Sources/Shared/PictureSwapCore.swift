@@ -26,7 +26,7 @@ public enum Pairing {
     /// The name this Mac sends with its photos.
     public static var myName: String {
         get { stored()["name"] ?? "" }
-        set { merge(["name": String(newValue.prefix(SharedPhoto.maxName))]) }
+        set { merge(["name": String(newValue.prefix(SharedPhoto.maxName))]); NotificationCenter.default.post(name: nameChanged, object: nil) }
     }
     /// The name the partner sent with their latest photo.
     /// Their time zone, sent inside each encrypted photo, so the Clock can show their local time.
@@ -108,6 +108,7 @@ public enum Pairing {
     public static func save(code: String, me: String, secrets: Secrets? = nil) {
         merge(["code": code, "me": me, "partnerName": "", "partnerZone": "", "seenSent": ""])
         if let secrets { cache(secrets, code: code) }
+        NotificationCenter.default.post(name: changed, object: nil)
     }
 
     private static func merge(_ values: [String: String]) {
@@ -122,6 +123,27 @@ public enum Pairing {
         let name = myName
         try? FileManager.default.removeItem(at: file)
         if !name.isEmpty { myName = name }
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+
+    /// Posted when this Mac's pairing is made, changed or forgotten (here, in Settings, or by another Mac through the account). Since 1.7.
+    public static let changed = Notification.Name("app.bunnsuite.pairingChanged")
+    /// Posted when only this Mac's name changed.
+    public static let nameChanged = Notification.Name("app.bunnsuite.pairingNameChanged")
+
+    /// Registers (creator) or looks up (joiner) the room on the relay, then saves the pairing. Returns an error to show, nil on success.
+    public static func connect(code: String, me: String) async -> String? {
+        let secrets = await Task.detached { Pairing.secrets(for: code) }.value
+        var req = URLRequest(url: url(room: secrets.room, "action=\(me == "a" ? "create" : "check")"))
+        req.httpMethod = me == "a" ? "POST" : "GET"
+        do {
+            let (body, resp) = try await URLSession.shared.data(for: req)
+            switch (resp as? HTTPURLResponse)?.statusCode {
+            case 200: save(code: code, me: me, secrets: secrets); return nil
+            case 404: return "No one has created that code. Check it for typos."
+            default: return String(data: body, encoding: .utf8) ?? "Something went wrong."
+            }
+        } catch { return "Couldn't reach the server: \(error.localizedDescription)" }
     }
 
     public enum Fetched { case photo(SharedPhoto), none, offline }

@@ -6,10 +6,6 @@ import BunnSDK
 // A class instead of @State: SwiftUI's @State macro plugin ships only with full Xcode.
 final class PictureSwapModel: ObservableObject {
     @Published var code = Pairing.code
-    @Published var typed = ""
-    @Published var pairError: String?
-    @Published var justCreated = false
-    @Published var pairing = false
     @Published var image: NSImage?          // what I last sent
     @Published var status = ""
     @Published var busy = false
@@ -17,7 +13,25 @@ final class PictureSwapModel: ObservableObject {
     @Published var picked: Data?            // a photo chosen but not sent yet
     @Published var pickedImage: NSImage?
     @Published var lastSent: Date?
-    @Published var name = Pairing.myName { didSet { Pairing.myName = name } }
+    private var watcher: NSObjectProtocol?
+
+    /// The partner is made, changed or removed in Settings (or by another Mac through the account), so this follows `Pairing.changed`.
+    init() {
+        watcher = NotificationCenter.default.addObserver(forName: Pairing.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pairingChanged() }
+        }
+    }
+    deinit { if let watcher { NotificationCenter.default.removeObserver(watcher) } }
+
+    @MainActor private func pairingChanged() {
+        let was = code
+        code = Pairing.code
+        guard code != was else { return }
+        image = nil; picked = nil; pickedImage = nil; lastSent = nil
+        ShareInbox.shared.reset()
+        WidgetCenter.shared.reloadAllTimelines()
+        if code != nil { Task { await refresh(force: true) } }
+    }
 
     /// Looks for a new photo from the partner (through the shared inbox) and, once, mine, to show what I sent.
     @MainActor func refresh(force: Bool = false) async {
@@ -27,55 +41,6 @@ final class PictureSwapModel: ObservableObject {
             image = NSImage(data: mine.jpeg); lastSent = mine.sent
         }
     }
-
-    @MainActor func create() async {
-        await pair(code: Pairing.newCode(), me: "a", action: "create", method: "POST")
-    }
-
-    @MainActor func join() async {
-        guard let code = Pairing.normalize(typed) else {
-            pairError = "Codes are 10 letters and numbers, like K7QM4-ZP2RX."
-            return
-        }
-        await pair(code: code, me: "b", action: "check", method: "GET")
-    }
-
-    @MainActor func disconnect() {
-        Pairing.clear()
-        code = nil
-        image = nil
-        justCreated = false
-        ShareInbox.shared.reset()
-        picked = nil; pickedImage = nil; lastSent = nil
-        WidgetCenter.shared.reloadAllTimelines()
-    }
-
-    /// Registers (creator) or looks up (joiner) the room on the server, then saves the code.
-    @MainActor private func pair(code: String, me: String, action: String, method: String) async {
-        pairing = true
-        defer { pairing = false }
-        pairError = nil
-        let secrets = await Task.detached { Pairing.secrets(for: code) }.value
-        var req = URLRequest(url: Pairing.url(room: secrets.room, "action=\(action)"))
-        req.httpMethod = method
-        do {
-            let (body, resp) = try await URLSession.shared.data(for: req)
-            switch (resp as? HTTPURLResponse)?.statusCode {
-            case 200:
-                Pairing.save(code: code, me: me, secrets: secrets)
-                self.code = code
-                justCreated = me == "a"
-                typed = ""
-                WidgetCenter.shared.reloadAllTimelines() // widget picks up the code right away
-            case 404:
-                pairError = "No one has created that code. Check it for typos."
-            default:
-                pairError = String(data: body, encoding: .utf8) ?? "Something went wrong."
-            }
-        } catch {
-            pairError = "Couldn't reach the server: \(error.localizedDescription)"
-        }
-    }
 }
 
 struct PictureSwapRoot: View {
@@ -83,8 +48,6 @@ struct PictureSwapRoot: View {
     private let inbox = ShareInbox.shared
     @Environment(SuiteVisibility.self) private var visibility
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var confirmDisconnect = false
-    @State private var copied = false
     @State private var targeted = false
     @State private var hop = false
     private let pal = Palette.make(.night, .clear)
@@ -97,7 +60,7 @@ struct PictureSwapRoot: View {
             if let code = model.code {
                 ScrollView { connected(code: code).frame(maxWidth: 900).frame(maxWidth: .infinity) }.scrollIndicators(.never)
             } else {
-                pairCard.frame(maxWidth: .infinity)
+                notPaired.frame(maxWidth: .infinity)
                 Spacer(minLength: 0)
             }
         }
@@ -111,11 +74,6 @@ struct PictureSwapRoot: View {
         // Looks for a new photo whenever the window becomes visible; no timer.
         .task(id: visibility.visible) { if visibility.visible { await model.refresh(); inbox.markSeen() } }
         .onChange(of: inbox.theirs?.sent) { _, _ in if visibility.visible { inbox.markSeen() } }
-        .confirmationDialog("Disconnect from \(partnerName ?? "your partner")?", isPresented: $confirmDisconnect) {
-            Button("Disconnect", role: .destructive, action: model.disconnect)
-        } message: {
-            Text("This Mac forgets the code. You'll need the code again to reconnect.")
-        }
     }
 
     // MARK: Header
@@ -145,7 +103,7 @@ struct PictureSwapRoot: View {
                 HStack(alignment: .top, spacing: 14) { fromCard.frame(minWidth: 300); sendCard.frame(minWidth: 300) }
                 VStack(spacing: 14) { fromCard; sendCard }
             }
-            pairCard(code: code)
+            partnerCard
         }
         .padding(.bottom, 4)
     }
@@ -265,69 +223,30 @@ struct PictureSwapRoot: View {
 
     // MARK: You & your pair
 
-    private func pairCard(code: String) -> some View {
+    /// The partner is managed in Settings, for every app that uses it.
+    private var partnerCard: some View {
         Card(title: partnerName.map { "You & \($0)" } ?? "You & your partner", symbol: "person.2", palette: pal) {
-            if model.justCreated {
-                Text("Send this code to your partner so they can connect.").font(.callout).foregroundStyle(pal.inkSoft)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { nameField; Spacer(minLength: 8); codeChip(code); copyButton(code); disconnectButton }
-                VStack(alignment: .leading, spacing: 10) { nameField; HStack(spacing: 10) { codeChip(code); copyButton(code); Spacer(); disconnectButton } }
+            HStack(spacing: 10) {
+                Text("Change partner, your name or the code in Settings.").font(.callout).foregroundStyle(pal.inkSoft)
+                Spacer(minLength: 8)
+                Button("Partner settings") { NSWorkspace.shared.open(URL(string: "bunnsuite://settings/partner")!) }.buttonStyle(BunnyButtonStyle())
             }
         }
     }
 
-    private var nameField: some View {
-        BunnyField(placeholder: "Your name", text: $model.name).frame(width: 190)
-            .accessibilityLabel("Your name, shown to your partner")
-    }
-
-    private func codeChip(_ code: String) -> some View {
-        Text(Pairing.display(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).textSelection(.enabled)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Capsule().fill(Color.white.opacity(0.07)))
-    }
-
-    private func copyButton(_ code: String) -> some View {
-        Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(Pairing.display(code), forType: .string)
-            withAnimation(spring) { copied = true }
-            Task { try? await Task.sleep(for: .seconds(2)); withAnimation(spring) { copied = false } }
-        } label: {
-            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").contentTransition(.opacity)
-        }
-        .buttonStyle(BunnyButtonStyle())
-    }
-
-    private var disconnectButton: some View {
-        Button("Disconnect") { confirmDisconnect = true }.buttonStyle(BunnyButtonStyle(destructive: true))
-    }
-
-    // MARK: Pairing
-
-    private var pairCard: some View {
+    private var notPaired: some View {
         Card(title: "Connect with your partner", symbol: "link", palette: pal) {
             VStack(spacing: 14) {
                 BunnyView(pose: .sit).frame(width: 70, height: 84).padding(.top, 2)
-                BunnyField(placeholder: "Your name (they will see it)", text: $model.name, centered: true)
-                Button("Create a code") { Task { await model.create() } }
-                    .buttonStyle(BunnyButtonStyle(prominent: true)).disabled(model.pairing)
-                Text("Then send the code to your partner.").font(.caption).foregroundStyle(pal.inkSoft)
-                HStack { line; Text("or").font(.caption).foregroundStyle(pal.inkSoft); line }
-                BunnyField(placeholder: "Enter their code", text: $model.typed, mono: true, centered: true, onSubmit: { Task { await model.join() } })
-                Button("Connect") { Task { await model.join() } }
-                    .buttonStyle(BunnyButtonStyle())
-                    .disabled(model.pairing || model.typed.trimmingCharacters(in: .whitespaces).isEmpty)
-                if model.pairing { ProgressView().controlSize(.small) }
-                if let error = model.pairError { Text(error).font(.caption).foregroundStyle(Color(hex: 0xFF9C94)).multilineTextAlignment(.center) }
+                Text("Bunnshare sends a photo a day to one person. Choose your partner in Settings, and it is shared with every app that uses it.")
+                    .font(.callout).foregroundStyle(pal.inkSoft).multilineTextAlignment(.center)
+                Button { NSWorkspace.shared.open(URL(string: "bunnsuite://settings/partner")!) } label: { Label("Set up your partner", systemImage: "person.2.fill") }
+                    .buttonStyle(BunnyButtonStyle(prominent: true))
             }
             .frame(maxWidth: .infinity)
         }
         .frame(width: 380)
     }
-
-    private var line: some View { Rectangle().fill(Color.white.opacity(0.14)).frame(height: 1) }
 
     // MARK: Picking and sending
 
@@ -367,7 +286,7 @@ struct PictureSwapRoot: View {
         model.busy = true
         defer { model.busy = false }
         do {
-            let photo = SharedPhoto(jpeg: jpeg, note: model.note, name: model.name, sent: .now)
+            let photo = SharedPhoto(jpeg: jpeg, note: model.note, name: Pairing.myName, sent: .now)
             try await upload(photo.pack())
             model.image = NSImage(data: jpeg)
             model.lastSent = .now

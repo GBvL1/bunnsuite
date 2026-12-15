@@ -12,7 +12,10 @@ struct SettingsPage: View {
     @State private var sync = SyncEngine.shared
     @AppStorage(AppStore.autoKey, store: Bunn.shared) private var autoUpdate = true
     @State private var coreAuto = CoreUpdater.shared.automatic
-    @State private var pane = SettingsPage.preview ?? "general"
+    @State private var pane = SettingsPage.preview ?? SettingsPage.requested() ?? "general"
+    @State private var partner = PartnerModel.shared
+    @State private var confirmChangePartner = false
+    @State private var copied = false
     @State private var email = ""
     @State private var password = ""
     @State private var confirmDelete = false
@@ -22,6 +25,13 @@ struct SettingsPage: View {
 
     /// BUNN_SETTINGS=account|<app id> opens that pane in preview snapshots.
     private static let preview = ProcessInfo.processInfo.environment["BUNN_SETTINGS"]
+
+    /// `bunnsuite://settings/partner` asks for a pane; the key carries it to a Settings page that is about to open.
+    static let paneKey = "settingsPane", paneNote = Notification.Name("app.bunnsuite.settingsPane")
+    private static func requested() -> String? {
+        defer { Bunn.shared.removeObject(forKey: paneKey) }
+        return Bunn.shared.string(forKey: paneKey)
+    }
 
     private var spring: Animation? { bunnySpring(reduce) }
     private var more: [CatalogApp] { store.apps.filter { !registry.isInstalled($0.id) } }
@@ -45,6 +55,12 @@ struct SettingsPage: View {
         .foregroundStyle(pal.ink)
         .environment(\.bunnyInk, pal.ink)
         .task { store.refreshIfStale() }
+        .onReceive(NotificationCenter.default.publisher(for: Self.paneNote)) { if let p = $0.object as? String, valid(p) { select(p) } }
+        .confirmationDialog("Change partner?", isPresented: $confirmChangePartner) {
+            Button("Disconnect from \(partner.partnerName ?? "your partner")", role: .destructive) { partner.disconnect() }
+        } message: {
+            Text("Bunnshare, Bunnbasket, Bunnplanner and Bunnclock stop sharing with them, on every Mac signed in to your account. You can pair with someone new right after.")
+        }
         .onChange(of: registry.installed) { if !valid(pane) { pane = "general" } }
         .confirmationDialog("Uninstall Bunnsuite?", isPresented: $confirmUninstall) {
             Button("Move to Trash and Quit", role: .destructive) { Uninstall.run() }
@@ -58,7 +74,7 @@ struct SettingsPage: View {
         }
     }
 
-    private func valid(_ id: String) -> Bool { ["general", "account"].contains(id) || registry.isInstalled(id) || more.contains { $0.id == id } }
+    private func valid(_ id: String) -> Bool { ["general", "account", "partner"].contains(id) || registry.isInstalled(id) || more.contains { $0.id == id } }
     private func select(_ id: String) { withAnimation(spring) { pane = id } }
 
     // MARK: Sidebar
@@ -69,6 +85,7 @@ struct SettingsPage: View {
                 Text("Settings").font(.serif(22, .semibold)).padding(.horizontal, 10).padding(.bottom, 10)
                 row("general", "General") { Image(systemName: "gearshape.fill").font(.system(size: 13)).frame(width: 24, height: 24) }
                 row("account", "Account", mark: sync.session != nil ? "checkmark.circle.fill" : nil) { Image(systemName: "person.crop.circle.fill").font(.system(size: 14)).frame(width: 24, height: 24) }
+                row("partner", "Partner", mark: partner.code != nil ? "heart.fill" : nil) { Image(systemName: "person.2.fill").font(.system(size: 13)).frame(width: 24, height: 24) }
                 header("Your apps")
                 ForEach(registry.modules, id: \.id) { m in
                     row(m.id, m.title) { BunnyLogo(m.mascot, colors: Self.navy, size: 24) }
@@ -120,6 +137,7 @@ struct SettingsPage: View {
         switch pane {
         case "general": general
         case "account": account
+        case "partner": partnerPane
         default:
             if let m = registry.module(pane) { appPane(m) }
             else if let a = more.first(where: { $0.id == pane }) { notInstalled(a) }
@@ -175,7 +193,7 @@ struct SettingsPage: View {
             head("Account", "Optional. Bunnsuite works the same without it.") { symbolHead("person.crop.circle.fill") }
             Card(title: sync.session == nil ? "Sign in" : "Sync", symbol: "icloud", palette: pal) {
                 if let s = sync.session {
-                    note("Signed in as \(s.email.isEmpty ? "your account" : s.email). Your settings and saved data sync between your Macs; Bunnshare pairings, widgets and caches never leave this Mac.")
+                    note("Signed in as \(s.email.isEmpty ? "your account" : s.email). Your settings and saved data sync between your Macs; Your partner pairing syncs too (the server holds the code); widgets and caches stay on this Mac.")
                     BunnyToggle(isOn: Binding(get: { sync.enabled }, set: { sync.enabled = $0 }), title: "Sync this Mac")
                     HStack {
                         Button("Sync now") { Task { await sync.syncNow() } }.buttonStyle(BunnyButtonStyle(prominent: true)).disabled(!sync.enabled || sync.busy)
@@ -203,6 +221,61 @@ struct SettingsPage: View {
             Link(destination: URL(string: "https://gbvl1.github.io/bunnsuite/privacy.html")!) { Label("Privacy policy", systemImage: "hand.raised") }
                 .buttonStyle(BunnyButtonStyle())
         }
+    }
+
+
+    // MARK: Partner
+
+    private var partnerPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            head("Partner", "The one you share photos, lists and plans with.") { symbolHead("person.2.fill") }
+            if let code = partner.code { paired(code) } else { pairForm }
+            Card(title: "Shared in", symbol: "square.grid.2x2", palette: pal) {
+                ForEach([("pictureSwap", "Bunnshare", "A private photo a day."), ("basket", "Bunnbasket", "Your shared list."),
+                         ("planner", "Bunnplanner", "Events you send each other."), ("clock", "Bunnclock", "Their time of day.")], id: \.0) { id, title, what in
+                    SettingsRow(title: title) {
+                        if registry.isInstalled(id) { Text(what).foregroundStyle(pal.inkSoft) } else { Text("Not installed").foregroundStyle(pal.inkSoft.opacity(0.6)) }
+                    }
+                }
+                note(sync.session != nil && sync.enabled
+                     ? "Follows your account: every Mac you sign in on has this partner."
+                     : "Sign in under Account and this partner follows you to your other Macs.")
+            }
+        }
+    }
+
+    private func paired(_ code: String) -> some View {
+        Card(title: partner.partnerName.map { "You & \($0)" } ?? "You & your partner", symbol: "heart.fill", palette: pal) {
+            if partner.justCreated { note("Send this code to your partner so they can connect.") }
+            HStack(spacing: 10) {
+                Text(Pairing.display(code)).font(.system(size: 15, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+                    .padding(.horizontal, 12).padding(.vertical, 7).background(Capsule().fill(pal.ink.opacity(0.08)))
+                Button {
+                    NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Pairing.display(code), forType: .string)
+                    withAnimation(spring) { copied = true }
+                    Task { try? await Task.sleep(for: .seconds(2)); withAnimation(spring) { copied = false } }
+                } label: { Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").contentTransition(.opacity) }
+                    .buttonStyle(BunnyButtonStyle())
+            }
+            BunnyField(placeholder: "Your name (they will see it)", text: $partner.name).accessibilityLabel("Your name, shown to your partner")
+            Button("Change partner…") { confirmChangePartner = true }.buttonStyle(BunnyButtonStyle(destructive: true))
+        }
+    }
+
+    private var pairForm: some View {
+        Card(title: "Connect with your partner", symbol: "link", palette: pal) {
+            BunnyField(placeholder: "Your name (they will see it)", text: $partner.name)
+            Button("Create a code") { Task { await partner.create() } }.buttonStyle(BunnyButtonStyle(prominent: true)).disabled(partner.busy)
+            note("Then send the code to your partner. Or, if they sent you one:")
+            BunnyField(placeholder: "Enter their code", text: $partner.typed, mono: true, onSubmit: { Task { await partner.join() } })
+            HStack {
+                Button("Connect") { Task { await partner.join() } }.buttonStyle(BunnyButtonStyle())
+                    .disabled(partner.busy || partner.typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                if partner.busy { ProgressView().controlSize(.small) }
+            }
+            if let e = partner.error { Text(e).font(.caption).foregroundStyle(Color(hex: 0xFF9C94)) }
+        }
+        .animation(spring, value: partner.error)
     }
 
     private func signIn() { Task { await sync.signIn(email: email, password: password) } }

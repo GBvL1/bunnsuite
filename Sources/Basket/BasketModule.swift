@@ -42,8 +42,20 @@ public func bunnModule() -> UnsafeMutableRawPointer {
     @ObservationIgnored private var lastSync = Date.distantPast
     private static var center: UNUserNotificationCenter? { Bundle.main.bundleIdentifier == nil ? nil : .current() }
 
+    private(set) var paired = BasketSync.paired
+
     init() {
         if let d = store.data(forKey: BasketData.Key.list), let l = BasketList.decode(d) { items = l }
+        // The partner is chosen in Settings (or by another Mac): follow it, and sync with whoever it is now.
+        NotificationCenter.default.addObserver(forName: Pairing.changed, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { BasketModel.shared.pairingChanged() }
+        }
+    }
+
+    private func pairingChanged() {
+        paired = BasketSync.paired
+        status = ""
+        if paired { Task { await sync(force: true) } }
     }
 
     var live: [BasketItem] { BasketList.live(items) }
@@ -96,7 +108,7 @@ public func bunnModule() -> UnsafeMutableRawPointer {
 
     /// Fetches the partner's copy, merges, and puts the merged list back when it differs. `force` skips the 5 minute throttle.
     func sync(force: Bool = false) async {
-        guard BasketSync.paired else { status = ""; return }
+        guard paired else { status = ""; return }
         guard !syncing, force || Date().timeIntervalSince(lastSync) > 300 else { return }
         syncing = true; defer { syncing = false }
         switch await BasketSync.get() {

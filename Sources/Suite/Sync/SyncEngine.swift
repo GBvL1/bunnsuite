@@ -46,6 +46,7 @@ import BunnSDK
     func start() {
         guard !started, Bundle.main.bundleIdentifier != nil else { return }
         started = true
+        Pairing.startMirroring()
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.changed() }
         }
@@ -124,6 +125,7 @@ import BunnSDK
         let prefix = Bunn.domainPrefix
         var d = ModuleRegistry.shared.modules.map { Domain(app: $0.id, store: Bunn.defaults(for: $0.id), name: prefix + $0.id, local: $0.localKeys) }
         d.append(Domain(app: "suite", store: Bunn.shared, name: prefix + "suite", local: []))
+        d.append(Domain(app: "partner", store: Bunn.defaults(for: "partner"), name: prefix + "partner", local: []))   // the pairing, see Pairing.mirror
         return d
     }
     private func syncable(_ d: Domain, _ k: String) -> Bool {
@@ -213,6 +215,7 @@ import BunnSDK
             changedKeys[r.app, default: []].insert(r.key)
         }
         for (app, keys) in changedKeys { ModuleRegistry.shared.module(app)?.dataChanged(keys) }
+        if changedKeys["partner"] != nil { Pairing.adoptSynced() }
     }
 
     // MARK: Realtime (only while the app is in front)
