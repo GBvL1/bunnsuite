@@ -2,6 +2,52 @@
  "schema": 1,
  "apps": [
   {
+   "id": "awake",
+   "title": "Bunnawake",
+   "subtitle": "A coffee bunny that keeps your Mac awake.",
+   "about": "Keep your Mac from sleeping for half an hour, a few hours, until you stop it, or until an app quits, so a long download, export or backup finishes. Choose whether the screen stays on too. A little cup in the menu bar shows when it is on, and it costs nothing while it waits: the Mac does the work, not the app.",
+   "symbol": "cup.and.saucer.fill",
+   "tint": [
+    "B98A5E",
+    "4A2F22"
+   ],
+   "mascot": {
+    "breed": "brown",
+    "wear": [
+     "cocoa"
+    ]
+   },
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "awake-1.0-sdk1.7.zip",
+   "size": 135528,
+   "sig": "wnZ7HxBdbIz6yICM+TMCKxlFT5fdusaAe1GV1bKVgw0jxZa2n0hOKTiKu0GDT8E4ZrZ5LIcQE5PIO4XjKPGZAA=="
+  },
+  {
+   "id": "basket",
+   "title": "Bunnbasket",
+   "subtitle": "Groceries and errands, shared with the one you shop with.",
+   "about": "A simple shared list. Add things, tick them off, and the bunny's basket fills up. Pair with someone in Bunnshare and the list is shared with them: it is sealed with a key only the two of you have, so the server never reads it. Works alone and offline too. Shows what is left in the menu bar panel and on a desktop widget.",
+   "symbol": "basket.fill",
+   "tint": [
+    "E9B872",
+    "6B4420"
+   ],
+   "mascot": {
+    "breed": "fawn",
+    "wear": [
+     "basket"
+    ]
+   },
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "basket-1.0-sdk1.7.zip",
+   "size": 226430,
+   "sig": "wtKUksJH5puPZFnu0dJZ7DPzn3fj0CqfQc49cXF0pPWk3+av1/fC191hcP1dZ8BmnfVt4ICvNy6VqZ4hk4wZBg=="
+  },
+  {
    "id": "clock",
    "title": "Bunnclock",
    "subtitle": "Timers, alarms, focus rounds and world clocks.",
@@ -68,6 +114,29 @@
    "file": "clock-1.3-sdk1.4.zip",
    "size": 887636,
    "sig": "Q1MXnKZHk0rooaOepZ2RLx2djS5PR9K7G+VcfEjUfGQUUoJl/9WD2Hpv5NgkysL3iklbdaQLhAI1adU/ELKnAA=="
+  },
+  {
+   "id": "clock",
+   "title": "Bunnclock",
+   "subtitle": "Timers, alarms, focus rounds and world clocks.",
+   "about": "A clock with a bunny that sleeps at night: timers, alarms, focus rounds with carrots, and the time where your people are.",
+   "symbol": "timer",
+   "tint": [
+    "8E7CC3",
+    "3B3F73"
+   ],
+   "mascot": {
+    "breed": "grey",
+    "wear": [
+     "alarmClock"
+    ]
+   },
+   "version": "1.4",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "clock-1.4-sdk1.7.zip",
+   "size": 886333,
+   "sig": "d837ffsPuYVVfp/la2T2sRwPpUsskTX5gACMcTkGJEIPWtYiIvuNCsZ3xaKaoqLccX+xyRUaxjdzp8ti4WlmCA=="
   },
   {
    "id": "commute",
@@ -188,6 +257,99 @@
    "sig": "1FEsGKRTfWZy0cj4AaObXHtVN03DXbbFTXQY++zSPlyzNnBQe7XiPowc1lZuTzw50BrvJP7MxKYQv9sLp0UlBw=="
   },
   {
+   "id": "commute",
+   "title": "Bunntravel",
+   "subtitle": "Departures and trips, with a bunny that tells you when to leave.",
+   "about": "Pin a stop or a trip and get a live countdown in the menu bar panel, a desktop widget and optional \"leave now\" and delay alerts. Works across Sweden, Norway, Switzerland, Belgium, London and many more places. The bunny dresses for the weather on your walk to the stop.",
+   "symbol": "tram.fill",
+   "tint": [
+    "4FA3A5",
+    "1F4E6B"
+   ],
+   "mascot": {
+    "breed": "fawn",
+    "wear": [
+     "ticket"
+    ]
+   },
+   "version": "1.5",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "commute-1.5-sdk1.7.zip",
+   "size": 1160120,
+   "sig": "NxpbDjnvf6LoIeigjBiU1e5ezcbMeu1Mf9ZYGHvMQwljiUjmxLMTJz4PpgP1eZAmJ7calBbov09oKdvsRHrDBA=="
+  },
+  {
+   "id": "count",
+   "title": "Bunncount",
+   "subtitle": "Days until the things you look forward to.",
+   "about": "Count down to birthdays, trips, holidays and anything else you are waiting for. The bunny gets more excited as the day comes closer, puts on a party hat on the day, and a notification says good morning when it arrives. A desktop widget shows the next one, and birthdays come back every year.",
+   "symbol": "hourglass",
+   "tint": [
+    "D59AA8",
+    "5B3F6E"
+   ],
+   "mascot": {
+    "breed": "dutch",
+    "wear": [
+     "partyHat"
+    ]
+   },
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "count-1.0-sdk1.7.zip",
+   "size": 335458,
+   "sig": "1sM5kR40vFbbZomf+PwoNI42NlWKkAO0B4IwdQxb7K88w2F6cxGTO8gANTqutAG5HirrLKDwKPrEzbys4sS/Bw=="
+  },
+  {
+   "id": "fall",
+   "title": "Bunnfall",
+   "subtitle": "Snow, leaves, blossom and rain drifting over your desktop.",
+   "about": "Let it snow over everything you do, or let autumn leaves, cherry blossom, rain, carrots or tiny bunnies fall instead. Snow and leaves settle on the tops of your windows and slide off when you move them. Choose how much, how fast, how big and which way the wind blows, or let Auto follow the weather and the season. Clicks pass straight through, and it costs almost nothing: the Mac draws the flakes, not the app.",
+   "symbol": "snowflake",
+   "tint": [
+    "9CC4E8",
+    "2B4A7A"
+   ],
+   "mascot": {
+    "breed": "white",
+    "wear": [
+     "earmuffs",
+     "scarf"
+    ]
+   },
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "fall-1.0-sdk1.7.zip",
+   "size": 644618,
+   "sig": "6uZhJDcdSc+TsKa+1LEJuHcRzUw8HJsi9FI1j7/3cxGB15vpFILq2R3vjzvDCkPny0f+3eI+q1BfXTMxii9GDA=="
+  },
+  {
+   "id": "pet",
+   "title": "Bunnpet",
+   "subtitle": "A little bunny who lives on your desktop.",
+   "about": "Let a bunny out onto your desktop. It hops along the Dock and up onto the tops of your windows, comes down when you move or close one, wears what Bunnweather would put on for the weather, and curls up asleep when you are away. Click it for a pat, or give it a carrot. Pick its breed and size. Clicks pass straight through everywhere except on the bunny, and it costs almost nothing: the Mac plays the hops, the app only wakes up between them.",
+   "symbol": "pawprint.fill",
+   "tint": [
+    "E6A5B4",
+    "6B4A58"
+   ],
+   "mascot": {
+    "breed": "lop",
+    "wear": [
+     "scarf"
+    ]
+   },
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "pet-1.0-sdk1.7.zip",
+   "size": 223292,
+   "sig": "qDPkrpO3nv6u/h3TXxzjJgb4Wrslfi8YqScQXQ+xtw8TQzaFwXo9k6dY8lg9LUJqdSaFtej1PqTtXe1T3D+iDA=="
+  },
+  {
    "id": "pictureSwap",
    "title": "Bunnshare",
    "subtitle": "Swap one private photo a day with someone you love.",
@@ -272,6 +434,29 @@
    "sig": "ufHKojKPSl75vLxzkJ0iKhn+SCUk28+rfEMnVVIsi5q+N5QmLAEwXfj1AD4Na1mIa7vEM5rght3uaLie/cn7Bg=="
   },
   {
+   "id": "pictureSwap",
+   "title": "Bunnshare",
+   "subtitle": "Swap one private photo a day with someone you love.",
+   "about": "Pair two Macs with a short code and send each other a photo and a note. Photos are sealed with a key only the two of you have, so the server never sees them. The latest one shows in the menu bar panel and on a desktop widget.",
+   "symbol": "photo.on.rectangle.angled",
+   "tint": [
+    "E7A9A0",
+    "7A2531"
+   ],
+   "mascot": {
+    "breed": "lop",
+    "wear": [
+     "loveLetter"
+    ]
+   },
+   "version": "1.5",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "pictureSwap-1.5-sdk1.7.zip",
+   "size": 378555,
+   "sig": "9zUOEKjt5jQ4Dd7rB3osxinGSWf7eLkM/GjPf8pozi/44sPpLMfq1HndBMgB8QENrVsXdxyJ+UWAbzZORFG9AA=="
+  },
+  {
    "id": "planner",
    "title": "Bunnplanner",
    "subtitle": "Your day and next event, with the weather where it happens.",
@@ -340,6 +525,52 @@
    "sig": "TcDot1gu0uNgk/5e3cLV1mHH79qfNbOjKqsTkiAAhX6JA8bNyt1cNEXKs8TP4jM8anv/FQ/J82gS/Cm93ULrCQ=="
   },
   {
+   "id": "planner",
+   "title": "Bunnplanner",
+   "subtitle": "Your day and next event, with the weather where it happens.",
+   "about": "Reads Apple Calendar (or Google), shows the day with the forecast at each event, a time-to-leave alert and a menu bar countdown.",
+   "symbol": "calendar",
+   "tint": [
+    "3C5A9A",
+    "1F2D52"
+   ],
+   "mascot": {
+    "breed": "dutch",
+    "wear": [
+     "calendar"
+    ]
+   },
+   "version": "1.4",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "planner-1.4-sdk1.7.zip",
+   "size": 1038941,
+   "sig": "ZiOzA8Lc6yuSufmrPA99t5DzZdOtcbfFSyrgpz/hHGZdo9l03DNro96L4yrg7tiB7no1iSp2xQ8g2euU9OeZAQ=="
+  },
+  {
+   "id": "sky",
+   "title": "Bunnsky",
+   "subtitle": "The moon, the golden hour and what's up tonight.",
+   "about": "See the moon's real phase, sunrise and sunset with golden and blue hour, and whether tonight is worth looking up: clear, dark, or washed out by a bright moon. Meteor showers count down to their peak, the aurora chance appears where it can reach you, and an optional notification after sunset tells you when the stars are out. A desktop widget shows the moon. It uses the place you set in Bunnweather, and the moon and sun are worked out on your Mac.",
+   "symbol": "moon.stars.fill",
+   "tint": [
+    "4B4F9E",
+    "141A3F"
+   ],
+   "mascot": {
+    "breed": "blackTan",
+    "wear": [
+     "nightcap"
+    ]
+   },
+   "version": "1.0",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "sky-1.0-sdk1.7.zip",
+   "size": 273484,
+   "sig": "9ryhjdU/OFhYqNtw+AsuH8RKftTFRUeFn9X4NiPyy8rokYxKLmR//ytkjTYmOWlimHe2bhYcAh4XX50kvRWzAA=="
+  },
+  {
    "id": "weather",
    "title": "Bunnweather",
    "subtitle": "The forecast, from several sources, with a bunny that dresses for it.",
@@ -389,6 +620,30 @@
    "file": "weather-1.2-sdk1.4.zip",
    "size": 1944247,
    "sig": "4RzL7xkBmex3/K1W3vTKRbaY/OsP5aLJ2JRchz4mnTEfsBght9T+RVTFTLV55DEVFAF+jIS2/MQ8gBxpqRGjCQ=="
+  },
+  {
+   "id": "weather",
+   "title": "Bunnweather",
+   "subtitle": "The forecast, from several sources, with a bunny that dresses for it.",
+   "about": "Combines forecasts from several weather services, shows how sure they are, and tells the bunny what to wear. Lives in the menu bar and as desktop widgets.",
+   "symbol": "cloud.sun.fill",
+   "tint": [
+    "6FA8DC",
+    "2F5D8A"
+   ],
+   "mascot": {
+    "breed": "white",
+    "wear": [
+     "umbrella",
+     "scarf"
+    ]
+   },
+   "version": "1.3",
+   "coreBuild": "sdk1",
+   "sdk": "1.7",
+   "file": "weather-1.3-sdk1.7.zip",
+   "size": 1943053,
+   "sig": "0FtWn7nX/JsqPtkmmTBhNr0mhFTMm8L2iOK/hRzQYxIv+iZgrqT32Eb+MroB5YOvqIW6UhRGmZz5DUdT3nuxBw=="
   }
  ]
 }

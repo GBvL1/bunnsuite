@@ -9,7 +9,10 @@
 <p>Your places, timers, stops, calendar peeks and settings stay on your Mac. Weather and transit lookups send a place or a station to the public weather and transit services to get an answer. Nothing is sent to us.</p>
 <h2>With an account (optional sync)</h2>
 <p>If you sign in (email and password, or Google), Bunnsuite copies your settings and saved data to a database so your Macs stay in step: saved places (without your current location), timers, alarms, presets, saved stops and trips, units, and app settings. It is stored in a Supabase database in the EU (Ireland), protected so that only your account can read or change your rows. We use your email address only to sign you in.</p>
-<p><strong>Never synced:</strong> your calendar events, your current location, Bunnshare pairings and photos (they are encrypted between you and your partner and never reach this database), widget data, caches, and your Google Calendar sign-in.</p>
+<p>Your partner pairing syncs too, so a new Mac has the same partner: the pairing code, which side of the pair you are, and the name you chose. Whoever has the code can read what you and your partner share, so the code is stored with your account like the rest and nowhere else.</p>
+<p><strong>Never synced:</strong> your calendar events, your current location, widget data, caches, and your Google Calendar sign-in. Bunnshare photos never reach that database.</p>
+<h2>Shared photos and lists</h2>
+<p>Bunnshare photos and the Bunnbasket shared list are encrypted on your Mac with a key made from your pairing code before they are uploaded to a small relay (Supabase, EU Nordics). The relay only holds unreadable bytes and never sees the code. Photos are deleted after 7 days without a new one; a shared list is deleted after 90 days without a change.</p>
 <h2>Deleting your data</h2>
 <p>Settings → Account → "Delete account and synced data" removes your account and everything synced to it from the server. The data on your Macs stays. Signing out stops syncing and leaves the server copy until you delete it.</p>
 <h2>Updates</h2>
