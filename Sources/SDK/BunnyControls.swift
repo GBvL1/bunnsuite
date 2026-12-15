@@ -118,6 +118,7 @@ public struct BunnyButtonStyle: ButtonStyle {
             .padding(.horizontal, 14).padding(.vertical, 7)
             .foregroundStyle(prominent ? Palette.navy : destructive ? Color(hex: 0xFF9C94) : ink.opacity(0.92))
             .background(Capsule().fill(fill(down)))
+            .modifier(HoverLift())
             .scaleEffect(down ? 0.95 : 1)
             .opacity(enabled ? 1 : 0.4)
             .animation(.spring(duration: 0.25, bounce: 0.3), value: down)
@@ -172,6 +173,7 @@ public struct BunnyIconStyle: ButtonStyle {
             .frame(width: size, height: size)
             .background(Circle().fill(prominent ? Palette.gold.opacity(c.isPressed ? 0.8 : 1) : ink.opacity(c.isPressed ? 0.2 : 0.11)))
             .contentShape(Circle())
+            .modifier(HoverLift())
             .scaleEffect(c.isPressed ? 0.9 : 1)
             .opacity(enabled ? 1 : 0.4)
             .animation(.spring(duration: 0.25, bounce: 0.3), value: c.isPressed)
@@ -186,8 +188,23 @@ public struct PressStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.bunnyPressed, configuration.isPressed)
+            .modifier(HoverLift())
             .scaleEffect(configuration.isPressed ? scale : 1)
             .animation(.spring(duration: 0.25, bounce: 0.3), value: configuration.isPressed)
+    }
+}
+
+/// Every house control lifts a little under the pointer (since 1.6). None with Reduce Motion, nothing while disabled.
+private struct HoverLift: ViewModifier {
+    @State private var over = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(over && enabled && !reduce ? 1.03 : 1)
+            .brightness(over && enabled ? 0.04 : 0)
+            .animation(.spring(duration: 0.22, bounce: 0.4), value: over)
+            .onHover { over = $0 }
     }
 }
 

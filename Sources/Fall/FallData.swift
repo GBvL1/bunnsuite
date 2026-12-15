@@ -4,7 +4,7 @@ import BunnSDK
 /// Bunnfall's settings domain. `on` and the bunny's progress stay on this Mac (a desktop overlay is per machine); the look syncs.
 enum FallData {
     static let store = Bunn.defaults(for: "fall")
-    static let local: Set<String> = [Key.on, Key.bunnyMinutes]
+    static let local: Set<String> = [Key.on, Key.bunnyMinutes, Key.tab]
     enum Key {
         static let on = "fall.on", kind = "fall.kind", second = "fall.second", amount = "fall.amount", speed = "fall.speed", size = "fall.size"
         static let wind = "fall.wind", gust = "fall.gust", sway = "fall.sway", depth = "fall.depth"
@@ -14,7 +14,7 @@ enum FallData {
         static let realAmount = "fall.realAmount", realWind = "fall.realWind", realPiles = "fall.realPiles"
         static let bunny = "fall.bunny", bunnySpeed = "fall.bunnySpeed", bunnyHop = "fall.bunnyHop", bunnyMinutes = "fall.bunnyMinutes"
         static let restCovered = "fall.restCovered", pauseFull = "fall.pauseFull", battery = "fall.battery", batteryLevel = "fall.batteryLevel", cap = "fall.cap"
-        static let brush = "fall.brush", presets = "fall.presets"
+        static let brush = "fall.brush", presets = "fall.presets", tab = "fall.tab"
     }
 }
 

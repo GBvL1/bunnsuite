@@ -86,6 +86,7 @@ Additive: `Bunn.defaults(for:adopting:)`, `Bunn.shared`, `Bunn.domainPrefix`, `S
 ## 1.6 (particles, weather wind)
 - `ParticleKind`, `ParticleLook`, `BunnParticles.configure/alive/image/burst`, `ParticleCanvas`, `ParticleView(look:boost:cornerRadius:)`: Core Animation emitter particles (snow, leaves, blossom, rain, carrots, party, bunnies, fireflies, dandelion, bubbles, hearts, halloween) that the WindowServer animates, so an app runs no per-frame code. Gusts and sway are repeating keyframes on the cells' `xAcceleration`; a changed look crossfades. Bunnweather's sky and Bunnfall use it. Gotchas: `emissionLongitude` 0 points down on macOS; never configure at zero size; round the layer, never clip with SwiftUI (it freezes the emitter).
 - `ParticleCanvas.floor` (particles stop that far above the bottom edge, e.g. the Dock) and `ParticleCanvas.blockers` (rects the particles can't enter, e.g. windows; a layer mask, none when empty).
+- House controls (`PressStyle`, `BunnyButtonStyle`, `BunnyIconStyle`, so also toggles, chips and steppers) lift slightly under the pointer; none with Reduce Motion.
 - `BunnWeatherPoint` gains optional `wind` (m/s), `windFrom` (degrees) and `precip` (mm/h) and a longer init; the old init still works.
 
 ## 1.5 (mascots)
