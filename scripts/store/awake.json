@@ -1,0 +1,3 @@
+{"version": "1.0", "id": "awake", "dir": "Awake", "title": "Bunnawake", "symbol": "cup.and.saucer.fill", "mascot": {"breed": "brown", "wear": ["cocoa"]}, "tint": ["B98A5E", "4A2F22"],
+ "subtitle": "A coffee bunny that keeps your Mac awake.",
+ "about": "Keep your Mac from sleeping for half an hour, a few hours, until you stop it, or until an app quits, so a long download, export or backup finishes. Choose whether the screen stays on too. A little cup in the menu bar shows when it is on, and it costs nothing while it waits: the Mac does the work, not the app."}
