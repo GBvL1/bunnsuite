@@ -1,6 +1,6 @@
 # New app ideas
 
-Built so far (2026-12-15): Bunnawake, Bunncount, Bunnsky, Bunnpet. Still an idea: Bunnbasket.
+Built so far (2026-12-15): Bunnawake, Bunncount, Bunnsky, Bunnpet, Bunnbasket (sharing needs the pictureswap relay redeployed).
 
 Five candidate apps, picked 2026-12-15. Weather-only ideas live in `docs/feature-ideas.md`. Each app needs both looks (rail `symbol`, bunny `mascot` in `SuiteModule.mascot` and `scripts/store/<id>.json`), uses house controls, and adds a menu bar row only where noted. Paths checked against the code on 2026-12-15.
 

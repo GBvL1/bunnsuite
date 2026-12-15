@@ -4,6 +4,8 @@ public enum BunnyPose { case sit, leap, sleep }
 public enum BunnyAccessory { case none, umbrella, scarf, boater, sunglasses, earmuffs, beanie, mittens, rainHat, boots, snowball, cocoa, iceCream, lantern, kite, nightcap, tuxedo, santaHat, candleCrown, partyHat, wreath
     // Since 1.5: app mascot props, held in both paws in front of the tummy.
     case calendar, alarmClock, ticket, loveLetter
+    // Since 1.7: a wicker basket with greens, held in both paws.
+    case basket
 }
 
 /// Coats, loosely after real rabbit breeds.
@@ -538,6 +540,19 @@ private struct BunnyArt {
             outlined(&t, Path(roundedRect: CGRect(x: -10.5, y: -4.5, width: 12, height: 8), cornerRadius: 2), Color(hex: 0x4FA3A5), 1)
             t.fill(Path(roundedRect: CGRect(x: -8.5, y: -3, width: 8, height: 3), cornerRadius: 0.8), with: .color(.white.opacity(0.9)))
             for x: CGFloat in [-7.5, -1.5] { t.fill(blob(x, 4.2, 1.2, 1.2, seed: 64, wobble: 0), with: .color(ink)) }
+        } else if has(.basket) {
+            // Greens and a carrot poking out, then the wicker body with its weave and a handle.
+            let wicker = Color(hex: 0xC48A4A)
+            var handle = Path(); handle.addArc(center: CGPoint(x: c.x, y: c.y - 1), radius: 10, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+            ctx.stroke(handle, with: .color(ink), style: .init(lineWidth: 3.4, lineCap: .round))
+            ctx.stroke(handle, with: .color(wicker), style: .init(lineWidth: 1.8, lineCap: .round))
+            outlined(&ctx, blob(c.x - 4, c.y - 4, 4.2, 4.6, seed: 70, wobble: 0.03), Color(hex: 0x6FAE4F), 1)
+            outlined(&ctx, blob(c.x + 4, c.y - 3.5, 3.6, 4, seed: 71, wobble: 0.03), Color(hex: 0xE8863A), 1)
+            let body = Path(roundedRect: CGRect(x: c.x - 12, y: c.y - 1, width: 24, height: 14), cornerRadius: 3.5)
+            outlined(&ctx, body, wicker)
+            var weave = Path()
+            for y: CGFloat in [4.5, 8.5] { weave.move(to: CGPoint(x: c.x - 11, y: c.y + y)); weave.addLine(to: CGPoint(x: c.x + 11, y: c.y + y)) }
+            ctx.stroke(weave, with: .color(ink.opacity(0.45)), style: .init(lineWidth: 0.9, lineCap: .round))
         } else { drew = false }
         if drew { for (x, y) in [(c.x - 11, c.y + 4), (c.x + 11, c.y + 4)] { pawFront(&ctx, x, y) } }
     }

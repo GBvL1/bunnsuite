@@ -19,7 +19,7 @@ public struct Mascot: Codable, Hashable, Sendable {
         "umbrella": .umbrella, "scarf": .scarf, "boater": .boater, "sunglasses": .sunglasses, "earmuffs": .earmuffs, "beanie": .beanie,
         "mittens": .mittens, "rainHat": .rainHat, "boots": .boots, "snowball": .snowball, "cocoa": .cocoa, "iceCream": .iceCream,
         "lantern": .lantern, "kite": .kite, "tuxedo": .tuxedo, "santaHat": .santaHat, "candleCrown": .candleCrown,
-        "partyHat": .partyHat, "wreath": .wreath, "calendar": .calendar, "alarmClock": .alarmClock, "ticket": .ticket, "loveLetter": .loveLetter]
+        "partyHat": .partyHat, "wreath": .wreath, "calendar": .calendar, "alarmClock": .alarmClock, "ticket": .ticket, "loveLetter": .loveLetter, "basket": .basket]
 }
 
 /// The mascot bunny on its own, for an app's header. 100×120 aspect, like `BunnyView`. Since 1.5.

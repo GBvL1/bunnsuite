@@ -32,6 +32,13 @@ struct PetRoot: View {
         .background(LinearGradient(colors: [pal.top, pal.bottom], startPoint: .top, endPoint: .bottom))
         .foregroundStyle(pal.ink)
         .environment(\.colorScheme, pal.isLight ? .light : .dark)
+        // Local settings never reach dataChanged, so the controller is told here.
+        .onChange(of: on) { PetController.shared.refresh() }
+        .onChange(of: breedRaw) { PetController.shared.refresh() }
+        .onChange(of: size) { PetController.shared.refresh() }
+        .onChange(of: weather) { PetController.shared.refresh() }
+        .onChange(of: nap) { PetController.shared.refresh() }
+        .onChange(of: display) { PetController.shared.refresh() }
     }
 
     private var header: some View {
@@ -128,5 +135,6 @@ struct PetPeekRow: View {
             BunnyToggle(isOn: $on).accessibilityLabel("Bunnpet")
         }
         .animation(bunnySpring(reduce), value: on)
+        .onChange(of: on) { PetController.shared.refresh() }
     }
 }
